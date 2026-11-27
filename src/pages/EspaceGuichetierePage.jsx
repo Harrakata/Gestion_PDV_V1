@@ -3,7 +3,7 @@ import { describeError } from '@/lib/errors';
 import SpaceShell from '@/components/SpaceShell';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { CalendarDays, MapPin, FileText, ShieldCheck, Wallet, CalendarOff, Ticket } from 'lucide-react';
+import { CalendarDays, MapPin, FileText, ShieldCheck, Wallet, CalendarOff, Ticket, Coins } from 'lucide-react';
 import EditProfileDialog from '@/components/EditProfileDialog';
 import ForgotPasswordDialog from '@/components/ForgotPasswordDialog';
 import SpaceLoginCard from '@/components/SpaceLoginCard';
@@ -16,6 +16,7 @@ const GUICHETIERE_TAB_LABELS = {
   'mes-pointages': 'Pointages',
   'mes-points-vente-mobi': 'PDV',
   'etat-caisse': 'Caisse',
+  'cloture-caisse': 'Clôture',
   'demandes-absence': 'Absences',
 };
 import { Card, CardContent } from '@/components/ui/card';
@@ -214,6 +215,7 @@ const EspaceGuichetierePage = () => {
   const moduleFeatureEnabled = {
     'tickets-incidents': useFeature('tickets-incidents'),
     'demandes-absence': useFeature('demandes-absence'),
+    'cloture-caisse': useFeature('cloture-caisse'),
   };
   const offlineEnabled = useFeature('offline_mode');
   // Télémétrie santé synchro (best-effort) quand l'usage hors-ligne est actif.
@@ -264,7 +266,12 @@ const EspaceGuichetierePage = () => {
   const { notifications: guichetiereNotifications, totalCount: guichetiereNotifCount } = useSpaceNotifications({
     spaceKey: 'espace-guichetiere',
     enabled: isAuthenticated,
-    context: { matricule: guichetiereInfo?.matricule, agenceNom: guichetiereInfo?.nomAgence },
+    context: {
+      matricule: guichetiereInfo?.matricule,
+      agenceNom: guichetiereInfo?.nomAgence,
+      codePrepose: guichetiereDetails?.codePrepose,
+      caisse: moduleFeatureEnabled['cloture-caisse'],
+    },
   });
 
   useEffect(() => {
@@ -461,6 +468,7 @@ const EspaceGuichetierePage = () => {
     { path: 'mes-pointages', label: 'Mes Pointages', icon: <FileText className="h-5 w-5" /> },
     { path: 'mes-points-vente-mobi', label: 'Mes Points de Vente Mobi', icon: <MapPin className="h-5 w-5" /> },
     { path: 'etat-caisse', label: 'État de Caisse', icon: <Wallet className="h-5 w-5" /> },
+    { path: 'cloture-caisse', label: 'Clôture de caisse', icon: <Coins className="h-5 w-5" />, featureKey: 'cloture-caisse' },
     { path: 'demandes-absence', label: "Demandes d'absence", icon: <CalendarOff className="h-5 w-5" />, featureKey: 'demandes-absence' },
     { path: 'tickets', label: 'Tickets', icon: <Ticket className="h-5 w-5" />, featureKey: 'tickets-incidents' },
   ].filter((item) =>

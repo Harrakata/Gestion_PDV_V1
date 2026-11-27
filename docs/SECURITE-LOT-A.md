@@ -18,6 +18,7 @@ Un déclencheur (`aa_app_security`) contrôle chaque ajout, modification et supp
 | `salaire_config_historique` | Exploitation (Paramètres) |
 | `objectifs_salaire` | Exploitation (État comptable), chef pour son agence, directeur régional pour sa région |
 | `versements_guichetieres` | Exploitation (État comptable), chef et directeur régional pour leurs guichetières |
+| `clotures_caisse` | Migration `202611281200_clotures_caisse.sql` (à relancer après le lot A). Exploitation (État comptable). Guichetière : sa déclaration et sa justification. Chef de l'agence : réception, rapprochement, décision. Voir `docs/SPEC-CLOTURE-CAISSE.md` |
 
 ## Mettre en service
 

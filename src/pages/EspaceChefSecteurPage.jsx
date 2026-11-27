@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { describeError } from '@/lib/errors';
 import SpaceShell from '@/components/SpaceShell';
 import { useNavigate } from 'react-router-dom';
@@ -12,7 +12,15 @@ import {
   Wrench,
   Wallet,
   FileDown,
+  Coins,
+  BarChart2,
+  Loader2,
 } from 'lucide-react';
+import { useFeature } from '@/hooks/useFeatureFlags';
+import ClotureCaisseSupervision from '@/components/caisse/ClotureCaisseSupervision';
+
+// État comptable : écran volumineux, chargé seulement à l'ouverture de l'onglet.
+const CcopePage = lazy(() => import('@/pages/exploitation/CcopePage'));
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import PageHeader from '@/components/ui/page-header';
 import { useToast } from '@/components/ui/use-toast';
@@ -61,7 +69,7 @@ import RemonteeDialog from '@/components/RemonteeDialog';
 import NotifEnableBanner from '@/components/NotifEnableBanner';
 import useSpaceNotifications, { clearNotifWatch } from '@/hooks/useSpaceNotifications';
 
-const SECTEUR_TAB_LABELS = { agences: 'Agences', pointages: 'Pointages', maintenance: 'Maint.', paiements: 'Paiements' };
+const SECTEUR_TAB_LABELS = { agences: 'Agences', pointages: 'Pointages', maintenance: 'Maint.', paiements: 'Paiements', caisse: 'Caisses', 'chiffres-daffaires': 'Comptable' };
 
 const AUTH_KEY = 'chefSecteurAuth';
 
@@ -135,8 +143,21 @@ const NAV_ITEMS = [
   { key: 'pointages', label: 'Pointages', icon: ClipboardCheck },
   { key: 'maintenance', label: 'Maintenance', icon: Wrench },
   { key: 'paiements', label: 'Paiements de gain', icon: Wallet },
+  { key: 'caisse', label: 'Clôtures de caisse', icon: Coins, featureKey: 'cloture-caisse' },
+  { key: 'chiffres-daffaires', label: 'Etat comptable', icon: BarChart2, featureKey: 'ccope' },
   { key: 'rapports', label: 'Rapports', icon: FileDown },
 ];
+
+// Clôtures de caisse des agences du secteur, en lecture (les décisions sont au chef d'agence).
+const CaisseSecteurSection = ({ chef }) => {
+  const scope = useMemo(() => ({ kind: 'secteur', secteur: chef.secteurEnCharge }), [chef.secteurEnCharge]);
+  return (
+    <ClotureCaisseSupervision
+      scope={scope}
+      description={`Clôtures des guichetières du secteur ${chef.secteurEnCharge || ''}, et écarts répétés.`}
+    />
+  );
+};
 
 // Centre de rapports pour le Chef de secteur : périmètre = agences du secteur.
 const RapportsSecteurSection = ({ chef }) => {
@@ -250,6 +271,9 @@ const EspaceChefSecteurPage = () => {
   const [isProfileDialogOpen, setIsProfileDialogOpen] = useState(false);
   const [spaceTabFunctionalities, setSpaceTabFunctionalities] = useState(() => buildDefaultAppSpaceTabFunctionalities());
   const [spaceUserProfiles, setSpaceUserProfiles] = useState(() => buildDefaultAppSpaceUserProfiles());
+  const caisseEnabled = useFeature('cloture-caisse');
+  const ccopeEnabled = useFeature('ccope');
+  const featureEnabled = { 'cloture-caisse': caisseEnabled, ccope: ccopeEnabled };
 
   useEffect(() => {
     try {
@@ -270,10 +294,11 @@ const EspaceChefSecteurPage = () => {
 
   const visibleNavItems = useMemo(
     () => NAV_ITEMS.filter((item) =>
-      isAppSpaceTabEnabled(spaceTabFunctionalities, SPACE_KEY, item.key)
+      (!item.featureKey || featureEnabled[item.featureKey])
+      && isAppSpaceTabEnabled(spaceTabFunctionalities, SPACE_KEY, item.key)
       && canAccessAppSpaceUserTab(spaceUserProfiles, SPACE_KEY, chef?.id, item.key)
     ),
-    [spaceTabFunctionalities, spaceUserProfiles, chef?.id]
+    [spaceTabFunctionalities, spaceUserProfiles, chef?.id, caisseEnabled, ccopeEnabled] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // L'onglet actif doit rester accessible
@@ -312,7 +337,7 @@ const EspaceChefSecteurPage = () => {
   const { notifications: chefNotifications, totalCount: chefNotifCount, refresh: refreshChefNotifs } = useSpaceNotifications({
     spaceKey: SPACE_KEY,
     enabled: isAuthenticated && !!chef,
-    context: { secteurNom: chef?.secteurEnCharge },
+    context: { secteurNom: chef?.secteurEnCharge, caisse: caisseEnabled },
   });
 
   if (!isAuthenticated || !chef) {
@@ -381,6 +406,14 @@ const EspaceChefSecteurPage = () => {
         {activeSection === 'pointages' && <PointagesSecteurSection chef={chef} />}
         {activeSection === 'maintenance' && <MaintenanceSecteurSection chef={chef} />}
         {activeSection === 'paiements' && <PaiementsSecteurSection chef={chef} />}
+        {activeSection === 'caisse' && <CaisseSecteurSection chef={chef} />}
+        {activeSection === 'chiffres-daffaires' && (
+          <Suspense fallback={<div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>}>
+            {chef.secteurEnCharge
+              ? <CcopePage fixedSecteur={chef.secteurEnCharge} canWrite={false} />
+              : <Card className="p-6 text-center text-sm text-muted-foreground">Aucun secteur n'est rattaché à votre fiche. Contactez l'exploitation.</Card>}
+          </Suspense>
+        )}
         {activeSection === 'rapports' && <RapportsSecteurSection chef={chef} />}
       </motion.div>
       </PullToRefresh>

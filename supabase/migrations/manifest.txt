@@ -60,3 +60,4 @@ add_operational_assistant.sql
 202611251200_purge_journaux_activite.sql
 202611261200_securite_lot_a.sql
 202611271200_mots_de_passe_en_clair.sql
+202611281200_clotures_caisse.sql

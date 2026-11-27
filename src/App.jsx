@@ -72,7 +72,6 @@ const TicketsExploitationPage               = lazy(() => import('@/pages/exploit
 const PerformancePage                       = lazy(() => import('@/pages/exploitation/PerformancePage'));
 
 // Chef d'agence
-const MesGuichetieresPage                   = lazy(() => import('@/pages/chef_agence/MesGuichetieresPage'));
 const MonPlanningPage                       = lazy(() => import('@/pages/chef_agence/MonPlanningPage'));
 const MaintenanceTerminauxPage              = lazy(() => import('@/pages/chef_agence/MaintenanceTerminauxPage'));
 const SuiviPointageChefPage                 = lazy(() => import('@/pages/chef_agence/SuiviPointagePage'));
@@ -84,10 +83,14 @@ const MonPlanningGuichetierePage            = lazy(() => import('@/pages/guichet
 const MesPointagesPage                      = lazy(() => import('@/pages/guichetiere/MesPointagesPage'));
 const DemandesAbsenceGuichetierePage        = lazy(() => import('@/pages/guichetiere/DemandesAbsencePage'));
 const TicketsGuichetierePage                = lazy(() => import('@/pages/guichetiere/TicketsPage'));
+const MesGuichetieresPage                   = lazy(() => import('@/pages/chef_agence/MesGuichetieresPage'));
 const AbsencesChefAgencePage                = lazy(() => import('@/pages/chef_agence/AbsencesChefAgencePage'));
 const TicketsChefAgencePage                 = lazy(() => import('@/pages/chef_agence/TicketsChefAgencePage'));
 const MesPointsVenteMobiPage                = lazy(() => import('@/pages/guichetiere/MesPointsVenteMobiPage'));
 const EtatCaissePage                        = lazy(() => import('@/pages/guichetiere/EtatCaissePage'));
+const ClotureCaissePage                     = lazy(() => import('@/pages/guichetiere/ClotureCaissePage'));
+const CloturesCaisseChefPage                = lazy(() => import('@/pages/chef_agence/CloturesCaisseChefPage'));
+const EtatComptableChefPage                 = lazy(() => import('@/pages/chef_agence/EtatComptableChefPage'));
 
 // ── Fallback pendant le chargement d'un chunk de route ──
 const RouteLoader = () => (
@@ -139,6 +142,7 @@ const App = () => (
             <Route path="mes-pointages"           element={<LazyRoute><MesPointagesPage /></LazyRoute>} />
             <Route path="mes-points-vente-mobi"   element={<LazyRoute><MesPointsVenteMobiPage /></LazyRoute>} />
             <Route path="etat-caisse"             element={<LazyRoute><EtatCaissePage /></LazyRoute>} />
+            <Route path="cloture-caisse"          element={<LazyRoute><ClotureCaissePage /></LazyRoute>} />
             <Route path="demandes-absence"        element={<LazyRoute><DemandesAbsenceGuichetierePage /></LazyRoute>} />
             <Route path="tickets"                 element={<LazyRoute><TicketsGuichetierePage /></LazyRoute>} />
           </Route>
@@ -189,6 +193,8 @@ const App = () => (
             <Route path="points-vente-mobi"       element={<LazyRoute><PointsVenteMobiChefPage /></LazyRoute>} />
             <Route path="paiement-gros-gain"      element={<LazyRoute><PaiementGrosGainPage /></LazyRoute>} />
             <Route path="rapports"                element={<LazyRoute><RapportsChefAgencePage /></LazyRoute>} />
+            <Route path="clotures-caisse"         element={<LazyRoute><CloturesCaisseChefPage /></LazyRoute>} />
+            <Route path="chiffres-daffaires"      element={<LazyRoute><EtatComptableChefPage /></LazyRoute>} />
             <Route path="absences"                element={<LazyRoute><AbsencesChefAgencePage /></LazyRoute>} />
             <Route path="tickets"                 element={<LazyRoute><TicketsChefAgencePage /></LazyRoute>} />
           </Route>

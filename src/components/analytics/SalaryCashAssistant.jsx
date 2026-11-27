@@ -192,11 +192,11 @@ export default function SalaryCashAssistant({ rows, month, loading, error, onMon
               </div>
             </div>
             {expanded === row.code && <div id={`salary-detail-${row.code}`} className="grid gap-3 bg-muted/50 px-4 py-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
-              <p>Enregistré : <strong>{amount(row.mtEnr)}</strong><br />Annulé : <strong>{amount(row.mtAnnule)}</strong></p>
+              <p>Enregistré : <strong>{amount(row.mtEnr)}</strong><br />Annulé : <strong>{amount(row.mtAnnule)}</strong><br />Gains payés : <strong>{amount(row.paye)}</strong></p>
               <p>Avances : <strong>{amount(row.avance)}</strong><br />Retraits : <strong>{amount(row.retrait)}</strong></p>
               <p>{row.operationCount} ligne(s) CCOPE<br />Dernière opération : {date(row.lastOperation)}</p>
               <p>{row.paymentCount} versement(s)<br />Dernier versement : {date(row.lastPayment)}</p>
-              <p className="sm:col-span-2 lg:col-span-4">À verser = enregistré − annulé + avances − retraits. Écart = versé − à verser.</p>
+              <p className="sm:col-span-2 lg:col-span-4">À verser = enregistré − annulé − gains payés + avances − retraits. Écart = versé − à verser.</p>
             </div>}
           </div>)}
         </div>

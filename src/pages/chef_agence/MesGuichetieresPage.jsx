@@ -6,8 +6,7 @@ import { usePageState } from '@/hooks/usePageState';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableCaption } from '@/components/ui/table';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Search, User, Phone, CircleDot, Users2, Loader2, Wallet } from 'lucide-react';
+import { Search, User, Phone, CircleDot, Users2, Loader2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { rowEntrance } from '@/lib/rowEntrance';
 import { format, differenceInDays, parseISO, isValid as isValidDate } from 'date-fns';
@@ -15,7 +14,6 @@ import { fr } from 'date-fns/locale';
 import { supabase } from '@/lib/supabaseClient';
 import { useToast } from '@/components/ui/use-toast';
 import EmptyState from '@/components/ui/empty-state';
-import SalaireGuichetiereTab from '@/pages/exploitation/SalaireGuichetiereTab';
 import { isSupabaseAuthError } from '@/lib/guichetiereSpace';
 
 const normalizeAgencyName = (value) => String(value || '').trim();
@@ -210,17 +208,7 @@ const MesGuichetieresPage = () => {
         </CardHeader>
       </Card>
 
-      <Tabs defaultValue="salaire" className="w-full">
-        <TabsList className="mb-4 grid w-full grid-cols-2">
-          <TabsTrigger value="salaire" className="gap-1.5">
-            <Wallet className="h-4 w-4" /> État de Caisse
-          </TabsTrigger>
-          <TabsTrigger value="liste" className="gap-1.5">
-            <Users2 className="h-4 w-4" /> Mes Guichetières
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="liste">
+      {/* L'état de caisse de l'agence est dans Etat comptable → Vue mensuelle. */}
           <Card variant="accent">
             <CardHeader>
               <div className="relative flex-grow">
@@ -271,12 +259,6 @@ const MesGuichetieresPage = () => {
           )}
           </CardContent>
           </Card>
-        </TabsContent>
-
-        <TabsContent value="salaire">
-          <SalaireGuichetiereTab fixedAgence={nomAgence} canWrite={true} />
-        </TabsContent>
-      </Tabs>
     </motion.div>
   );
 };

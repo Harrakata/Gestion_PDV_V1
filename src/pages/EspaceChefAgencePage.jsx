@@ -4,7 +4,7 @@ import SpaceShell from '@/components/SpaceShell';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { UserCog, CalendarDays, ShieldCheck, Loader2, Timer, Wallet, Wrench, MapPin, ClipboardCheck, FileDown, CalendarOff, Ticket } from 'lucide-react';
+import { UserCog, CalendarDays, ShieldCheck, Loader2, Timer, Wallet, Wrench, MapPin, ClipboardCheck, FileDown, CalendarOff, Ticket, Coins, BarChart2 } from 'lucide-react';
 import EditProfileDialog from '@/components/EditProfileDialog';
 import ForgotPasswordDialog from '@/components/ForgotPasswordDialog';
 import NotificationBell from '@/components/NotificationBell';
@@ -18,6 +18,8 @@ const CHEF_AGENCE_TAB_LABELS = {
   'suivi-pointage': 'Pointage',
   'points-vente-mobi': 'PDV',
   'paiement-gros-gain': 'Gains',
+  'clotures-caisse': 'Caisses',
+  'chiffres-daffaires': 'Comptable',
   absences: 'Absences',
   tickets: 'Tickets',
 };
@@ -418,7 +420,11 @@ const EspaceChefAgencePage = () => {
   const { notifications: chefNotifications, totalCount: chefNotifCount } = useSpaceNotifications({
     spaceKey: 'espace-chef-agence',
     enabled: isAuthenticated,
-    context: { chefId: chefDetails?.id || chefAgenceInfo?.id, agenceNom: chefAgenceInfo?.nomAgence },
+    context: {
+      chefId: chefDetails?.id || chefAgenceInfo?.id,
+      agenceNom: chefAgenceInfo?.nomAgence,
+      caisse: spaceFunctionalities['cloture-caisse'] === true,
+    },
   });
 
   // Charger les paramètres de session
@@ -697,6 +703,8 @@ const EspaceChefAgencePage = () => {
       icon: <Wallet className="h-5 w-5" />,
       featureKey: 'paiement-gros-gain',
     },
+    { path: 'clotures-caisse', label: 'Clôtures de caisse', icon: <Coins className="h-5 w-5" />, featureKey: 'cloture-caisse' },
+    { path: 'chiffres-daffaires', label: 'Etat comptable', icon: <BarChart2 className="h-5 w-5" />, featureKey: 'ccope' },
     { path: 'rapports', label: 'Rapports', icon: <FileDown className="h-5 w-5" /> },
     { path: 'absences', label: "Demandes d'absence", icon: <CalendarOff className="h-5 w-5" />, featureKey: 'demandes-absence' },
     { path: 'tickets', label: 'Tickets / Incidents', icon: <Ticket className="h-5 w-5" />, featureKey: 'tickets-incidents' },

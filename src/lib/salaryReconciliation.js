@@ -4,6 +4,25 @@ export const normalizeSearch = (value) => String(value ?? '').normalize('NFD')
 const codeOf = (value) => String(value ?? '').trim();
 const numberOf = (value) => Number(value) || 0;
 
+// ── Montant dû par la guichetière, d'après l'état du système (CCOPE) ─────────
+// Règle unique, utilisée par le Centre d'actions et la clôture de caisse :
+//   dû = enregistré − annulé − gains payés + avances − retraits
+/** Colonnes CCOPE nécessaires au calcul du montant dû. */
+export const CCOPE_DUE_COLUMNS = 'operateur, mt_enr, mt_pay, m_avance, m_retrait, mt_anc, mt_ane, mt_anm, mt_ans, date_op';
+const CANCELLATIONS = ['mt_anc', 'mt_ane', 'mt_anm', 'mt_ans'];
+
+/** Montants d'une ligne CCOPE utiles au calcul du dû. */
+export const amountsOfOperation = (operation) => ({
+  enregistre: numberOf(operation.mt_enr),
+  annule: CANCELLATIONS.reduce((sum, key) => sum + numberOf(operation[key]), 0),
+  paye: numberOf(operation.mt_pay),
+  avance: numberOf(operation.m_avance),
+  retrait: numberOf(operation.m_retrait),
+});
+
+/** Montant dû pour des montants cumulés. */
+export const dueOfAmounts = ({ enregistre, annule, paye, avance, retrait }) => enregistre - annule - paye + avance - retrait;
+
 // A server can impose a smaller page size than requested. Advance by the actual count.
 export async function fetchReconciliationPages(createQuery) {
   const rows = [];
@@ -52,7 +71,7 @@ export function buildReconciliationRows(operations, payments, people, agencies) 
         code, matricule: codeOf(person?.matricule), nom: name || 'Préposé non identifié',
         identified: Boolean(name), agence: agency?.nom || person?.agenceAssigne || '',
         region: agency?.region || '', secteur: agency?.secteur || '', codePDV: agency?.codePDV || '',
-        mtEnr: 0, mtAnnule: 0, avance: 0, retrait: 0, mtVerse: 0,
+        mtEnr: 0, mtAnnule: 0, paye: 0, avance: 0, retrait: 0, mtVerse: 0,
         operationCount: 0, paymentCount: 0, lastPayment: '', lastOperation: '',
       });
     }
@@ -61,10 +80,12 @@ export function buildReconciliationRows(operations, payments, people, agencies) 
   operations.forEach((operation) => {
     const row = getRow(operation.operateur);
     if (!row) return;
-    row.mtEnr += numberOf(operation.mt_enr);
-    row.mtAnnule += ['mt_anc', 'mt_ane', 'mt_anm', 'mt_ans'].reduce((sum, key) => sum + numberOf(operation[key]), 0);
-    row.avance += numberOf(operation.m_avance);
-    row.retrait += numberOf(operation.m_retrait);
+    const amounts = amountsOfOperation(operation);
+    row.mtEnr += amounts.enregistre;
+    row.mtAnnule += amounts.annule;
+    row.paye += amounts.paye;
+    row.avance += amounts.avance;
+    row.retrait += amounts.retrait;
     row.operationCount += 1;
     if (operation.date_op > row.lastOperation) row.lastOperation = operation.date_op;
   });
@@ -76,7 +97,7 @@ export function buildReconciliationRows(operations, payments, people, agencies) 
     if (payment.date_versement > row.lastPayment) row.lastPayment = payment.date_versement;
   });
   return [...rows.values()].map((row) => {
-    const soldeCaisse = row.mtEnr - row.mtAnnule + row.avance - row.retrait;
+    const soldeCaisse = dueOfAmounts({ enregistre: row.mtEnr, annule: row.mtAnnule, paye: row.paye, avance: row.avance, retrait: row.retrait });
     const ecart = row.mtVerse - soldeCaisse;
     return { ...row, soldeCaisse, ecart, absEcart: Math.abs(ecart), status: ecart < 0 ? 'missing' : ecart > 0 ? 'surplus' : 'ok' };
   });

@@ -10,6 +10,10 @@ import { SYNC_STALE_HOURS } from '@/lib/syncHealth';
 import { REMONTEE_DESTINATAIRE } from '@/lib/messaging';
 import { resources } from '@/lib/resourceMode';
 import { appLocale } from '@/i18n/language';
+import { loadAppSetting } from '@/lib/appSettings';
+import {
+  CLOTURE_SETTING_KEY, CLOTURE_STATUTS, addDays, findRecidives, localDay, readClotureSettings, storedFactOf,
+} from '@/features/caisse/clotureCaisseModel';
 import { isForContext } from './messageAudience';
 
 // ── Mise en forme ────────────────────────────────────────────────────────────
@@ -96,6 +100,33 @@ const refusedSource = (table, column, contextKey, notification) => ({
 const SYNC_CHECK_INTERVAL = resources.blockedDevices;
 const isBlocked = (row) => row.oldest_pending_at && Date.now() - new Date(row.oldest_pending_at).getTime() > SYNC_STALE_HOURS * 3600 * 1000;
 
+// ── Clôture de caisse ────────────────────────────────────────────────────────
+// Lue à intervalle espacé, sans temps réel : écouter une table absente (fonctionnalité pas encore
+// installée chez un client) ferait basculer toute la cloche en relecture. Rien n'est lu tant que
+// la fonctionnalité est désactivée (`ctx.caisse`).
+const CAISSE_CHECK_INTERVAL = resources.blockedDevices;
+const caisseOff = (ctx) => ctx.caisse !== true;
+const hasJustification = (row) => String(row.justification ?? '').trim() !== '';
+
+const caisseRecidivesSource = (filters, to) => ({
+  key: 'caisse-recidive',
+  minInterval: CAISSE_CHECK_INTERVAL,
+  load: async (repository, ctx) => {
+    if (caisseOff(ctx)) return [];
+    const settings = readClotureSettings(await loadAppSetting(CLOTURE_SETTING_KEY).catch(() => null));
+    const today = localDay();
+    const rows = await repository.fetchNegativeEcarts(addDays(today, -(settings.recidiveJours - 1)), filters(ctx));
+    const recidives = findRecidives(rows.map(storedFactOf), settings, today);
+    return alert(recidives.length, {
+      key: 'caisse-recidive',
+      title: 'Écarts de caisse répétés',
+      description: `Guichetière(s) avec au moins ${settings.recidiveSeuil} écart(s) négatif(s) en ${settings.recidiveJours} jours`,
+      to,
+      severity: 'red',
+    });
+  },
+});
+
 /** Sources de la cloche, par espace, dans l'ordre d'affichage. */
 export const SPACE_SOURCES = {
   'espace-exploitation': [
@@ -143,6 +174,7 @@ export const SPACE_SOURCES = {
         key: 'sync-blocked', title: 'Synchro bloquée', description: 'Appareils avec écritures en attente', to: '/espace-exploitation/activites-et-audit?tab=sante-synchro', severity: 'red',
       }),
     },
+    caisseRecidivesSource(() => [], '/espace-exploitation/chiffres-daffaires?tab=clotures-caisse'),
     {
       key: 'remontees',
       tables: ['messages_exploitation'],
@@ -186,6 +218,23 @@ export const SPACE_SOURCES = {
       (ctx) => [['statutGlobal', DEMANDE_STATUSES.PENDING_CHEF], ['chefAgenceId', normalizeBigIntIdentifier(ctx.chefId)]],
       { title: 'Paiements de gain à valider', description: 'En attente de votre validation', to: '/espace-chef-agence/paiement-gros-gain' },
     ),
+    {
+      key: 'caisse',
+      minInterval: CAISSE_CHECK_INTERVAL,
+      load: async (repository, ctx) => {
+        if (caisseOff(ctx)) return [];
+        const rows = await repository.fetchOpenClotures([['agence', ctx.agenceNom]]);
+        const to = '/espace-chef-agence/clotures-caisse';
+        return [
+          ...alert(rows.filter((row) => row.statut === CLOTURE_STATUTS.DECLAREE).length, {
+            key: 'caisse-recevoir', title: 'Caisses à recevoir', description: 'Montants déclarés par vos guichetières', to, severity: 'amber',
+          }),
+          ...alert(rows.filter((row) => row.statut === CLOTURE_STATUTS.RECUE && row.hors_tolerance === true && hasJustification(row)).length, {
+            key: 'caisse-valider', title: 'Écarts de caisse à trancher', description: 'Justifications envoyées par vos guichetières', to, severity: 'amber',
+          }),
+        ];
+      },
+    },
     messagesSource('chef_agence'),
     ticketsSource(
       (ctx) => [['agence_nom', ctx.agenceNom]],
@@ -193,7 +242,10 @@ export const SPACE_SOURCES = {
     ),
   ],
 
-  'espace-chef-secteur': [messagesSource('chef_secteur')],
+  'espace-chef-secteur': [
+    messagesSource('chef_secteur'),
+    caisseRecidivesSource((ctx) => [['secteur', ctx.secteurNom]], null),
+  ],
 
   'espace-directeur-regional': [
     paymentsSource(
@@ -229,6 +281,17 @@ export const SPACE_SOURCES = {
     refusedSource('pointages', 'guichetiereMatricule', 'matricule', {
       title: 'Pointage(s) refusé(s)', description: 'Hors zone agence — annulé(s)', to: '/espace-guichetiere/mes-pointages',
     }),
+    {
+      key: 'caisse',
+      minInterval: CAISSE_CHECK_INTERVAL,
+      load: async (repository, ctx) => {
+        if (caisseOff(ctx)) return [];
+        const rows = await repository.fetchOpenClotures([['code_prepose', ctx.codePrepose]]);
+        return alert(rows.filter((row) => row.statut === CLOTURE_STATUTS.RECUE && row.hors_tolerance === true && !hasJustification(row)).length, {
+          key: 'caisse-justifier', title: 'Écart de caisse à justifier', description: 'Expliquez la différence à votre chef', to: '/espace-guichetiere/cloture-caisse', severity: 'red',
+        });
+      },
+    },
     messagesSource('guichetiere'),
   ],
 

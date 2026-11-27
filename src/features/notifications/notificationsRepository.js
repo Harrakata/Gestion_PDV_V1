@@ -79,6 +79,22 @@ export const createNotificationsRepository = (client, { now = () => Date.now() }
       };
     },
 
+    /** Clôtures de caisse sans décision (les plus récentes, au plus 200). */
+    async fetchOpenClotures(filters) {
+      if (isOutOfScope(filters)) return [];
+      const { data } = await read(withFilters(client.from('clotures_caisse').select('id, statut, justification, hors_tolerance, date_caisse'), filters)
+        .is('decision', null).order('date_caisse', { ascending: false }).limit(200));
+      return data || [];
+    },
+
+    /** Écarts de caisse négatifs hors tolérance enregistrés depuis un jour donné. */
+    async fetchNegativeEcarts(since, filters = []) {
+      if (isOutOfScope(filters)) return [];
+      const { data } = await read(withFilters(client.from('clotures_caisse').select('code_prepose, guichetiere_nom, agence, date_caisse, ecart, hors_tolerance'), filters)
+        .gte('date_caisse', since).lt('ecart', 0).eq('hors_tolerance', true).limit(2000));
+      return data || [];
+    },
+
     /** Remontées terrain non traitées. */
     countRemontees: (destinataire) => countRows('messages_exploitation', [['destinataires', destinataire], ['actif', true]]),
 

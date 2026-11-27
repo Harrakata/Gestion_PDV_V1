@@ -44,11 +44,12 @@ export const atteinte = (realise, objectif) => {
 
 /**
  * Calcule la performance sur une période [start, end] (mois) pour un périmètre
- * d'agences (agenceNames = null/[] → toutes).
+ * d'agences (agenceNames = null → toutes ; [] → aucune).
  * @returns { guichRows, agenceRows }
  */
 export const computePerformance = async ({ start, end, agenceNames }) => {
-  const scope = Array.isArray(agenceNames) && agenceNames.length ? new Set(agenceNames) : null;
+  // null : tout le réseau ; liste (même vide) : seulement ces agences.
+  const scope = Array.isArray(agenceNames) ? new Set(agenceNames) : null;
   const inScope = (agence) => !scope || scope.has(agence);
 
   const [{ data: guichetieres }, ccopeRows, { data: versements }, { data: pointages }, { data: planning }, { data: objectifs }] =

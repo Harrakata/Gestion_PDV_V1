@@ -998,6 +998,13 @@ const EspaceValidationPaiementGainPage = ({ spaceMode = 'regional' }) => {
     }
 
     if (activeSection === "chiffres-daffaires") {
+      // Directeur régional sans région assignée : rien plutôt que tout le réseau.
+      if (spaceMode === 'regional' && !regionalFixedRegion) {
+        return renderUnavailableRegionalSection(
+          "Etat comptable",
+          "Cette vue est réservée aux directeurs régionaux disposant d’une région assignée."
+        );
+      }
       return <CcopePage fixedRegion={regionalFixedRegion} />;
     }
 

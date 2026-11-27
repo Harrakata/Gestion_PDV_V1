@@ -28,6 +28,13 @@ test('joins matricule payments to the operator without duplicate gaps', () => {
   assert.equal(row.region, 'Kinshasa');
 });
 
+test('gains paid at the counter reduce the amount due', () => {
+  const [row] = buildReconciliationRows([{ operateur: '1101', mt_enr: 1000, mt_pay: 300, m_avance: 50 }], [{ guichetiere_code: '1101', montant: 750 }], people, agencies);
+  assert.equal(row.paye, 300);
+  assert.equal(row.soldeCaisse, 750);
+  assert.equal(row.status, 'ok');
+});
+
 test('does not merge ambiguous matricules or override an explicit code', () => {
   const references = [...people, { codePrepose: 'M01', matricule: 'M02', nom: 'Autre' }];
   const result = buildReconciliationRows(operations, [

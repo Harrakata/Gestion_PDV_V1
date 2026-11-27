@@ -63,6 +63,8 @@ const PATH_LABEL_OVERRIDES = {
   'mes-points-vente-mobi': 'Mes Points de Vente Mobi',
   'paiement-gros-gain': 'Paiement Gros Gain',
   'etat-caisse': 'État de Caisse',
+  'cloture-caisse': 'Clôture de caisse',
+  'clotures-caisse': 'Clôtures de caisse',
   'chiffres-daffaires': 'Etat comptable',
   'validation-paiement-gain': 'Directeurs',
   'autorisation-paiement-gain': 'Autorisation Paiement Gain',

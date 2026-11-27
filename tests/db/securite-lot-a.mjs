@@ -490,3 +490,97 @@ test('lectures inchangées et imports volumineux', async () => {
   assert.ok(elapsed < 5000, `import de 2 000 lignes : ${elapsed} ms`);
   console.log(`import de 2 000 fiches : ${elapsed} ms`);
 });
+
+// ── Clôture de caisse (202611281200_clotures_caisse.sql, installée après le lot A) ──────────
+const caisseMigration = fs.readFileSync(path.join(root, 'supabase/migrations/202611281200_clotures_caisse.sql'), 'utf8');
+const AUTH_ROLE = "create or replace function auth.role() returns text language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'role', 'anon') $$";
+const installCaisse = async (db) => {
+  await db.exec(AUTH_ROLE);
+  await db.exec(caisseMigration);
+  await db.exec('grant all on clotures_caisse to anon, authenticated, service_role');
+};
+const openCaisse = async (mode) => {
+  const context = await open(mode);
+  await installCaisse(context.db);
+  return context;
+};
+const cloture = (extra = {}) => ({ code_prepose: 'P1', agence: 'Gombe', date_caisse: '2026-11-02', montant_declare: 500, declare_par_role: 'guichetiere', ...extra });
+const DAY = "code_prepose = 'P1' and date_caisse = '2026-11-02'";
+const versementsOf = async (db, code, day) => (await db.query(`select montant::float8 m from versements_guichetieres where guichetiere_code = '${code}' and date_versement = '${day}'`)).rows.map((row) => row.m);
+
+test('clôture de caisse : installation idempotente, garde conservée après le lot A', async () => {
+  const { db, one } = await openCaisse();
+  await db.exec(caisseMigration);
+  assert.equal(Number((await one("select count(*) n from pg_trigger where tgname = 'aa_app_security'")).n), 16);
+  await db.exec(migration);
+  await db.exec(caisseMigration);
+  assert.match((await one("select prosrc from pg_proc where proname = 'guard'")).prosrc, /clotures_caisse/);
+  assert.equal((await one('select mode from app_security.config')).mode, 'enforce');
+});
+
+test('clôture de caisse sans lot A : table créée, sans contrôle', async () => {
+  const db = new PGlite();
+  await db.exec(SCHEMA);
+  await installCaisse(db);
+  assert.equal((await db.query("select to_regclass('public.clotures_caisse')::text t")).rows[0].t, 'clotures_caisse');
+  assert.equal(Number((await db.query("select count(*) n from pg_trigger where tgname = 'aa_app_security'")).rows[0].n), 0);
+});
+
+test('clôture de caisse : la guichetière déclare pour elle-même, dans son agence', async () => {
+  const { ok, no } = await openCaisse();
+  await ok('guichetiere', insert('clotures_caisse', cloture()));
+  await ok('guichetiere', update('clotures_caisse', { montant_declare: 450, commentaire: 'recompté' }, DAY));
+  await no('guichetiere', insert('clotures_caisse', cloture({ code_prepose: 'P3', agence: 'Matadi', date_caisse: '2026-11-03' })), /périmètre/);
+  await no('guichetiere', insert('clotures_caisse', cloture({ agence: 'Limete', date_caisse: '2026-11-04' })), /autre agence/);
+  await no('guichetiere', insert('clotures_caisse', cloture({ date_caisse: '2026-11-05', statut: 'recue', montant_recu: 500 })), /seulement le montant remis/);
+  await no('guichetiere', insert('clotures_caisse', cloture({ date_caisse: '2026-11-06', ecart: 0, hors_tolerance: false })), /seulement le montant remis/);
+  for (const who of ['technicien', 'chefSecteur', 'dr', 'lecteur', 'chefPayeur', 'inconnu']) await no(who, insert('clotures_caisse', cloture({ date_caisse: '2026-11-07' })));
+  await no('anon', insert('clotures_caisse', cloture({ date_caisse: '2026-11-07' })), /sans connexion/);
+});
+
+test('clôture de caisse : réception, versement du jour, rapprochement, justification, décision', async () => {
+  const { db, as, ok, no } = await openCaisse();
+  await db.exec("insert into versements_guichetieres (guichetiere_code, date_versement, montant) values ('P1', '2026-11-02', 999), ('P1', '2026-11-03', 7)");
+  await ok('guichetiere', insert('clotures_caisse', cloture()));
+  const receive = { statut: 'recue', montant_recu: 480, recu_le: '2026-11-02T19:00:00Z', recu_par_nom: 'Chef' };
+  await no('guichetiere', update('clotures_caisse', receive, DAY), /réservés au chef/);
+  await no('chefPayeur', update('clotures_caisse', receive, DAY), /périmètre/);
+  await no('chef', update('clotures_caisse', { statut: 'recue', recu_le: '2026-11-02T19:00:00Z' }, DAY), /incomplète|clotures_caisse_recue/);
+  await ok('chef', update('clotures_caisse', receive, DAY));
+  assert.deepEqual(await versementsOf(db, 'P1', '2026-11-02'), [480], 'le versement saisi pour ce jour est remplacé');
+  assert.deepEqual(await versementsOf(db, 'P1', '2026-11-03'), [7], 'les autres jours sont intacts');
+  await ok('chef', update('clotures_caisse', { montant_recu: 0 }, DAY));
+  assert.deepEqual(await versementsOf(db, 'P1', '2026-11-02'), [], 'rien de reçu : pas de versement');
+  await ok('chef', update('clotures_caisse', { montant_recu: 480 }, DAY));
+
+  await no('guichetiere', update('clotures_caisse', { montant_declare: 1 }, DAY), /réservés au chef/);
+  await no('chef', update('clotures_caisse', { montant_declare: 1 }, DAY), /appartiennent à la guichetière/);
+  await no('chef', update('clotures_caisse', { agence: 'Limete' }, DAY), /non modifiables/);
+  await ok('chef', update('clotures_caisse', { montant_du: 500, ecart: -20, hors_tolerance: true, rapproche_le: '2026-11-03T07:00:00Z' }, DAY));
+  await no('guichetiere', update('clotures_caisse', { ecart: 0 }, DAY), /réservés au chef/);
+
+  const decide = { decision: 'refusee', decision_commentaire: 'non justifié', decide_le: '2026-11-03T08:00:00Z', decide_par_nom: 'Chef' };
+  await assert.rejects(as('chef', update('clotures_caisse', decide, DAY)), /clotures_caisse_decision/, 'pas de décision sans justification');
+  await no('chef', update('clotures_caisse', { justification: 'à sa place' }, DAY), /appartiennent à la guichetière/);
+  await ok('guichetiere', update('clotures_caisse', { motif_ecart: 'erreur_rendu', justification: 'Erreur de rendu', justifie_le: '2026-11-03T07:30:00Z' }, DAY));
+  await no('guichetiere', update('clotures_caisse', decide, DAY), /réservés au chef/);
+  await no('chef', update('clotures_caisse', { ...decide, decide_le: null }, DAY), /incomplète/);
+  await ok('chef', update('clotures_caisse', decide, DAY));
+  for (const who of ['chef', 'guichetiere']) await no(who, update('clotures_caisse', { justification: 'autre' }, DAY), /déjà tranchée/);
+  await ok('admin', update('clotures_caisse', { decision_commentaire: 'revu par l’Exploitation' }, DAY));
+  await no('chef', 'delete from clotures_caisse', /suppression/);
+  await ok('admin', 'delete from clotures_caisse');
+});
+
+test('clôture de caisse : le chef déclare pour une guichetière de son agence', async () => {
+  const { db, ok, no } = await openCaisse();
+  const forChef = (extra) => cloture({ declare_par_role: 'chef_agence', statut: 'recue', montant_recu: 300, ...extra });
+  await ok('chef', insert('clotures_caisse', forChef({ code_prepose: 'P2' })), 'ancienne guichetière de l’agence');
+  assert.deepEqual(await versementsOf(db, 'P2', '2026-11-02'), [300]);
+  await ok('chef', insert('clotures_caisse', forChef({ code_prepose: 'P1', montant_du: 300, ecart: 0, hors_tolerance: false })));
+  await no('chef', insert('clotures_caisse', forChef({ code_prepose: 'P3' })), /périmètre/);
+  await no('chef', insert('clotures_caisse', forChef({ code_prepose: 'P1', date_caisse: '2026-11-08', declare_par_role: 'guichetiere' })), /déclarant/);
+  await no('chef', insert('clotures_caisse', forChef({ code_prepose: 'P1', date_caisse: '2026-11-09', decision: 'validee', justification: 'x', decide_le: '2026-11-09' })), /décidée/);
+  await no('chefPayeur', insert('clotures_caisse', forChef({ code_prepose: 'P2', agence: 'Gombe', date_caisse: '2026-11-10' })), /périmètre/);
+  await ok('chefPayeur', insert('clotures_caisse', forChef({ code_prepose: 'P2', agence: 'Limete', date_caisse: '2026-11-10' })));
+});
