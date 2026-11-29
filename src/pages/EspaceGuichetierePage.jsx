@@ -28,6 +28,8 @@ import { GUICHETIERE_AUTH_KEY, buildGuichetiereDisplayName } from '@/lib/guichet
 import { useFeature } from '@/hooks/useFeatureFlags';
 import { useSyncHealthHeartbeat } from '@/hooks/useSyncHealthHeartbeat';
 import RemonteeDialog from '@/components/RemonteeDialog';
+import { userPlace } from '@/lib/userPlace';
+import ZoneTechnicienButton from '@/components/zones/ZoneTechnicienButton';
 import NotifEnableBanner from '@/components/NotifEnableBanner';
 import { smartSignIn, fetchAuthLinkedProfile, fetchOrLinkAuthProfile } from '@/lib/smartAuth';
 import { useActivityTracker } from '@/hooks/useActivityTracker';
@@ -506,6 +508,9 @@ const EspaceGuichetierePage = () => {
     setIsMobileMenuOpen(false);
   }, [location.pathname]);
 
+  // Agence (si elle est assignée) affichée dans le menu, sous le nom du client.
+  const place = userPlace({ agence: isAuthenticated ? (guichetiereInfo?.nomAgence || guichetiereDetails?.agenceAssigne) : '' });
+
   if (!isAuthenticated) {
     return <LoginPageGuichetiere onLogin={handleLogin} />;
   }
@@ -526,6 +531,7 @@ const EspaceGuichetierePage = () => {
         initials: guichetiereInfo?.nomComplet?.split(' ').map((part) => part[0]).join('') || 'G',
         name: guichetiereInfo?.nomComplet,
         role: 'Guichetière',
+        place,
         actions: (
           <>
             <NotificationBell
@@ -535,6 +541,7 @@ const EspaceGuichetierePage = () => {
               reader={notifReader}
               storageKey={guichetiereInfo?.matricule ? `g_${guichetiereInfo.matricule}` : null}
             />
+            <ZoneTechnicienButton agenceNom={guichetiereInfo?.nomAgence || guichetiereDetails?.agenceAssigne} />
             <RemonteeDialog sender={notifReader} iconOnly />
           </>
         ),
@@ -548,6 +555,7 @@ const EspaceGuichetierePage = () => {
       contentClassName="md:overflow-hidden"
       overlays={(
         <EditProfileDialog
+          notifications={{ notifications: guichetiereNotifications, reader: notifReader, storageKey: guichetiereInfo?.matricule ? `g_${guichetiereInfo.matricule}` : null, onNavigate: () => setIsMobileMenuOpen(false) }}
           open={isProfileDialogOpen}
           onOpenChange={setIsProfileDialogOpen}
           table="guichetieres"

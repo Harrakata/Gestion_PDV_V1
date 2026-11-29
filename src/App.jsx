@@ -53,6 +53,7 @@ const RegionsPage                           = lazy(() => import('@/pages/exploit
 const SecteursPage                          = lazy(() => import('@/pages/exploitation/SecteursPage'));
 const ChefsSecteurPage                      = lazy(() => import('@/pages/exploitation/ChefsSecteurPage'));
 const MaintenanceTerminauxExploitationPage  = lazy(() => import('@/pages/exploitation/MaintenanceTerminauxPage'));
+const ZonesTechniciensPage = lazy(() => import('@/pages/exploitation/ZonesTechniciensPage'));
 const ValidationPaiementGainPage            = lazy(() => import('@/pages/exploitation/ValidationPaiementGainPage'));
 const AutorisationsPaiementGainPage         = lazy(() => import('@/pages/exploitation/AutorisationsPaiementGainPage'));
 const ReferentielParametresPage             = lazy(() => import('@/pages/exploitation/ReferentielParametresPage'));
@@ -156,6 +157,7 @@ const App = () => (
             <Route path="guichetieres"                element={<LazyRoute><GuichetieresPageExploitation /></LazyRoute>} />
             <Route path="techniciens"                 element={<LazyRoute><TechniciensPage /></LazyRoute>} />
             <Route path="maintenance-terminaux"       element={<LazyRoute><MaintenanceTerminauxExploitationPage /></LazyRoute>} />
+            <Route path="zones-techniciens"           element={<LazyRoute><ZonesTechniciensPage /></LazyRoute>} />
             <Route path="suivi-pointage"              element={<LazyRoute><SuiviPointageExploitationPage /></LazyRoute>} />
             <Route path="controle-presence"          element={<LazyRoute><EcartsGpsPage /></LazyRoute>} />
             <Route path="terminaux-mobi"              element={<LazyRoute><TerminauxMobiPage /></LazyRoute>} />

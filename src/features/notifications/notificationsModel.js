@@ -127,6 +127,27 @@ const caisseRecidivesSource = (filters, to) => ({
   },
 });
 
+// ── Zones techniciens ────────────────────────────────────────────────────────
+// Même principe que la clôture de caisse : lecture espacée, sans temps réel, rien tant que la
+// fonctionnalité est désactivée (`ctx.zones`).
+const zonesUncoveredSource = {
+  key: 'zones-sans-technicien',
+  minInterval: resources.blockedDevices,
+  load: async (repository, ctx) => {
+    if (ctx.zones !== true) return [];
+    const { zones, periods } = await repository.fetchZoneCoverage();
+    const at = Date.now();
+    const covered = new Set(periods.filter((row) => !row.fin || new Date(row.fin).getTime() > at).map((row) => String(row.zone_id)));
+    return alert(zones.filter((zone) => !covered.has(String(zone.id))).length, {
+      key: 'zones-sans-technicien',
+      title: 'Zones sans technicien',
+      description: "Aucun technicien en charge en ce moment",
+      to: '/espace-exploitation/maintenance-terminaux',
+      severity: 'red',
+    });
+  },
+};
+
 /** Sources de la cloche, par espace, dans l'ordre d'affichage. */
 export const SPACE_SOURCES = {
   'espace-exploitation': [
@@ -175,6 +196,7 @@ export const SPACE_SOURCES = {
       }),
     },
     caisseRecidivesSource(() => [], '/espace-exploitation/chiffres-daffaires?tab=clotures-caisse'),
+    zonesUncoveredSource,
     {
       key: 'remontees',
       tables: ['messages_exploitation'],

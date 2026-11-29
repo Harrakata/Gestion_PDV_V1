@@ -7,7 +7,7 @@ import {
   isFloatingAssistantVisible,
 } from '@/lib/assistantPreferences';
 import { assistantSpaceFromPath } from '../../../supabase/functions/_shared/assistantAccess.js';
-import { useFeature } from '@/hooks/useFeatureFlags';
+import { useFeature, useFeatureFlags } from '@/hooks/useFeatureFlags';
 import AssistantPanel from './AssistantPanel';
 
 export default function FloatingAssistant() {
@@ -15,6 +15,8 @@ export default function FloatingAssistant() {
   const navigate = useNavigate();
   const space = assistantSpaceFromPath(location.pathname);
   const aiConnectionEnabled = useFeature('assistant_ai_connection');
+  // Fonctionnalités actives : les fiches d'une fonctionnalité désactivée ne sont pas proposées.
+  const { flags: features } = useFeatureFlags();
   const client = useMemo(() => getCurrentSupabaseClient(), [space]);
   const [authUser, setAuthUser] = useState(null);
   const [authResolved, setAuthResolved] = useState(false);
@@ -59,5 +61,5 @@ export default function FloatingAssistant() {
   ) return null;
   return <AssistantPanel key={`${space || 'public'}:${identity || 'guest'}`} space={space}
     currentTab={location.pathname.split('/')[2] || ''} authenticated={Boolean(identity)} identity={identity}
-    aiConnectionEnabled={aiConnectionEnabled} request={request} onNavigate={navigate} />;
+    aiConnectionEnabled={aiConnectionEnabled} features={features} request={request} onNavigate={navigate} />;
 }

@@ -8,7 +8,7 @@ const MENUS = ['profils-exploitation', 'guichetieres', 'techniciens', 'chefs-age
 const all = (level) => Object.fromEntries(MENUS.map((menu) => [menu, level]));
 const only = (...menus) => ({ ...all('none'), ...Object.fromEntries(menus.map((menu) => [menu, 'write'])) });
 const ACCOUNTS = {
-  admin: 1, lecteur: 2, rh: 3, inactif: 4, directions: 5, chef: 11, deux: 12, guichetiere: 21, general: 31, regional: 32, technicien: 41, orphelin: 51, ailleurs: 61,
+  admin: 1, lecteur: 2, rh: 3, inactif: 4, directions: 5, sectionLecture: 6, chef: 11, deux: 12, guichetiere: 21, general: 31, regional: 32, technicien: 41, orphelin: 51, ailleurs: 61,
 };
 const emailOf = (name) => `${name}@x.test`;
 
@@ -23,6 +23,7 @@ const world = ({ missingTables = [], broken = [], profiles = true, authError = n
       profile('rh', JSON.stringify(only('guichetieres', 'chefs-agence'))),
       profile('inactif', only('guichetieres'), 'Inactif'),
       profile('directions', only('validation-paiement-gain')),
+      profile('sectionLecture', { ...all('write'), 'profils-exploitation.profils': 'read' }),
     ] : [],
     chefs_agence: [
       { id: 101, email: emailOf('chef'), auth_user_id: uid(11), is_current: true },
@@ -124,6 +125,13 @@ test('prise de contrôle : le droit d’écriture sur la fiche visée est exigé
     await refused(who, { action: 'create', email: 'libre@x.test', password: PASSWORD, table: 'guichetieres' });
     await refused(who, { action: 'updatePassword', userId: uid(21), password: PASSWORD, table: 'guichetieres' });
   }
+});
+
+test('Profil et Fonctionnalité : la section « Profils et comptes » en lecture bloque les comptes Exploitation', async () => {
+  await refused('sectionLecture', { action: 'updatePassword', userId: uid(2), password: PASSWORD, table: 'profils_exploitation' });
+  await refused('sectionLecture', { action: 'create', email: 'nouveau-profil@x.test', password: PASSWORD, table: 'profils_exploitation' });
+  // Les autres fiches restent gérées normalement.
+  assert.equal((await run('sectionLecture', { action: 'updatePassword', userId: uid(21), password: PASSWORD, table: 'guichetieres' })).status, 200);
 });
 
 test('directeur général et directeur régional : menus distincts', async () => {

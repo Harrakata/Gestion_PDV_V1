@@ -38,10 +38,10 @@ const clearCachedMenus = (space, identity) => {
   try { sessionStorage.removeItem(key); } catch { /* noop */ }
 };
 
-const localDataReply = async (question, currentTab, menus) => {
+const localDataReply = async (question, currentTab, menus, features) => {
   const normalized = normalizeAssistantText(question);
   const asksForLocalData = /(sans ia|donnees? locales?|cache|synchron|operation.*attente|hors ligne|page actuelle|contexte actuel|without ai|local data|\bsync\b|pending operation|offline|current (page|context))/.test(normalized);
-  if (!asksForLocalData) return guideReply(question, currentTab, menus);
+  if (!asksForLocalData) return guideReply(question, currentTab, menus, features);
 
   const [queue, cache] = await Promise.all([getQueueSummary(), getCacheSummary()]);
   const queueTypes = Object.entries(queue.byType || {}).map(([type, count]) => `${type} : ${count}`).join(', ');
@@ -61,7 +61,7 @@ const localDataReply = async (question, currentTab, menus) => {
   };
 };
 
-export default function AssistantPanel({ space, currentTab, authenticated, identity, aiConnectionEnabled = true, request, onNavigate }) {
+export default function AssistantPanel({ space, currentTab, authenticated, identity, aiConnectionEnabled = true, features = null, request, onNavigate }) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
@@ -147,7 +147,7 @@ export default function AssistantPanel({ space, currentTab, authenticated, ident
     try {
       const reply = effectiveMode === 'ai'
         ? await request({ action: 'chat', space, currentTab, ...(isEnglish ? { language: 'en' } : {}), messages: next.slice(-7).map(({ role, content }) => ({ role, content: content.slice(0, 4000) })) }, controller.signal)
-        : await localDataReply(text, currentTab, menus);
+        : await localDataReply(text, currentTab, menus, features);
       if (controller.signal.aborted) return;
       if (typeof reply.answer !== 'string') throw new Error('Réponse indisponible.');
       setMessages((previous) => [...previous, { role: 'assistant', content: reply.answer, mode: reply.mode, sources: reply.sources || [], incomplete: reply.incomplete }]);
@@ -157,7 +157,7 @@ export default function AssistantPanel({ space, currentTab, authenticated, ident
         setMessages([]);
         setCapabilities({ mode: 'guide', menus: [] });
       } else {
-        const fallback = await localDataReply(text, currentTab, menus);
+        const fallback = await localDataReply(text, currentTab, menus, features);
         setMessages((previous) => [...previous, { role: 'assistant', content: fallback.answer, mode: 'guide', sources: fallback.sources }]);
       }
     } finally {
@@ -172,7 +172,7 @@ export default function AssistantPanel({ space, currentTab, authenticated, ident
   // Le panneau, pas la saisie : sur téléphone, elle ouvrirait le clavier sur les suggestions.
   const focusPanel = () => contentRef.current?.focus({ preventScroll: true });
   const reset = () => { pending.current?.abort(); pending.current = null; setBusy(false); setMessages([]); setDraft(''); setView('conversation'); focusPanel(); };
-  const suggestions = assistantSuggestions(currentTab);
+  const suggestions = assistantSuggestions(currentTab, { space, menus, features });
 
   return <Dialog.Root open={open} onOpenChange={setOpen}>
     <Dialog.Trigger asChild>
@@ -203,7 +203,7 @@ export default function AssistantPanel({ space, currentTab, authenticated, ident
             <TabsTrigger value="guides" className="min-w-0 gap-2 rounded-lg px-2 text-xs"><BookOpen className="h-4 w-4 shrink-0" />Fiches pratiques</TabsTrigger>
           </TabsList>
           <TabsContent value="guides" className="mt-0 flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
-            <AssistantGuideBrowser currentTab={currentTab} menus={menus} busy={busy} onRead={readGuide} onNavigate={(path) => { setOpen(false); onNavigate(path); }} />
+            <AssistantGuideBrowser currentTab={currentTab} menus={menus} features={features} busy={busy} onRead={readGuide} onNavigate={(path) => { setOpen(false); onNavigate(path); }} />
           </TabsContent>
           <TabsContent value="conversation" className="mt-0 flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4" role="log" aria-label="Conversation avec l’assistant" aria-live="polite" aria-relevant="additions text">

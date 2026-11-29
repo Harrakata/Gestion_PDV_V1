@@ -18,13 +18,68 @@ const matches = (values, query) => {
   return normalizeAssistantText(query).split(/\s+/).filter(Boolean).every((word) => haystack.includes(word));
 };
 
+// ── Clôtures de caisse ──────────────────────────────────────────────────────
+const CLOTURE_DAYS = 30;
+const CLOTURE_STATES = ['a_recevoir', 'a_justifier', 'a_valider', 'conforme', 'en_attente_rapprochement', 'validee', 'refusee'];
+const hasText = (value) => String(value ?? '').trim() !== '';
+// État d'après les valeurs enregistrées (dernier rapprochement), sans l'état du système.
+const clotureState = (row) => {
+  if (row.decision === 'validee') return 'validee';
+  if (row.decision === 'refusee') return 'refusee';
+  if (row.statut !== 'recue') return 'a_recevoir';
+  if (row.hors_tolerance === null || row.hors_tolerance === undefined) return 'en_attente_rapprochement';
+  if (!row.hors_tolerance) return 'conforme';
+  return hasText(row.justification) ? 'a_valider' : 'a_justifier';
+};
+const isoDay = (date) => date.toISOString().slice(0, 10);
+
+async function lookupClotures(client, access, { query, status, limit }, consultedAt) {
+  if (status && !CLOTURE_STATES.includes(status)) throw new Error(`Statut de clôture inconnu. Valeurs possibles : ${CLOTURE_STATES.join(', ')}.`);
+  const scope = access.clotureScope;
+  let agencyNames = null;
+  if (scope.kind === 'codePDV') {
+    const { data, error } = await client.from('agences').select('nom').eq('is_current', true).eq('codePDV', scope.value);
+    if (error) throw new Error('La source demandée est indisponible ou non autorisée.');
+    agencyNames = (data || []).map((row) => row.nom).filter(Boolean);
+    if (!agencyNames.length) throw new Error('Aucune agence trouvée pour votre périmètre.');
+  }
+  const since = isoDay(new Date(Date.now() - (CLOTURE_DAYS - 1) * 86400000));
+  // Le périmètre vient du profil authentifié, jamais des arguments du modèle.
+  const snapshot = await readBounded(() => {
+    let request = client.from('clotures_caisse')
+      .select('id, code_prepose, guichetiere_nom, agence, secteur, region, date_caisse, statut, montant_declare, montant_recu, montant_du, ecart, hors_tolerance, justification, motif_ecart, decision')
+      .gte('date_caisse', since).order('date_caisse', { ascending: false }).order('id');
+    if (agencyNames) request = request.in('agence', agencyNames);
+    else if (scope.kind === 'nom') request = request.eq('agence', scope.value);
+    else if (scope.kind === 'secteur') request = request.eq('secteur', scope.value);
+    else if (scope.kind === 'region') request = request.eq('region', scope.value);
+    else if (scope.kind === 'code_prepose') request = request.eq('code_prepose', scope.value);
+    return request;
+  });
+  const rows = snapshot.rows
+    .map((row) => ({ ...row, etat: clotureState(row) }))
+    .filter((row) => matches([row.guichetiere_nom, row.code_prepose, row.agence, row.secteur, row.region], query) && (!status || row.etat === status));
+  return {
+    entity: 'clotures_caisse', consultedAt, matchedInSnapshot: rows.length, truncated: snapshot.truncated,
+    note: `Clôtures des ${CLOTURE_DAYS} derniers jours. Écart enregistré au dernier rapprochement : l'écran Clôtures de caisse le recalcule avec l'état du système. en_attente_rapprochement : caisse reçue, écart pas encore enregistré. Les guichetières qui n'ont rien déclaré n'apparaissent qu'à l'écran.`,
+    rows: rows.slice(0, limit).map((row) => ({
+      date: row.date_caisse, guichetiere: row.guichetiere_nom || row.code_prepose, codePrepose: row.code_prepose, agence: row.agence,
+      etat: row.etat, montantDeclare: row.montant_declare, montantRecu: row.montant_recu, montantDu: row.montant_du, ecart: row.ecart,
+      justifiee: hasText(row.justification), motif: row.motif_ecart || null,
+    })),
+    source: { title: 'Clôtures de caisse', path: access.menus.find((menu) => ['clotures-caisse', 'caisse', 'cloture-caisse', 'chiffres-daffaires'].includes(menu.key))?.path || null },
+  };
+}
+
 export async function lookupAssistantData(client, access, rawInput) {
   const input = validateLookup(rawInput);
   const { entity, query, status, limit } = input;
-  const enabled = { agences: access.canReadAgencies, terminaux: access.canReadTerminals, terminaux_mobi: access.canReadMobi };
+  const enabled = { agences: access.canReadAgencies, terminaux: access.canReadTerminals, terminaux_mobi: access.canReadMobi, clotures_caisse: access.canReadClotures };
   if (!enabled[entity]) throw new Error('Votre profil ne permet pas de consulter cette source.');
-  if (access.scope.kind !== 'all' && !access.scope.value) throw new Error('Aucun périmètre attribué à ce profil.');
+  const entityScope = entity === 'clotures_caisse' ? access.clotureScope : access.scope;
+  if (!entityScope || (entityScope.kind !== 'all' && !entityScope.value)) throw new Error('Aucun périmètre attribué à ce profil.');
   const consultedAt = new Date().toISOString();
+  if (entity === 'clotures_caisse') return lookupClotures(client, access, input, consultedAt);
   if (entity === 'terminaux_mobi') {
     const snapshot = await readBounded(() => client.from('terminaux_mobi').select('id, reference, modele, statut').order('id'));
     const rows = snapshot.rows.filter((row) => matches([row.reference, row.modele], query) && (!status || normalizeAssistantText(row.statut) === normalizeAssistantText(status)));

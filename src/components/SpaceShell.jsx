@@ -1,6 +1,6 @@
 import React, { useContext, useId, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Home, LogOut, UserCog } from 'lucide-react';
+import { Home, LogOut, MapPin, UserCog } from 'lucide-react';
 import SpaceHeaderIdentity, { SpaceHeaderContext } from '@/components/SpaceHeaderIdentity';
 import SpaceHeaderProfile from '@/components/SpaceHeaderProfile';
 import SpaceMobileHeader from '@/components/SpaceMobileHeader';
@@ -12,20 +12,34 @@ import SwipeTabs from '@/components/mobile/SwipeTabs';
 import { Card, CardContent } from '@/components/ui/card';
 import { useClient } from '@/hooks/useFeatureFlags';
 import { PRODUCT_LOGO_URL, PRODUCT_NAME, isProductName } from '@/lib/clientConfig';
+import { hasLevelPrefix } from '@/lib/userPlace';
 import { cn } from '@/lib/utils';
+
+/**
+ * Repère de l'onglet ouvert (ordinateur) : le fond de l'élément se prolonge jusqu'au bord droit du
+ * menu, avec un point. La carte du menu coupe ce qui dépasse : le repère touche toujours son bord.
+ */
+export function SpaceMenuIndicator() {
+  return (
+    <span className="space-menu-indicator pointer-events-none absolute left-full top-0 hidden h-full w-8 items-center bg-primary/10 md:flex" aria-hidden="true">
+      <span className="space-menu-indicator-dot ml-0.5 h-2 w-2 rounded-full bg-primary shadow-sm" />
+    </span>
+  );
+}
 
 export function SpaceMenuItem({ label, icon, active, to, onClick, disabled }) {
   const props = {
     'aria-current': active ? 'page' : undefined,
     className: cn(
-      'space-menu-item flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-      active ? 'bg-primary/10 font-bold text-primary' : 'text-foreground/80 hover:bg-primary/10 hover:text-primary',
+      'space-menu-item relative flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+      active ? 'bg-primary/10 font-bold text-primary md:rounded-r-none' : 'text-foreground/80 hover:bg-primary/10 hover:text-primary',
       'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent',
     ),
     children: (
       <>
         {React.isValidElement(icon) && React.cloneElement(icon, { className: 'h-4 w-4 shrink-0 text-primary', 'aria-hidden': true })}
         {label}
+        {active && <SpaceMenuIndicator />}
       </>
     ),
   };
@@ -35,7 +49,27 @@ export function SpaceMenuItem({ label, icon, active, to, onClick, disabled }) {
     : <button type="button" onClick={onClick} disabled={disabled} {...props} />;
 }
 
-function SpaceSidebarBrand({ label, onNavigate }) {
+/**
+ * Lieu de l'utilisateur (`place`, cf. src/lib/userPlace.js) sous le nom du client, à la place du
+ * nom de l'espace : son agence, son secteur (chef de secteur) ou sa région (directeur régional).
+ */
+function SpaceSidebarPlace({ place }) {
+  const [level, name] = place?.agence ? ['', place.agence]
+    : place?.secteur ? ['Secteur', place.secteur]
+      : place?.region ? ['Région', place.region] : [];
+  if (!name) return null;
+  return (
+    <span className="space-sidebar-place mt-1 flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground" data-place>
+      <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+      <span className="truncate">
+        {level && !hasLevelPrefix(name, level) ? <><span>{level}</span> </> : null}
+        <span translate="no">{name}</span>
+      </span>
+    </span>
+  );
+}
+
+function SpaceSidebarBrand({ label, place, onNavigate }) {
   const client = useClient();
   return (
     <Link
@@ -52,7 +86,10 @@ function SpaceSidebarBrand({ label, onNavigate }) {
             {client.displayName}
           </span>
         )}
-        <span className="mt-0.5 block truncate text-xs font-semibold text-muted-foreground">{label}</span>
+        {/* Agence ou région connue : elle remplace le nom de l'espace (gardé dans le titre et le menu). */}
+        {place?.agence || place?.secteur || place?.region
+          ? <SpaceSidebarPlace place={place} />
+          : <span className="mt-0.5 block truncate text-xs font-semibold text-muted-foreground">{label}</span>}
       </span>
     </Link>
   );
@@ -146,7 +183,7 @@ export default function SpaceShell({
       <aside id={menuId} className={cn('app-space-sidebar md:w-72 md:shrink-0', menuOpen && 'is-open')}>
         <div className="app-space-sidebar-scroll sticky top-20 max-h-[calc(100vh-5.5rem)] space-y-3 overflow-y-auto pb-4 pr-1 scrollbar-thin scrollbar-thumb-primary/20 scrollbar-track-transparent">
           <Card className="space-sidebar-card">
-            <SpaceSidebarBrand label={spaceLabel} onNavigate={() => onMenuOpenChange(false)} />
+            <SpaceSidebarBrand label={spaceLabel} place={profile?.place} onNavigate={() => onMenuOpenChange(false)} />
             <CardContent className="p-3">
               <nav aria-label={`Menu · ${spaceLabel}`} className="space-y-1">
                 {navigation ?? menuItems.map(({ key, ...item }) => (

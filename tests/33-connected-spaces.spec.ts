@@ -13,14 +13,15 @@ const agences: Row[] = [{ id: 'a1', nom: 'Gombe', region: 'Nord', secteur: 'Sect
 const base: Record<string, Row[]> = { agences, regions: [{ id: 'r1', nom: 'Nord' }], secteurs: [{ id: 's1', nom: 'Secteur 1', region: 'Nord', code: 'S1' }] };
 const person = (id: string, extra: Row = {}): Row => ({ id: `${id}-1`, nom: 'Diallo', prenom: 'Awa', email: `${id}@exemple.test`, matricule: `M-${id}`, telephone: '0700000000', auth_user_id: `auth-${id}`, is_current: true, statut: 'Actif', ...extra });
 
-type Space = { name: string; id: string; path: string; tables: Record<string, Row[]>; twoSteps?: boolean; minMenus: number };
+// place : agence, secteur ou région affiché sous le nom du client ; absent = rien.
+type Space = { name: string; id: string; path: string; tables: Record<string, Row[]>; twoSteps?: boolean; minMenus: number; place?: string[] };
 const SPACES: Space[] = [
   { name: 'Exploitation', id: 'exploitation', path: '/espace-exploitation', tables: { profils_exploitation: [person('exploitation', { permissions: permissions({}, WRITE) })] }, minMenus: 20 },
-  { name: "Chef d'agence", id: 'chef', path: '/espace-chef-agence', tables: { chefs_agence: [person('chef', { agenceEnCharge: 'Gombe', codePDV: '001' })] }, twoSteps: true, minMenus: 7 },
-  { name: 'Chef de secteur', id: 'secteur', path: '/espace-chef-secteur', tables: { chefs_secteur: [person('secteur', { secteurEnCharge: 'Secteur 1', codeSecteur: 'S1' })] }, minMenus: 4 },
-  { name: 'Guichetière', id: 'guichetiere', path: '/espace-guichetiere', tables: { guichetieres: [person('guichetiere', { agenceAssigne: 'Gombe', codePrepose: 'P1' })] }, minMenus: 4 },
+  { name: "Chef d'agence", id: 'chef', path: '/espace-chef-agence', tables: { chefs_agence: [person('chef', { agenceEnCharge: 'Gombe', codePDV: '001' })] }, twoSteps: true, minMenus: 7, place: ['Gombe'] },
+  { name: 'Chef de secteur', id: 'secteur', path: '/espace-chef-secteur', tables: { chefs_secteur: [person('secteur', { secteurEnCharge: 'Secteur 1', codeSecteur: 'S1' })] }, minMenus: 4, place: ['Secteur 1'] },
+  { name: 'Guichetière', id: 'guichetiere', path: '/espace-guichetiere', tables: { guichetieres: [person('guichetiere', { agenceAssigne: 'Gombe', codePrepose: 'P1' })] }, minMenus: 4, place: ['Gombe'] },
   { name: 'Technicien', id: 'technicien', path: '/espace-technicien', tables: { techniciens: [person('technicien', { id: 7 })] }, minMenus: 3 },
-  { name: 'Directeur régional', id: 'regional', path: '/espace-validation-paiement-gain', tables: { validateurs_paiement_gain: [person('regional', { fonction: 'Directeur régional', regionAssignee: 'Nord' })] }, minMenus: 1 },
+  { name: 'Directeur régional', id: 'regional', path: '/espace-validation-paiement-gain', tables: { validateurs_paiement_gain: [person('regional', { fonction: 'Directeur régional', regionAssignee: 'Nord' })] }, minMenus: 1, place: ['Région Nord'] },
   { name: 'Directeur général', id: 'general', path: '/espace-directeur-general', tables: { validateurs_paiement_gain: [person('general', { fonction: 'Directeur général' })] }, minMenus: 1 },
 ];
 
@@ -49,6 +50,24 @@ test.describe('Espaces connectés (base simulée)', () => {
       await signIn(page, space);
       await expect(menuOf(page)).toBeVisible();
       expect(backend.signIns).toEqual([`${space.id}@exemple.test`]);
+
+      // Agence, secteur ou région sous le nom du client, à la place du nom de l'espace.
+      const place = page.locator('.space-sidebar-brand [data-place]');
+      if (space.place) {
+        await expect(place).toHaveText(space.place[0]);
+        await expect(page.locator('.space-sidebar-brand'), 'le lieu remplace le nom de l’espace').not.toContainText('Espace');
+      } else {
+        await backend.settle();
+        await expect(place).toHaveCount(0);
+      }
+
+      // Profil → Notifications : la liste reste consultable même quand la cloche est masquée (rien de nouveau).
+      await page.locator('.space-sidebar-card').getByRole('button', { name: 'Profil' }).click();
+      const profile = page.getByRole('dialog');
+      await profile.getByRole('tab', { name: /Notifications/ }).click();
+      await expect(profile.getByRole('tabpanel')).toContainText(/\S/);
+      await page.keyboard.press('Escape');
+      await expect(profile).toHaveCount(0);
 
       // Chaque destination du menu, dans l'ordre affiché.
       const items = menuOf(page).locator('.space-menu-item:not([aria-disabled="true"]):not(:disabled)');

@@ -36,12 +36,21 @@ const normalizeEmail = (value) => String(value ?? '').trim().toLowerCase();
 const asObject = (value) => { try { return typeof value === 'string' ? JSON.parse(value) : value; } catch { return null; } };
 
 // ── Droits de l'appelant ────────────────────────────────────────────────────
+// Section de l'onglet qui gère les comptes, quand elle existe.
+const MENU_SECTIONS = { 'profils-exploitation': 'profils-exploitation.profils' };
+
 const readRights = async (admin, callerId) => {
   const { data, error } = await admin.from('profils_exploitation').select('id, permissions').eq('auth_user_id', callerId).eq('statut', 'Actif');
   if (error) throw error;
   if (data.length) {
-    const levels = data.map((profile) => normalizeExploitationPermissions(asObject(profile.permissions)));
-    return (menu) => levels.some((permissions) => canWriteExploitationPath(permissions, menu));
+    const profiles = data.map((profile) => asObject(profile.permissions) || {});
+    // Comptes Exploitation : écriture sur Profil et Fonctionnalité ET sur sa section « Profils et
+    // comptes » (une section jamais réglée vaut écriture), comme dans l'application et la base.
+    const sectionAllows = (raw, menu) => {
+      const section = MENU_SECTIONS[menu];
+      return !section || !Object.hasOwn(raw, section) || raw[section] === 'write';
+    };
+    return (menu) => profiles.some((raw) => canWriteExploitationPath(normalizeExploitationPermissions(raw), menu) && sectionAllows(raw, menu));
   }
   // Mise en service : le tout premier compte, créé dans Supabase, tant qu'aucun profil n'existe.
   const first = await admin.from('profils_exploitation').select('id', { count: 'exact', head: true });

@@ -59,7 +59,7 @@ export function createAssistantHandler({ createClient, env, fetchImpl = fetch })
           ? "L'IA n'est pas configurée. Le guide intégré est disponible ; les états actuels ne sont pas consultés."
           : 'Connexion IA désactivée dans Fonctionnalités. Les fiches pratiques et les données locales restent disponibles.' });
       const currentTab = typeof body.currentTab === 'string' && access.menus.some((menu) => menu.key === body.currentTab) ? body.currentTab : '';
-      if (!ready) return json({ ...guideReply(messages.at(-1).content, currentTab, access.menus), notice: aiConnectionEnabled
+      if (!ready) return json({ ...guideReply(messages.at(-1).content, currentTab, access.menus, access.features), notice: aiConnectionEnabled
         ? "IA non configurée : réponse issue du guide, sans consultation des données actuelles."
         : 'Connexion IA désactivée : réponse issue uniquement du guide intégré.' });
       const { data: quota, error: quotaError } = await callerClient.rpc('consume_assistant_request');

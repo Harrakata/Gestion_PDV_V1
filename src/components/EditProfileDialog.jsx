@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import { describeError } from '@/lib/errors';
-import { UserCog, Languages, Loader2, Camera, UploadCloud, X, KeyRound, ShieldCheck, User, Bot } from 'lucide-react';
+import { UserCog, Languages, Loader2, Camera, UploadCloud, X, KeyRound, ShieldCheck, User, Bot, Bell } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { NotificationList, countUnread, useNotificationReads, useNotificationsAvailable } from '@/components/NotificationBell';
+import { BELL_OPENED_EVENT } from '@/hooks/useSpaceNotifications';
 import {
   Dialog,
   DialogContent,
@@ -41,6 +44,8 @@ const MIN_PASSWORD_LENGTH = 6;
  * @param {string}   currentPhotoUrl
  * @param {Function} onSaved          (updatedFields) => void
  * @param {boolean}  allowProfileEdit défaut true ; false = onglet Sécurité seul (super-admin sans profil)
+ * @param {object}   [notifications]  mêmes données que la cloche de l'espace :
+ *                                    { notifications, reader, storageKey, onNavigate } → onglet Notifications
  */
 const EditProfileDialog = ({
   open,
@@ -53,8 +58,21 @@ const EditProfileDialog = ({
   currentPhotoUrl = null,
   onSaved,
   allowProfileEdit = true,
+  notifications: notificationConfig = null,
 }) => {
   const { toast } = useToast();
+  const navigate = useNavigate();
+
+  // ── Onglet Notifications (la cloche n'apparaît que s'il y a du nouveau : ici, tout reste consultable) ──
+  const notificationsAvailable = useNotificationsAvailable(notificationConfig?.reader);
+  const showNotifications = Boolean(notificationConfig) && notificationsAvailable;
+  const notificationReads = useNotificationReads(notificationConfig?.storageKey ?? null, notificationConfig?.reader ?? null);
+  const notificationBadge = countUnread(notificationConfig?.notifications, notificationReads.isUnread);
+  const openNotificationTarget = (to) => {
+    onOpenChange(false);
+    notificationConfig?.onNavigate?.();
+    if (to) navigate(to);
+  };
 
   // ── Onglet Profil ──
   const [form, setForm] = useState({ nom: '', prenom: '', telephone: '' });
@@ -344,13 +362,26 @@ const EditProfileDialog = ({
           </div>
         </DialogHeader>
 
-        <Tabs defaultValue={allowProfileEdit ? 'profil' : 'securite'} className="mt-1">
-          <TabsList className={`grid w-full ${allowProfileEdit ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        <Tabs
+          defaultValue={allowProfileEdit ? 'profil' : 'securite'}
+          className="mt-1"
+          // Onglet Notifications ouvert : ce qui n'est pas à jour est relu (comme la cloche).
+          onValueChange={(value) => { if (value === 'notifications') window.dispatchEvent(new Event(BELL_OPENED_EVENT)); }}
+        >
+          <TabsList className="grid w-full" style={{ gridTemplateColumns: `repeat(${[allowProfileEdit, true, true, showNotifications].filter(Boolean).length}, minmax(0, 1fr))` }}>
             {allowProfileEdit && (
               <TabsTrigger value="profil" className="gap-1.5"><User className="h-4 w-4" /> Profil</TabsTrigger>
             )}
             <TabsTrigger value="securite" className="gap-1.5"><ShieldCheck className="h-4 w-4" /> Sécurité</TabsTrigger>
             <TabsTrigger value="preferences" className="gap-1.5"><Bot className="h-4 w-4" /> Préférences</TabsTrigger>
+            {showNotifications && (
+              <TabsTrigger value="notifications" className="relative gap-1.5">
+                <Bell className="h-4 w-4" /> <span className="sr-only sm:not-sr-only">Notifications</span>
+                {notificationBadge ? (
+                  <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-destructive px-1 text-xs font-bold leading-none text-destructive-foreground">{notificationBadge}</span>
+                ) : null}
+              </TabsTrigger>
+            )}
           </TabsList>
 
           {/* ── Onglet Profil ── */}
@@ -509,6 +540,19 @@ const EditProfileDialog = ({
               Cette préférence est liée à votre compte et s'applique dès sa modification.
             </p>
           </TabsContent>
+
+          {showNotifications && (
+            <TabsContent value="notifications" className="mt-4">
+              <div className="rounded-xl border border-border bg-card py-1">
+                <NotificationList
+                  notifications={notificationConfig.notifications || []}
+                  reads={notificationReads}
+                  onGo={openNotificationTarget}
+                  scrollClassName="max-h-[55vh] overflow-y-auto pt-1"
+                />
+              </div>
+            </TabsContent>
+          )}
         </Tabs>
       </DialogContent>
     </Dialog>

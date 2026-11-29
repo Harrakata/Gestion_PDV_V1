@@ -7,7 +7,7 @@ export const ASSISTANT_GUIDES = [
   {
     id: 'navigation', title: 'Menus et espaces', keywords: 'menu onglet espace navigation trouver ouvrir utiliser application aide workspace tab find open use help',
     tabs: [],
-    text: "Le menu Espaces donne accès aux espaces Exploitation, Chef d'agence, Chef de secteur, Guichetière, Technicien et Direction. Chaque espace possède sa propre connexion. Les onglets proposés dépendent du profil connecté et des fonctionnalités activées. Un menu absent peut être désactivé ou non autorisé : demandez une vérification à un administrateur.",
+    text: "Le menu Espaces donne accès aux espaces Exploitation, Chef d'agence, Chef de secteur, Guichetière, Technicien et Direction. Chaque espace possède sa propre connexion. Les onglets proposés dépendent du profil connecté et des fonctionnalités activées. Dans l'Espace Exploitation, le menu est regroupé en Suivi et Gestion, Suivi et maintenance Terminaux (Maintenance Terminaux, Point de Vente Mobi), Gestion du Personnel, Gestion Référentiel et Configuration. La barre de recherche en haut de l'écran retrouve une page même si son groupe est replié. Un menu absent peut être désactivé ou non autorisé : demandez une vérification à un administrateur.",
   },
   {
     id: 'droits', title: 'Droits et lecture seule', keywords: 'droit permission profil lecture seule ecriture autorisation desactive acces bouton absent right rights access write read only disabled missing button',
@@ -37,7 +37,7 @@ export const ASSISTANT_GUIDES = [
   {
     id: 'salaire', title: 'Rapprochement salaire/caisse', keywords: 'salaire caisse versement rapprochement ecart manque surplus prepose montant verse salary cash remittance reconciliation variance shortage clerk amount',
     tabs: ['centre-operationnel', 'chiffres-daffaires', 'etat-caisse'],
-    text: "Dans Assistant salaire/caisse, choisir le mois puis rechercher un nom, un code préposé, une agence, une région ou un secteur. Les filtres avancés combinent géographie, identification, sources et montants. À verser = montant enregistré - annulations + avances - retraits. Écart = versé - à verser : négatif signifie manque, positif signifie surplus. Ce solde de caisse n'est pas le salaire net. Les totaux suivent les filtres. Déplier une ligne pour le calcul ou ouvrir le préposé pour son détail. Un préposé non identifié n'a pas de correspondance nominative exploitable dans le référentiel.",
+    text: "Dans Assistant salaire/caisse, choisir le mois puis rechercher un nom, un code préposé, une agence, une région ou un secteur. Les filtres avancés combinent géographie, identification, sources et montants. À verser = montant enregistré - annulations - gains payés + avances - retraits. Écart = versé - à verser : négatif signifie manque, positif signifie surplus. Ce solde de caisse n'est pas le salaire net. Les totaux suivent les filtres. Déplier une ligne pour le calcul ou ouvrir le préposé pour son détail. Un préposé non identifié n'a pas de correspondance nominative exploitable dans le référentiel.",
   },
   {
     id: 'csv', title: 'Import et export CSV', keywords: 'csv import exporter fichier colonnes entetes erreur point virgule separateur file columns headers error semicolon',
@@ -51,7 +51,7 @@ export const ASSISTANT_GUIDES = [
     text: "L'indicateur de synchronisation affiche les opérations en attente, les erreurs et la reprise de synchronisation. Seules les opérations prises en charge par le mode hors ligne peuvent être mises en file. Une saisie en attente n'est pas encore confirmée par le serveur. Reconnecter l'appareil puis vérifier l'indicateur ; les erreurs détaillées se consultent dans Activités et Audit, Santé synchro. Les consultations de données par l'IA nécessitent une connexion ; le guide intégré reste disponible.",
   },
   {
-    id: 'tickets', title: 'Tickets et incidents', keywords: 'ticket incident signaler probleme priorite sla delai alerte report problem fault delay alert',
+    id: 'tickets', title: 'Tickets et incidents', feature: 'tickets-incidents', keywords: 'ticket incident signaler probleme priorite sla delai alerte report problem fault delay alert',
     tabs: ['tickets'],
     text: "Dans Tickets / Incidents, renseigner le problème, l'agence ou le terminal concerné et la priorité, joindre si besoin jusqu'à 4 photos, puis suivre le statut. Guichetières, chefs d'agence et techniciens peuvent signaler un incident ; un technicien voit les tickets qui lui sont assignés et ceux qu'il a signalés. Le Centre d'actions met en avant certains tickets actifs dépassant le délai cible et les incidents prioritaires. Consulter le ticket pour connaître les éléments et le délai applicables. L'assistant peut orienter vers le menu ; il ne crée ni ne clôture un ticket.",
   },
@@ -61,7 +61,7 @@ export const ASSISTANT_GUIDES = [
     text: "Le planning indique les affectations prévues ; le pointage enregistre la présence. Ces deux informations ne sont pas équivalentes. Pour pointer, autoriser la géolocalisation et vérifier le site ou l'agence concernée. Un pointage refusé ou non vérifié doit être contrôlé dans le suivi GPS. Les demandes d'absence possèdent un circuit de validation distinct : une demande ne vaut pas automatiquement une absence approuvée.",
   },
   {
-    id: 'paiement', title: 'Circuit des paiements de gain', keywords: 'paiement gain validation autorisation directeur chef demande paye win payout payment approval authorisation director manager request paid',
+    id: 'paiement', title: 'Circuit des paiements de gain', feature: 'paiement-gros-gain', keywords: 'paiement gain validation autorisation directeur chef demande paye win payout payment approval authorisation director manager request paid',
     tabs: ['autorisation-paiement-gain', 'paiement-gros-gain', 'paiement', 'paiements'],
     text: "Une demande de paiement suit le circuit de validation configuré pour le client. L'étape courante et le statut de la demande déterminent l'action attendue. Une autorisation de paiement ne signifie pas que le paiement final a été effectué : celui-ci doit être confirmé par l'acteur habilité. Vérifier le détail et l'historique de la demande. L'assistant ne valide, ne refuse et ne confirme aucun paiement.",
   },
@@ -82,7 +82,7 @@ export const ASSISTANT_GUIDES = [
   },
   {
     id: 'guichetieres', title: 'Créer ou retrouver une guichetière', keywords: 'guichetiere creer ajouter retrouver nom prenom matricule prepose fiche cashier create find first last name staff number', tabs: ['guichetieres', 'mes-guichetieres'],
-    text: "La fiche nominative permet de relier une personne à son matricule, son code préposé et son agence. Vérifier les identifiants avant toute création pour éviter de dédoubler une personne.",
+    text: "La fiche nominative permet de relier une personne à son matricule, son code préposé et son agence. Vérifier les identifiants avant toute création pour éviter de dédoubler une personne. Dans l'espace Chef d'agence, Mes Guichetières liste l'équipe de l'agence avec son téléphone et sa disponibilité ; l'état de caisse de l'agence se trouve dans Etat comptable.",
     steps: ["Dans Guichetières, rechercher la personne par nom ou identifiant.", "Avec un droit d'écriture, ouvrir Ajouter une Guichetière ou modifier la fiche trouvée.", "Vérifier le nom, le prénom, les identifiants, l'agence assignée et la disponibilité.", "Enregistrer puis vérifier le rattachement. Pour un changement d'agence daté, consulter l'historique des affectations."],
   },
   {
@@ -151,18 +151,85 @@ export const ASSISTANT_GUIDES = [
     steps: ["Rechercher le point de vente par son code dans Point de Vente Mobi ou la vue de votre espace.", "Vérifier ses rattachements géographiques et la personne associée.", "Pour un problème d'appareil, consulter sa référence et son statut dans le référentiel des terminaux Mobi, si autorisé.", "Faire corriger le bon référentiel par une personne habilitée plutôt que créer un second point de vente."],
   },
   {
-    id: 'lexique', title: 'Lexique des principaux termes', keywords: 'lexique vocabulaire definition signifie ccope pdv prepose sla mt enr reliquat glossary vocabulary meaning clerk', tabs: [],
-    text: "PDV : point de vente ; le code PDV identifie l'agence ou le point concerné.\nPréposé : identifiant métier utilisé pour rapprocher les opérations d'une guichetière.\nMT ENR : montant enregistré, à distinguer du montant annulé.\nÀ verser : solde de caisse attendu, pas le salaire net.\nÉcart : montant versé moins montant à verser ; manque si négatif, surplus si positif.\nSLA : délai cible de traitement d'un ticket.\nPréventive : entretien destiné à prévenir les incidents.\nCurative : intervention pour traiter un incident.\nRéférentiel : fiches de référence des agences, personnes ou matériels.",
+    id: 'cloture-caisse', title: 'Déclarer sa caisse du soir', feature: 'cloture-caisse',
+    keywords: 'cloture caisse declarer montant remis soir ecart justifier justification motif guichetiere versement cash closing declare amount handed over evening variance justify reason cashier',
+    tabs: ['cloture-caisse'],
+    text: "Chaque soir, la guichetière déclare le montant qu'elle remet à son chef d'agence. Elle peut corriger sa déclaration tant que le chef ne l'a pas reçue. Après l'import de l'état du système, l'écart apparaît : montant reçu moins montant dû. Un écart au-delà de la tolérance doit être justifié ; le chef d'agence valide ou refuse la justification, et sa décision est définitive. Un jour avec des opérations mais sans déclaration apparaît « Non déclarée ».",
+    steps: ["Ouvrir Clôture de caisse.", "Vérifier la date de la caisse, saisir le montant remis en chiffres et, si besoin, un commentaire.", "Choisir Déclarer : la ligne apparaît « À recevoir » dans Mes clôtures.", "Après l'import de l'état du système, consulter l'écart de la journée.", "Si l'état est « Écart à justifier », choisir Justifier, sélectionner le motif et expliquer ce qui s'est passé."],
+  },
+  {
+    id: 'cloture-caisse-chef', title: 'Recevoir les caisses et traiter les écarts', feature: 'cloture-caisse',
+    keywords: 'cloture caisse recevoir reception montant recu ecart trancher valider refuser non declaree recidive ecarts repetes tolerance chef agence secteur cash closing receive received variance decide accept reject undeclared repeated',
+    tabs: ['clotures-caisse', 'caisse', 'chiffres-daffaires'],
+    text: "Le chef d'agence confirme le montant réellement reçu : il devient le versement du jour et remplace celui déjà saisi pour ce jour. L'écran signale les guichetières qui ont des opérations sans clôture. Le montant dû suit la règle : enregistré - annulé - gains payés + avances - retraits. Le chef de secteur consulte les clôtures de son secteur sans les modifier. Le chef de secteur et l'Exploitation sont alertés des écarts négatifs répétés ; le seuil, la période et la tolérance se règlent dans Paramètres, Clôture de caisse.",
+    steps: ["Ouvrir Clôtures de caisse ; le filtre « À traiter » s'affiche par défaut.", "Pour une ligne « À recevoir », choisir Recevoir, contrôler le montant puis Confirmer.", "Pour une ligne « Non déclarée », choisir Saisir et indiquer le montant effectivement reçu.", "Après l'import de l'état du système, choisir Enregistrer les écarts pour figer les écarts des caisses reçues.", "Pour une « Justification à valider », choisir Trancher, lire le motif puis Valider ou Refuser. La décision est définitive.", "Consulter Par guichetière et Écarts répétés pour repérer les situations à suivre."],
+  },
+  {
+    id: 'etat-comptable', title: 'État comptable selon votre espace', feature: 'ccope',
+    keywords: 'etat comptable operateur ccope chiffre affaires salaire versement mensuel quotidien detaille caisse perimetre agence secteur region accounting report turnover salary remittance monthly daily scope branch sector region',
+    tabs: ['chiffres-daffaires'],
+    text: "L'État comptable réunit l'état opérateur quotidien, la vue mensuelle avec les salaires et l'état de caisse, la performance et l'état opérateur détaillé. Son périmètre suit l'espace : l'Exploitation voit tout le réseau, le directeur régional sa région, le chef de secteur les agences de son secteur, le chef d'agence son agence. Le chef d'agence peut saisir les versements et les objectifs de son agence ; le chef de secteur consulte sans modifier. La synchronisation de l'état du système et le rapport Power BI national restent à l'Exploitation.",
+    steps: ["Ouvrir Etat comptable.", "Choisir la vue : Détail quotidien ou Vue mensuelle / Salaire guichetière.", "Régler la période, puis les filtres proposés dans votre périmètre.", "Dans la vue mensuelle, ouvrir État de Caisse pour le document de l'agence, du secteur ou de la région.", "Comparer les cibles et le réalisé de la même période dans Objectifs ou dans Performance."],
+  },
+  {
+    id: 'performance', title: 'Lire la performance (cible et réalisé)', feature: 'ccope',
+    keywords: 'performance classement atteinte objectif realise assiduite presence top flop ranking achievement target actual attendance',
+    tabs: ['chiffres-daffaires', 'performance'],
+    text: "Performance compare, pour un mois, le chiffre d'affaires réalisé et son objectif, les versements et l'assiduité (jours pointés sur jours planifiés), par agence ou par guichetière. Le classement reste dans le périmètre de votre espace. Une atteinte vide signifie qu'aucun objectif n'est défini pour cette période ; une assiduité vide, qu'aucun jour n'est planifié.",
+  },
+  {
+    id: 'absences', title: "Demander ou valider une absence", feature: 'demandes-absence',
+    keywords: 'absence conge maladie demande valider approuver refuser annuler creneau leave sick request approve reject cancel slot',
+    tabs: ['demandes-absence', 'absences'],
+    text: "Une demande d'absence précise le type, le créneau et les dates. Les demandes des guichetières sont validées par leur chef d'agence ; celles des techniciens par l'Exploitation. Une demande en attente n'est pas une absence approuvée. Une demande refusée affiche le commentaire du valideur.",
+    steps: ["Ouvrir Demandes d'absence puis choisir Nouvelle demande.", "Choisir le type, le créneau et les dates, ajouter un motif si nécessaire, puis Envoyer.", "Suivre le statut dans la liste ou le calendrier ; une demande encore en attente peut être annulée.", "Valideur : afficher les demandes En attente, ajouter un commentaire si utile, puis Approuver ou Refuser."],
+  },
+  {
+    id: 'alertes-terrain', title: "Notifications et contact de l'exploitation",
+    keywords: 'notification cloche alerte activer push telephone message exploitation remontee contacter signaler bell alert enable phone contact operations report',
+    tabs: [],
+    text: "La cloche regroupe les alertes de votre espace : demandes à valider, tickets, messages de l'Exploitation et, si la clôture de caisse est activée, caisses à recevoir ou écarts à justifier. Pour être alerté application fermée, choisir Activer dans le bandeau Activer les notifications puis autoriser le navigateur. Le bouton Contacter l'exploitation envoie un message avec un objet et une priorité, et garde la liste de vos précédentes remontées.",
+    steps: ["Ouvrir la cloche pour lire les alertes et accéder à l'écran concerné.", "Choisir Activer dans le bandeau des notifications, puis accepter l'autorisation du navigateur.", "Pour signaler une situation à l'Exploitation, choisir Contacter l'exploitation, renseigner l'objet, la priorité et le message.", "Consulter Vos précédentes remontées pour suivre leur traitement."],
+  },
+  {
+    id: 'preferences', title: "Langue et préférences de l'application",
+    keywords: 'langue anglais francais preference profil masquer assistant afficher language english french preferences profile hide show',
+    tabs: [],
+    text: "L'application s'affiche en français ou en anglais. Chacun peut choisir sa langue dans Profil, Préférences, Langue sur cet appareil ; l'Exploitation fixe la langue par défaut du client dans Paramètres, Langue. Changer de langue recharge l'application. Le même onglet Préférences permet de masquer ou d'afficher ce bouton d'assistant.",
+    steps: ["Ouvrir votre profil depuis le menu de l'espace.", "Choisir l'onglet Préférences.", "Sélectionner la langue sur cet appareil ; l'application se recharge.", "Utiliser Assistant d'aide flottant pour masquer ou réafficher l'assistant."],
+  },
+  {
+    id: 'lexique', title: 'Lexique des principaux termes', keywords: 'lexique vocabulaire definition signifie ccope pdv prepose sla mt enr mt pay reliquat tolerance cloture glossary vocabulary meaning clerk', tabs: [],
+    text: "PDV : point de vente ; le code PDV identifie l'agence ou le point concerné.\nPréposé : identifiant métier utilisé pour rapprocher les opérations d'une guichetière.\nMT ENR : montant enregistré, à distinguer du montant annulé.\nMT PAY : gains payés au guichet, déduits du montant à verser.\nÀ verser (ou dû) : solde de caisse attendu d'après l'état du système, pas le salaire net.\nÉcart : montant versé (ou reçu) moins montant à verser ; manque si négatif, surplus si positif.\nClôture de caisse : montant remis chaque soir par la guichetière, confirmé par son chef d'agence.\nTolérance : écart accepté sans justification, réglé par l'Exploitation.\nSLA : délai cible de traitement d'un ticket.\nPréventive : entretien destiné à prévenir les incidents.\nCurative : intervention pour traiter un incident.\nRéférentiel : fiches de référence des agences, personnes ou matériels.",
   },
 ];
 
 export const ASSISTANT_GUIDE_CATEGORIES = [
-  { id: 'demarrer', title: 'Premiers pas', guides: ['navigation', 'connexion', 'droits', 'recherche', 'lexique'] },
-  { id: 'reseau', title: 'Agences et personnel', guides: ['agences', 'creer-agence', 'regions', 'guichetieres', 'affectation', 'mobi'] },
+  { id: 'demarrer', title: 'Premiers pas', guides: ['navigation', 'connexion', 'droits', 'recherche', 'preferences', 'lexique'] },
+  { id: 'reseau', title: 'Agences et personnel', guides: ['agences', 'creer-agence', 'regions', 'guichetieres', 'affectation', 'absences', 'mobi'] },
   { id: 'materiel', title: 'Terminaux et maintenance', guides: ['terminaux', 'maintenance', 'terminal-assemble', 'diagnostic-guide', 'stocks-maintenance', 'reparation', 'prediction', 'cartographie', 'tickets'] },
-  { id: 'caisse', title: 'Caisse et objectifs', guides: ['salaire', 'prepose-inconnu', 'objectifs', 'paiement'] },
-  { id: 'quotidien', title: 'Suivi quotidien', guides: ['planning', 'csv', 'rapports-export', 'offline', 'notifications', 'audit'] },
+  { id: 'caisse', title: 'Caisse et objectifs', guides: ['cloture-caisse', 'cloture-caisse-chef', 'etat-comptable', 'salaire', 'prepose-inconnu', 'objectifs', 'performance', 'paiement'] },
+  { id: 'quotidien', title: 'Suivi quotidien', guides: ['planning', 'alertes-terrain', 'csv', 'rapports-export', 'offline', 'notifications', 'audit'] },
 ];
+
+// Raccourcis d'accueil par espace, avant les raccourcis communs.
+const SPACE_SUGGESTIONS = {
+  'espace-exploitation': ['navigation', 'recherche', 'creer-agence', 'terminaux', 'salaire', 'csv'],
+  'espace-chef-agence': ['cloture-caisse-chef', 'etat-comptable', 'absences', 'tickets', 'planning', 'paiement'],
+  'espace-chef-secteur': ['cloture-caisse-chef', 'etat-comptable', 'performance', 'planning', 'rapports-export', 'tickets'],
+  'espace-guichetiere': ['cloture-caisse', 'planning', 'absences', 'tickets', 'alertes-terrain', 'connexion'],
+  'espace-technicien': ['diagnostic-guide', 'reparation', 'stocks-maintenance', 'tickets', 'absences', 'offline'],
+  'espace-directeur-regional': ['paiement', 'etat-comptable', 'performance', 'terminaux', 'planning', 'rapports-export'],
+  'espace-directeur-general': ['paiement', 'etat-comptable', 'performance', 'terminaux', 'rapports-export', 'navigation'],
+};
+const COMMON_SUGGESTIONS = ['navigation', 'recherche', 'creer-agence', 'terminaux', 'salaire', 'csv', 'connexion', 'lexique'];
+
+/**
+ * Fiche consultable ? Une fiche liée à une fonctionnalité optionnelle est masquée quand elle
+ * est désactivée. `features` : fonctionnalités normalisées (valeurs par défaut appliquées) ;
+ * absent, aucune fiche n'est masquée.
+ */
+export const isAssistantGuideAvailable = (guide, features) => !guide.feature || !features || features[guide.feature] !== false;
 
 /** Traduction des fiches à l'affichage (application en anglais) ; sans effet côté serveur. */
 let localizeText = (text) => text;
@@ -170,19 +237,19 @@ export const setAssistantGuideLanguage = (translate) => { localizeText = transla
 const searchableText = (guide) => [guide.title, guide.text, ...(guide.steps || [])].flatMap((text) => [text, localizeText(text)]).join(' ');
 
 const STOP_WORDS = new Set('les des une pour dans avec quels quelles quel quelle comment est sont mon mes sur aux du de le la un et ou en je il que qui a au ce cet cette ces faire peux peut moi vous nous the how to do does is are in of for my can where what which with and or on it this'.split(' '));
-export function searchAssistantGuides(query, currentTab = '', limit = 3) {
+export function searchAssistantGuides(query, currentTab = '', limit = 3, features = null) {
   const words = normalizeAssistantText(query).split(/[^a-z0-9]+/).filter((word) => word.length > 1 && !STOP_WORDS.has(word));
-  return ASSISTANT_GUIDES.map((guide) => {
+  return ASSISTANT_GUIDES.filter((guide) => isAssistantGuideAvailable(guide, features)).map((guide) => {
     const keywords = normalizeAssistantText(`${guide.title} ${localizeText(guide.title)} ${guide.keywords}`);
     const score = words.reduce((sum, word) => sum + (keywords.includes(word) ? 3 : normalizeAssistantText(searchableText(guide)).includes(word) ? 1 : 0), 0);
     return { ...guide, score: score + (score > 0 && guide.tabs.includes(currentTab) ? 2 : 0) };
   }).filter((guide) => guide.score > 0).sort((a, b) => b.score - a.score).slice(0, limit);
 }
 
-export function listAssistantGuides(query = '', category = 'all', currentTab = '') {
+export function listAssistantGuides(query = '', category = 'all', currentTab = '', features = null) {
   const allowed = ASSISTANT_GUIDE_CATEGORIES.find((entry) => entry.id === category)?.guides || [];
-  const guides = query.trim() ? searchAssistantGuides(query, currentTab, ASSISTANT_GUIDES.length)
-    : [...ASSISTANT_GUIDES].sort((a, b) => Number(b.tabs.includes(currentTab)) - Number(a.tabs.includes(currentTab)));
+  const guides = query.trim() ? searchAssistantGuides(query, currentTab, ASSISTANT_GUIDES.length, features)
+    : ASSISTANT_GUIDES.filter((guide) => isAssistantGuideAvailable(guide, features)).sort((a, b) => Number(b.tabs.includes(currentTab)) - Number(a.tabs.includes(currentTab)));
   return guides.filter((guide) => category === 'all' || allowed.includes(guide.id));
 }
 
@@ -197,21 +264,29 @@ export function assistantGuideReply(id, menus = []) {
     path: menus.find((menu) => guide.tabs.includes(menu.key))?.path || null }] };
 }
 
-export function assistantSuggestions(currentTab = '') {
+/**
+ * Raccourcis d'accueil : fiches de la page ouverte, puis celles de l'espace, puis les communes.
+ * Quand les menus autorisés sont connus, une fiche liée à des menus absents n'est pas proposée.
+ */
+export function assistantSuggestions(currentTab = '', { space = '', menus = [], features = null } = {}) {
+  const known = menus.length ? new Set(menus.map((menu) => String(menu.key).split('.')[0])) : null;
+  const reachable = (guide) => isAssistantGuideAvailable(guide, features)
+    && (!known || !guide.tabs.length || guide.tabs.some((tab) => known.has(tab)));
+  const byId = (id) => ASSISTANT_GUIDES.find((guide) => guide.id === id);
   const contextual = ASSISTANT_GUIDES.filter((guide) => guide.tabs.includes(currentTab));
-  const defaults = ['navigation', 'recherche', 'creer-agence', 'terminaux', 'salaire', 'csv'].map((id) => ASSISTANT_GUIDES.find((guide) => guide.id === id));
-  return [...new Map([...contextual, ...defaults].map((guide) => [guide.id, guide])).values()].slice(0, 6);
+  const defaults = [...(SPACE_SUGGESTIONS[space] || []), ...COMMON_SUGGESTIONS].map(byId).filter(Boolean);
+  return [...new Map([...contextual, ...defaults].filter(reachable).map((guide) => [guide.id, guide])).values()].slice(0, 6);
 }
 
-export function guideReply(query, currentTab = '', menus = []) {
+export function guideReply(query, currentTab = '', menus = [], features = null) {
   if (/^(bonjour|salut|bonsoir|merci|aide|help|hello|hi|thanks|thank you|good (morning|afternoon|evening))[ !?.]*$/.test(normalizeAssistantText(query))) {
-    return { mode: 'guide', answer: "Bonjour ! Sans IA, je peux consulter le guide métier, expliquer la page actuelle, suivre la file de synchronisation locale et vous aider sur les agences, terminaux assemblés, diagnostics, stocks, imports, rapports, pointages ou écarts de caisse. Quel sujet souhaitez-vous aborder ?", sources: [] };
+    return { mode: 'guide', answer: "Bonjour ! Sans IA, je peux consulter le guide métier, expliquer la page actuelle, suivre la file de synchronisation locale et vous aider sur les clôtures de caisse, l'état comptable, les agences, terminaux, diagnostics, stocks, imports, rapports, absences, pointages ou écarts de caisse. Quel sujet souhaitez-vous aborder ?", sources: [] };
   }
-  const guides = searchAssistantGuides(query, currentTab);
+  const guides = searchAssistantGuides(query, currentTab, 3, features);
   return {
     mode: 'guide',
     answer: guides.length ? guides.map(formatAssistantGuide).join('\n\n')
-      : "Je n'ai pas trouvé de rubrique précise. Vous pouvez préciser le menu concerné : agences, terminaux, maintenance, salaire/caisse, imports, pointage ou droits d'accès.",
+      : "Je n'ai pas trouvé de rubrique précise. Vous pouvez préciser le menu concerné : agences, terminaux, maintenance, clôture de caisse, état comptable, salaire/caisse, absences, imports, pointage ou droits d'accès.",
     sources: guides.map((guide) => ({ id: guide.id, title: guide.title,
       path: menus.find((menu) => guide.tabs.includes(menu.key))?.path || null })),
   };

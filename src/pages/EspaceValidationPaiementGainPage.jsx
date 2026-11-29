@@ -66,6 +66,7 @@ import {
   isAppSpaceTabEnabled,
   normalizeAppSpaceTabFunctionalities,
 } from '@/lib/exploitationProfiles';
+import { userPlace } from '@/lib/userPlace';
 import { isSupabaseAuthError } from '@/lib/guichetiereSpace';
 
 const SPACE_CONFIGS = {
@@ -1075,6 +1076,9 @@ const EspaceValidationPaiementGainPage = ({ spaceMode = 'regional' }) => {
     setIsMobileMenuOpen(false);
   }, [activeSection]);
 
+  // Région du directeur régional, affichée dans le menu, sous le nom du client.
+  const place = userPlace({ region: regionalFixedRegion });
+
   if (!validator) {
     return <LoginPage onLogin={handleLogin} spaceConfig={spaceConfig} />;
   }
@@ -1096,6 +1100,7 @@ const EspaceValidationPaiementGainPage = ({ spaceMode = 'regional' }) => {
         initials: [validator.prenom?.[0], validator.nom?.[0]].filter(Boolean).join('') || spaceConfig.fallbackInitials,
         name: `${validator.prenom || ''} ${validator.nom || ''}`.trim(),
         role: spaceConfig.roleLabel,
+        place,
         actions: (
           <NotificationBell
             notifications={spaceNotifications}
@@ -1120,6 +1125,7 @@ const EspaceValidationPaiementGainPage = ({ spaceMode = 'regional' }) => {
       )}
       overlays={(
         <EditProfileDialog
+          notifications={{ notifications: spaceNotifications, reader: notifReader, onNavigate: () => setIsMobileMenuOpen(false) }}
           open={isProfileDialogOpen}
           onOpenChange={setIsProfileDialogOpen}
           table="validateurs_paiement_gain"

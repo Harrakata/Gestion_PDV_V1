@@ -20,6 +20,27 @@ Un déclencheur (`aa_app_security`) contrôle chaque ajout, modification et supp
 | `versements_guichetieres` | Exploitation (État comptable), chef et directeur régional pour leurs guichetières |
 | `clotures_caisse` | Migration `202611281200_clotures_caisse.sql` (à relancer après le lot A). Exploitation (État comptable). Guichetière : sa déclaration et sa justification. Chef de l'agence : réception, rapprochement, décision. Voir `docs/SPEC-CLOTURE-CAISSE.md` |
 
+## Sections d'onglet
+
+Dans Profil et Fonctionnalité, un profil Exploitation peut être réglé section par section sur **Paramètres** et sur **Profil et Fonctionnalité** (Aucun accès, Lecture, Écriture). Une section jamais réglée vaut Écriture. Migration `202611291200_securite_sections.sql`, à exécuter après le lot A : elle ajoute un second contrôle (`ab_app_security_sections`) sans remplacer la garde du lot A, et suit son mode (observe / enforce). Relancer le lot A ne l'annule pas.
+
+| Section | Réglages et tables |
+|---|---|
+| Paramètres · Pointage, rappels et session | `general` |
+| Paramètres · Paramètre Formule | `salaire_guichetiere_config`, `prelevements_config`, `custom_salary_formulas` (aussi depuis État comptable), `salaire_config_historique` |
+| Paramètres · Rapports Power BI | `powerbi_ccope_url` |
+| Paramètres · Langue | `app_language` |
+| Paramètres · Mode de ressources et journaux | `resource_mode`, `activity_retention` |
+| Paramètres · Clôture de caisse | `cloture_caisse` |
+| Paramètres · Personnalisation / App Mobile | `theme_colors` / `mobile_customization` |
+| Profil et Fonctionnalité · Profils et comptes | `profils_espaces_utilisateurs`, `profils_exploitation` (sauf ses propres coordonnées), comptes Exploitation dans `admin-manage-user` |
+| Profil et Fonctionnalité · Profils types | `profils_espaces_templates`, `profil_utilisateur_templates` |
+| Profil et Fonctionnalité · Identité client | `client_branding` |
+| Profil et Fonctionnalité · Structure organisationnelle | `org_structure` |
+| Profil et Fonctionnalité · Fonctionnalités et espaces | `functionalites_espaces`, `functionalites_espaces_onglets` |
+
+Les sections de Profil et Fonctionnalité ne se désactivent pas pour tous (c'est là qu'on réactive les sous-onglets) : elles se règlent seulement par profil. Attention à ne pas retirer à tous les administrateurs l'écriture sur « Profils et comptes » : seul l'éditeur SQL permettrait alors de la rendre.
+
 ## Mettre en service
 
 1. **Installer** : exécuter la migration dans l'éditeur SQL. Elle vérifie d'abord la structure ; s'il manque une colonne, elle s'arrête sans rien changer. Résultat attendu : `Lot A installé, mode observe`.
@@ -42,6 +63,7 @@ Un déclencheur (`aa_app_security`) contrôle chaque ajout, modification et supp
 - **Comptes de connexion** : contrôlés par la fonction `admin-manage-user` (voir `docs/MOTS-DE-PASSE.md`). Déployer cette fonction avant de bloquer : l'ancienne version laisse tout profil Exploitation actif changer n'importe quel mot de passe.
 - **Lectures** : tout ce qui est lisible aujourd'hui le reste (lot B).
 - **Autres tables** : `agences`, `planning`, `pointages`, tickets, absences, matériel, `push_subscriptions`, messages (lots B et C).
+- **Zones techniciens** : contrôlées par leur propre garde (`app_security.guard_zones`, déclencheur `aa_app_security_zones`), installée par `202611301200_zones_techniciens.sql`, même mode observe / enforce. Droit requis : écriture sur le menu « Zones techniciens » (ajouté au premier groupe de droits). Voir `docs/SPEC-ZONES-TECHNICIENS.md`.
 - **Fichiers** du stockage (lot C).
 
 ## Modifier une règle

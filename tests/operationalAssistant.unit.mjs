@@ -19,7 +19,7 @@ function fakeClient(tables = {}, options = {}) {
       let start = 0, end = Infinity, single = false;
       const execute = () => {
         if (options.failTable === table) return { error: new Error('database failure') };
-        let rows = (tables[table] || []).filter((row) => filters.every(([op, key, value]) => op === 'eq' ? row[key] === value : value.includes(row[key])));
+        let rows = (tables[table] || []).filter((row) => filters.every(([op, key, value]) => op === 'eq' ? row[key] === value : op === 'gte' ? String(row[key]) >= value : value.includes(row[key])));
         rows = rows.slice(start, Math.min(end + 1, start + (options.pageCap || Infinity)));
         if (record.columns && record.columns !== '*') rows = rows.map((row) => Object.fromEntries(record.columns.split(',').map((key) => [key.trim(), row[key.trim()]])));
         return { data: single ? rows[0] || null : rows };
@@ -28,6 +28,7 @@ function fakeClient(tables = {}, options = {}) {
         select(columns) { record.columns = columns; return this; },
         eq(key, value) { filters.push(['eq', key, value]); return this; },
         in(key, value) { filters.push(['in', key, value]); return this; },
+        gte(key, value) { filters.push(['gte', key, value]); return this; },
         order() { return this; },
         range(from, to) { start = from; end = to; return Promise.resolve(execute()); },
         maybeSingle() { single = true; return Promise.resolve(execute()); },
@@ -217,4 +218,85 @@ test('quota denial or missing migration prevents an API call', async () => {
     assert.ok([429, 503].includes((await fixture.handle(request(chat))).status));
     assert.equal(fixture.modelCalls(), 0);
   }
+});
+
+// ── Dernières fonctionnalités : clôture de caisse, état comptable, suggestions par espace ──
+const CAISSE_ON = { functionalites_espaces: { 'cloture-caisse': true } };
+
+test('new guides are found and follow the formula used by the screens', () => {
+  for (const [query, expected] of [['déclarer ma caisse du soir', 'cloture-caisse'], ['recevoir les caisses et trancher un écart', 'cloture-caisse-chef'], ['demande de congé', 'absences'], ['état comptable de mon secteur', 'etat-comptable']]) {
+    assert.equal(searchAssistantGuides(query, '', 3, { 'cloture-caisse': true })[0].id, expected, query);
+  }
+  assert.match(guideReply('Comment analyser un écart de caisse ?').answer, /gains payés/);
+});
+
+test('guides of a disabled feature are neither listed, searched nor suggested', () => {
+  const off = { 'cloture-caisse': false, ccope: true };
+  assert.ok(!listAssistantGuides('', 'all', '', off).some((guide) => guide.feature === 'cloture-caisse'));
+  assert.ok(!searchAssistantGuides('déclarer ma caisse', '', 3, off).some((guide) => guide.feature === 'cloture-caisse'));
+  assert.ok(!assistantSuggestions('cloture-caisse', { space: 'espace-guichetiere', features: off }).some((guide) => guide.feature === 'cloture-caisse'));
+  assert.equal(listAssistantGuides().length, ASSISTANT_GUIDES.length, 'sans information, aucune fiche masquée');
+});
+
+test('home suggestions follow the space and the menus actually allowed', () => {
+  const on = { 'cloture-caisse': true };
+  const teller = assistantSuggestions('', { space: 'espace-guichetiere', features: on });
+  assert.equal(teller[0].id, 'cloture-caisse');
+  assert.ok(!teller.some((guide) => guide.id === 'creer-agence'));
+  const menus = [{ key: 'mon-planning' }, { key: 'tickets' }];
+  const chef = assistantSuggestions('', { space: 'espace-chef-agence', menus, features: on });
+  assert.ok(chef.length >= 3 && chef.length <= 6);
+  assert.ok(chef.some((guide) => guide.tabs.includes('tickets')));
+  assert.ok(chef.every((guide) => !guide.tabs.length || guide.tabs.some((tab) => menus.some((menu) => menu.key === tab))), 'aucune fiche vers un menu absent');
+});
+
+test('cash closing stays closed by default and opens with the feature and the tab', () => {
+  const chef = (settings) => resolveAssistantAccess('espace-chef-agence', { id: 'c1', codePDV: '101' }, settings);
+  assert.equal(chef({}).canReadClotures, false);
+  assert.ok(!chef({}).menus.some((menu) => menu.key === 'clotures-caisse'));
+  assert.equal(chef(CAISSE_ON).canReadClotures, true);
+  assert.ok(chef(CAISSE_ON).menus.some((menu) => menu.key === 'clotures-caisse'));
+  assert.equal(exploit({ 'chiffres-daffaires': 'read' }).canReadClotures, false, 'fonctionnalité désactivée par défaut');
+  const operations = resolveAssistantAccess('espace-exploitation', { id: 'p1', permissions: { 'chiffres-daffaires': 'read' }, statut: 'Actif' }, CAISSE_ON);
+  assert.equal(operations.canReadClotures, true);
+  const noAccounting = resolveAssistantAccess('espace-exploitation', { id: 'p1', permissions: { 'chiffres-daffaires': 'none' }, statut: 'Actif' }, CAISSE_ON);
+  assert.equal(noAccounting.canReadClotures, false);
+});
+
+const TODAY_ISO = new Date().toISOString().slice(0, 10);
+const closings = {
+  agences: [{ id: 'a1', nom: 'Gombe', codePDV: '101', is_current: true }],
+  clotures_caisse: [
+    { id: 'k1', code_prepose: 'P1', guichetiere_nom: 'Awa', agence: 'Gombe', secteur: 'S1', region: 'Nord', date_caisse: TODAY_ISO, statut: 'declaree', montant_declare: 500 },
+    { id: 'k2', code_prepose: 'P2', guichetiere_nom: 'Mariam', agence: 'Gombe', secteur: 'S1', region: 'Nord', date_caisse: TODAY_ISO, statut: 'recue', montant_declare: 800, montant_recu: 800, montant_du: 820, ecart: -20, hors_tolerance: true, justification: '' },
+    { id: 'k3', code_prepose: 'P3', guichetiere_nom: 'Moussa', agence: 'Matadi', secteur: 'S2', region: 'Sud', date_caisse: TODAY_ISO, statut: 'recue', montant_declare: 300, montant_recu: 300, hors_tolerance: false },
+  ],
+};
+const closingInput = { entity: 'clotures_caisse', query: '', status: '', limit: 20 };
+
+test('a cashier only reads her own closings, whatever the question', async () => {
+  const access = resolveAssistantAccess('espace-guichetiere', { id: 'g1', agenceAssigne: 'Gombe', codePrepose: 'P1' }, CAISSE_ON);
+  const client = fakeClient(closings);
+  assert.deepEqual((await lookupAssistantData(client, access, { ...closingInput, query: 'Mariam' })).rows, []);
+  const own = await lookupAssistantData(client, access, closingInput);
+  assert.deepEqual(own.rows.map((row) => [row.codePrepose, row.etat]), [['P1', 'a_recevoir']]);
+  assert.ok(client.calls.filter((call) => call.table === 'clotures_caisse').every((call) => call.filters.some(([op, col, value]) => op === 'eq' && col === 'code_prepose' && value === 'P1')));
+  await assert.rejects(lookupAssistantData(fakeClient(closings), resolveAssistantAccess('espace-guichetiere', { id: 'g2', agenceAssigne: 'Gombe' }, CAISSE_ON), closingInput), /périmètre/);
+});
+
+test('branch manager reads the closings of the agency behind his code, with states', async () => {
+  const access = resolveAssistantAccess('espace-chef-agence', { id: 'c1', codePDV: '101' }, CAISSE_ON);
+  const result = await lookupAssistantData(fakeClient(closings), access, closingInput);
+  assert.deepEqual(result.rows.map((row) => [row.codePrepose, row.etat]).sort(), [['P1', 'a_recevoir'], ['P2', 'a_justifier']]);
+  const pending = await lookupAssistantData(fakeClient(closings), access, { ...closingInput, status: 'a_justifier' });
+  assert.deepEqual(pending.rows.map((row) => row.codePrepose), ['P2']);
+  await assert.rejects(lookupAssistantData(fakeClient(closings), access, { ...closingInput, status: 'payee' }), /Statut de clôture inconnu/);
+  await assert.rejects(lookupAssistantData(fakeClient(closings), resolveAssistantAccess('espace-chef-agence', { id: 'c1', codePDV: '101' }), closingInput), /profil ne permet/);
+});
+
+test('sector manager reads the sector closings; no closings tab for regional directors', async () => {
+  assert.equal(resolveAssistantAccess('espace-directeur-regional', { id: 'r1', regionAssignee: 'Sud' }, CAISSE_ON).canReadClotures, false);
+  const sector = resolveAssistantAccess('espace-chef-secteur', { id: 's1', secteurEnCharge: 'S2' }, CAISSE_ON);
+  const result = await lookupAssistantData(fakeClient(closings), sector, closingInput);
+  assert.deepEqual(result.rows.map((row) => row.codePrepose), ['P3']);
 });

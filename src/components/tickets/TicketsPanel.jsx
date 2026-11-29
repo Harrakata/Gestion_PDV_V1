@@ -219,7 +219,10 @@ const TicketsPanel = ({ mode = 'declarant', identity = {}, filter = {}, spaceKey
                       </TableCell>
                       <TableCell>{ticketLabel(r.categorie)}</TableCell>
                       <TableCell><StatusBadge tone={getTicketPriorityTone(r.priorite)}>{ticketLabel(r.priorite)}</StatusBadge></TableCell>
-                      <TableCell>{r.agence_nom || '—'}</TableCell>
+                      <TableCell>
+                        {r.agence_nom || '—'}
+                        {r.zone_nom ? <p className="text-xs text-muted-foreground">Zone {r.zone_nom}</p> : null}
+                      </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1.5">
                           <StatusBadge tone={getTicketStatusTone(r.statut)}>{ticketLabel(r.statut)}</StatusBadge>

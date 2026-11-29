@@ -2488,6 +2488,23 @@ html[data-card-rail="off"] [data-card-rail] {
     color: hsl(var(--primary));
   }
 
+  /* Repère de l'onglet ouvert : mêmes couleurs que l'onglet actif sur fond de couleur. */
+  html[data-sidebar="brand"] .space-sidebar-card .space-menu-indicator {
+    background-color: hsl(var(--primary-foreground) / 0.15);
+  }
+
+  html[data-sidebar="brand"] .space-sidebar-card .space-menu-item[aria-current="page"] .space-menu-indicator {
+    background-color: hsl(var(--primary-foreground));
+  }
+
+  html[data-sidebar="brand"] .space-sidebar-card .space-menu-indicator-dot {
+    background-color: hsl(var(--primary));
+  }
+
+  html[data-sidebar="brand"] .space-sidebar-card :not(.space-menu-item) > .space-menu-indicator .space-menu-indicator-dot {
+    background-color: hsl(var(--primary-foreground));
+  }
+
   html[data-sidebar="brand"] .space-sidebar-card .border-t {
     border-color: hsl(var(--primary-foreground) / 0.25);
   }

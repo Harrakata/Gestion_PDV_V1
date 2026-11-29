@@ -4,11 +4,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ASSISTANT_GUIDES, ASSISTANT_GUIDE_CATEGORIES, listAssistantGuides } from '../../../supabase/functions/_shared/assistantKnowledge.js';
 
-export default function AssistantGuideBrowser({ currentTab, menus, onRead, onNavigate, busy }) {
+export default function AssistantGuideBrowser({ currentTab, menus, features = null, onRead, onNavigate, busy }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const [selected, setSelected] = useState(null);
-  const guides = listAssistantGuides(query, category, currentTab);
+  const guides = listAssistantGuides(query, category, currentTab, features);
   const guide = ASSISTANT_GUIDES.find((entry) => entry.id === selected);
   const menu = guide && menus.find((entry) => guide.tabs.includes(entry.key));
 
@@ -29,7 +29,7 @@ export default function AssistantGuideBrowser({ currentTab, menus, onRead, onNav
     <div className="shrink-0 space-y-2 border-b px-4 py-3">
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-        <Input aria-label="Rechercher une fiche" placeholder="Agence, import, mot de passe…" value={query} onChange={(event) => setQuery(event.target.value)} className="h-10 min-w-0 pl-9 pr-10" />
+        <Input aria-label="Rechercher une fiche" placeholder="Caisse, agence, absence, mot de passe…" value={query} onChange={(event) => setQuery(event.target.value)} className="h-10 min-w-0 pl-9 pr-10" />
         {query && <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1 h-8 w-8" aria-label="Effacer la recherche" title="Effacer la recherche" onClick={() => setQuery('')}><X className="h-4 w-4" /></Button>}
       </div>
       <select aria-label="Thème des fiches" value={category} onChange={(event) => setCategory(event.target.value)} className="h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm">

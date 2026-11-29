@@ -58,6 +58,8 @@ const PATH_LABEL_OVERRIDES = {
   'mes-guichetieres': 'Mes Guichetières',
   'mes-pointages': 'Mes Pointages',
   'maintenance-terminaux': 'Maintenance Terminaux',
+  'zones-techniciens': 'Zones techniciens',
+  'ma-zone': 'Ma zone',
   'suivi-pointage': 'Suivi Pointage',
   'points-vente-mobi': 'Points de Vente Mobi',
   'mes-points-vente-mobi': 'Mes Points de Vente Mobi',

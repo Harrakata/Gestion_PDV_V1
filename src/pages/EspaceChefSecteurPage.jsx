@@ -67,6 +67,7 @@ import PullToRefresh from '@/components/mobile/PullToRefresh';
 import NotificationBell from '@/components/NotificationBell';
 import RemonteeDialog from '@/components/RemonteeDialog';
 import NotifEnableBanner from '@/components/NotifEnableBanner';
+import { userPlace } from '@/lib/userPlace';
 import useSpaceNotifications, { clearNotifWatch } from '@/hooks/useSpaceNotifications';
 
 const SECTEUR_TAB_LABELS = { agences: 'Agences', pointages: 'Pointages', maintenance: 'Maint.', paiements: 'Paiements', caisse: 'Caisses', 'chiffres-daffaires': 'Comptable' };
@@ -363,6 +364,8 @@ const EspaceChefSecteurPage = () => {
         initials,
         name: `${chef.prenom || ''} ${chef.nom || ''}`.trim(),
         role: 'Chef de secteur',
+        // Secteur affiché dans le menu, sous le nom du client.
+        place: userPlace({ secteur: chef.secteurEnCharge }),
         actions: (
           <>
             <NotificationBell notifications={chefNotifications} totalCount={chefNotifCount} onRefresh={refreshChefNotifs} reader={notifReader} />
@@ -378,6 +381,7 @@ const EspaceChefSecteurPage = () => {
       onLogout={handleLogout}
       overlays={(
         <EditProfileDialog
+          notifications={{ notifications: chefNotifications, reader: notifReader }}
           open={isProfileDialogOpen}
           onOpenChange={setIsProfileDialogOpen}
           table="chefs_secteur"

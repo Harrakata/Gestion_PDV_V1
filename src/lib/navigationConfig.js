@@ -6,6 +6,7 @@ const EXPLOITATION_PAGES = [
   ['guichetieres', 'Guichetières', 'personnel'],
   ['techniciens', 'Techniciens', 'maintenance'],
   ['maintenance-terminaux', 'Maintenance terminaux', 'interventions'],
+  ['zones-techniciens', 'Zones techniciens', 'technicien en charge'],
   ['suivi-pointage', 'Suivi pointage', 'présence'],
   ['controle-presence', 'Contrôle présence GPS', 'écarts localisation'],
   ['terminaux-mobi', 'Terminaux Mobi', 'équipements'],

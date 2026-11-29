@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import PageHeader from '@/components/ui/page-header';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Wrench, Loader2, CalendarDays, CalendarOff, Ticket } from 'lucide-react';
+import { Wrench, Loader2, CalendarDays, CalendarOff, Ticket, MapPinned } from 'lucide-react';
 import EditProfileDialog from '@/components/EditProfileDialog';
 import ForgotPasswordDialog from '@/components/ForgotPasswordDialog';
 import SpaceLoginCard from '@/components/SpaceLoginCard';
@@ -44,9 +44,10 @@ const MaintenanceTab = lazy(() => import('@/pages/maintenance/MaintenanceTab'));
 const MonPlanningMaintenancePage = lazy(() => import('@/pages/technicien/MonPlanningMaintenancePage'));
 const AbsenceRequestsPanel = lazy(() => import('@/components/absences/AbsenceRequestsPanel'));
 const TicketsPanel = lazy(() => import('@/components/tickets/TicketsPanel'));
+const MaZonePanel = lazy(() => import('@/components/zones/MaZonePanel'));
 const ABSENCE_ROLE_TECHNICIEN = 'technicien';
 // Noms courts de la barre d'onglets du téléphone.
-const TECHNICIEN_TAB_LABELS = { maintenance: 'Maint.', 'demandes-absence': 'Absences' };
+const TECHNICIEN_TAB_LABELS = { 'ma-zone': 'Zone', maintenance: 'Maint.', 'demandes-absence': 'Absences' };
 
 const SectionLoader = () => (
   <div className="flex items-center justify-center py-24">
@@ -159,7 +160,8 @@ const EspaceMaintenancePage = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [userData, setUserData] = useState(null);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
-  const [activeSection, setActiveSection] = useState('maintenance');
+  // Vide : le premier onglet disponible (Ma zone si la fonctionnalité est active).
+  const [activeSection, setActiveSection] = useState('');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const handlePullRefresh = async () => { setRefreshKey((k) => k + 1); await new Promise((r) => setTimeout(r, 500)); };
@@ -291,6 +293,7 @@ const EspaceMaintenancePage = () => {
   const moduleFeatureEnabled = {
     'tickets-incidents': useFeature('tickets-incidents'),
     'demandes-absence': useFeature('demandes-absence'),
+    'zones-techniciens': useFeature('zones-techniciens'),
   };
   const offlineEnabled = useFeature('offline_mode');
   useSyncHealthHeartbeat(
@@ -308,6 +311,7 @@ const EspaceMaintenancePage = () => {
   };
 
   const baseMenuItems = [
+    { key: 'ma-zone', label: 'Ma zone', icon: <MapPinned className="h-5 w-5" />, featureKey: 'zones-techniciens' },
     { key: 'maintenance', label: 'Maintenance', icon: <CalendarDays className="h-5 w-5" /> },
     { key: 'planning', label: 'Réparation', icon: <Wrench className="h-5 w-5" /> },
     { key: 'demandes-absence', label: "Demandes d'absence", icon: <CalendarOff className="h-5 w-5" />, featureKey: 'demandes-absence' },
@@ -322,7 +326,7 @@ const EspaceMaintenancePage = () => {
         && canAccessAppSpaceUserTab(spaceUserProfiles, 'espace-technicien', userData?.id, item.key)
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [spaceTabFunctionalities, spaceUserProfiles, userData?.id, moduleFeatureEnabled['tickets-incidents'], moduleFeatureEnabled['demandes-absence']]
+    [spaceTabFunctionalities, spaceUserProfiles, userData?.id, moduleFeatureEnabled['tickets-incidents'], moduleFeatureEnabled['demandes-absence'], moduleFeatureEnabled['zones-techniciens']]
   );
 
   useEffect(() => {
@@ -355,12 +359,13 @@ const EspaceMaintenancePage = () => {
     return <LoginPage onLogin={handleLogin} />;
   }
 
+  const currentSection = menuItems.some((item) => item.key === activeSection) ? activeSection : menuItems[0]?.key || '';
   const navigationItems = menuItems.map((item) => ({
     key: item.key,
     label: item.label,
     mobileLabel: TECHNICIEN_TAB_LABELS[item.key] || item.label,
     icon: item.icon,
-    active: activeSection === item.key,
+    active: currentSection === item.key,
     onClick: () => setActiveSection(item.key),
   }));
 
@@ -392,6 +397,7 @@ const EspaceMaintenancePage = () => {
       onLogout={handleLogout}
       overlays={(
         <EditProfileDialog
+          notifications={{ notifications: technicienNotifications, reader: notifReader, storageKey: userData?.id ? `t_${userData.id}` : null, onNavigate: () => setIsMobileMenuOpen(false) }}
           open={isProfileDialogOpen}
           onOpenChange={setIsProfileDialogOpen}
           table="techniciens"
@@ -407,7 +413,7 @@ const EspaceMaintenancePage = () => {
       <NotifEnableBanner reader={notifReader} className="mb-4" />
       <PullToRefresh onRefresh={handlePullRefresh}>
       <motion.div
-        key={`${activeSection}:${refreshKey}`}
+        key={`${currentSection}:${refreshKey}`}
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
@@ -417,7 +423,9 @@ const EspaceMaintenancePage = () => {
           <Card>
             <CardContent className="p-6"><EmptyState compact title="Aucun onglet n’est actuellement activé pour l’Espace Technicien" /></CardContent>
           </Card>
-        ) : activeSection === 'demandes-absence' ? (
+        ) : currentSection === 'ma-zone' ? (
+          <MaZonePanel technicien={userData} />
+        ) : currentSection === 'demandes-absence' ? (
           <AbsenceRequestsPanel
             demandeur={{
               role: ABSENCE_ROLE_TECHNICIEN,
@@ -429,7 +437,7 @@ const EspaceMaintenancePage = () => {
               region: null,
             }}
           />
-        ) : activeSection === 'tickets' ? (
+        ) : currentSection === 'tickets' ? (
           <TicketsPanel
             mode="technicien"
             identity={{
@@ -441,7 +449,7 @@ const EspaceMaintenancePage = () => {
             title="Mes tickets"
             description="Signalez un incident, traitez ceux qui vous sont assignés et suivez les vôtres."
           />
-        ) : activeSection === 'planning' ? (
+        ) : currentSection === 'planning' ? (
           <MonPlanningMaintenancePage technicien={userData} view="reparation" />
         ) : (
           <div className="space-y-6">

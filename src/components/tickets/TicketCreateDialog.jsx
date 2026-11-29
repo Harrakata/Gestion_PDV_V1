@@ -17,6 +17,8 @@ import PhotoPicker from '@/components/photos/PhotoPicker';
 import { usePhotoSelection } from '@/hooks/usePhotoSelection';
 import { PHOTO_FOLDERS, photoUploadMessage, uploadPhotos } from '@/lib/photos';
 import { logAudit, AUDIT_ACTIONS, AUDIT_ENTITIES } from '@/lib/auditLog';
+import { triggerPush } from '@/lib/pushNotifications';
+import { isNotifTypeEnabled, isRoleNotifEnabled } from '@/lib/notificationSettings';
 
 const NO_TERMINAL = '__none__';
 
@@ -87,9 +89,25 @@ const TicketCreateDialog = ({ open, onOpenChange, declarant, spaceKey, onCreated
       return;
     }
     const photoMessage = photoUploadMessage({ ...upload, columnMissing: photosMissing });
+    // Zone techniciens : la base a pu assigner le ticket au technicien en charge de la zone.
+    const routed = data?.zone_nom && data?.assigne_a_id && String(data.assigne_a_id) !== String(declarant.id ?? '');
+    if (routed && isNotifTypeEnabled('ticket_assigne') && isRoleNotifEnabled('technicien')) {
+      triggerPush(
+        { role: 'technicien', user_id: String(data.assigne_a_id) },
+        {
+          title: `Ticket assigné : ${data.code || data.titre}`,
+          body: [data.titre, data.terminal_reference ? `Terminal ${data.terminal_reference}` : null, data.agence_nom, `Zone ${data.zone_nom}`].filter(Boolean).join(' · '),
+          url: '/espace-technicien',
+        },
+      );
+    }
     toast({
       title: 'Ticket créé',
-      description: [data?.code ? `Référence ${data.code}.` : 'Incident signalé.', photoMessage].filter(Boolean).join(' '),
+      description: [
+        data?.code ? `Référence ${data.code}.` : 'Incident signalé.',
+        routed ? `Transmis à ${data.assigne_a_nom || 'votre technicien'} (zone ${data.zone_nom}).` : null,
+        photoMessage,
+      ].filter(Boolean).join(' '),
       className: photoMessage ? 'bg-warning text-warning-foreground' : undefined,
     });
     logAudit({

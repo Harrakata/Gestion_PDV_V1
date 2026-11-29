@@ -38,6 +38,8 @@ import { useSessionTimeout } from '@/hooks/useSessionTimeout';
 import { useActivityTracker } from '@/hooks/useActivityTracker';
 import { useSyncHealthHeartbeat } from '@/hooks/useSyncHealthHeartbeat';
 import RemonteeDialog from '@/components/RemonteeDialog';
+import { userPlace } from '@/lib/userPlace';
+import ZoneTechnicienButton from '@/components/zones/ZoneTechnicienButton';
 import NotifEnableBanner from '@/components/NotifEnableBanner';
 import {
   APP_SPACE_SETTINGS_KEY,
@@ -742,6 +744,9 @@ const EspaceChefAgencePage = () => {
     setIsMobileMenuOpen(false);
   }, [location.pathname]);
 
+  // Agence affichée dans le menu, sous le nom du client.
+  const place = userPlace({ agence: isAuthenticated ? (chefAgenceInfo?.nomAgence || chefDetails?.agenceEnCharge) : '' });
+
   if (!isAuthenticated) {
     return <LoginPageChef onLogin={handleLogin} />;
   }
@@ -762,6 +767,7 @@ const EspaceChefAgencePage = () => {
         initials: chefAgenceInfo?.nomChef?.split(' ').map(n => n[0]).join('') || 'CA',
         name: chefAgenceInfo?.nomChef,
         role: "Chef d'agence",
+        place,
         actions: (
           <>
             <NotificationBell
@@ -770,6 +776,7 @@ const EspaceChefAgencePage = () => {
               onNavigate={() => setIsMobileMenuOpen(false)}
               reader={notifReader}
             />
+            <ZoneTechnicienButton agenceNom={chefAgenceInfo?.nomAgence || chefDetails?.agenceEnCharge} />
             <RemonteeDialog sender={notifReader} iconOnly />
           </>
         ),
@@ -792,6 +799,7 @@ const EspaceChefAgencePage = () => {
       )}
       overlays={(
         <EditProfileDialog
+          notifications={{ notifications: chefNotifications, reader: notifReader, onNavigate: () => setIsMobileMenuOpen(false) }}
           open={isProfileDialogOpen}
           onOpenChange={setIsProfileDialogOpen}
           table="chefs_agence"

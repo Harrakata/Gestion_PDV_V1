@@ -20,6 +20,7 @@ export const AUDIT_ENTITIES = {
   PROFIL: 'profil',
   RAPPORT: 'rapport',
   TICKET: 'ticket',
+  ZONE: 'zone_technicien',
 };
 
 const ACTION_LABELS = {
@@ -42,6 +43,7 @@ const ENTITY_LABELS = {
   profil: 'Profil',
   rapport: 'Rapport',
   ticket: 'Ticket / Incident',
+  zone_technicien: 'Zone technicien',
 };
 
 export const auditActionLabel = (action) => ACTION_LABELS[action] || action || '—';

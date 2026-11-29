@@ -3,13 +3,13 @@
 Assistant flottant accessible dans le Layout de l'application. Deux modes distincts :
 
 - **Guide intégré** : documentation métier locale, disponible hors ligne et sans clé IA. Aucune consultation des données actuelles.
-- **IA** : conversation OpenAI Responses, recherche dans le guide et outils de lecture des agences, des terminaux maintenance et des terminaux Mobi.
+- **IA** : conversation OpenAI Responses, recherche dans le guide et outils de lecture des agences, des terminaux maintenance, des terminaux Mobi et des clôtures de caisse.
 
 ## Fonctions de base
 
-L'onglet **Fiches pratiques** contient 26 rubriques réparties en cinq thèmes : premiers pas, agences et personnel, terminaux et maintenance, caisse et objectifs, suivi quotidien. Il propose une recherche sans distinction d'accents, un filtre par thème et des procédures numérotées pour les opérations courantes.
+L'onglet **Fiches pratiques** contient 37 rubriques réparties en cinq thèmes : premiers pas, agences et personnel, terminaux et maintenance, caisse et objectifs, suivi quotidien. Il propose une recherche sans distinction d'accents, un filtre par thème et des procédures numérotées pour les opérations courantes. Une fiche liée à une fonctionnalité optionnelle (champ `feature` : clôture de caisse, État comptable, absences, tickets, paiements de gain) n'est ni listée, ni cherchée, ni proposée quand cette fonctionnalité est désactivée, côté navigateur comme côté serveur.
 
-Les six raccourcis de la conversation privilégient le module ouvert. Choisir une fiche, un raccourci ou **Reprendre dans la conversation** utilise uniquement le guide local, même si l'IA est activée : aucun appel au fournisseur et aucun quota consommé. Ces procédures expliquent les actions ; elles ne les exécutent pas. Les liens vers les menus restent limités aux accès confirmés par le serveur et ne sont pas proposés lorsque les droits n'ont pas pu être vérifiés.
+Les six raccourcis de la conversation privilégient le module ouvert, puis les sujets de l'espace (par exemple la clôture de caisse pour une guichetière), puis des sujets communs. Quand les menus autorisés sont connus, une fiche qui renvoie uniquement vers des menus absents n'est pas proposée. Choisir une fiche, un raccourci ou **Reprendre dans la conversation** utilise uniquement le guide local, même si l'IA est activée : aucun appel au fournisseur et aucun quota consommé. Ces procédures expliquent les actions ; elles ne les exécutent pas. Les liens vers les menus restent limités aux accès confirmés par le serveur et ne sont pas proposés lorsque les droits n'ont pas pu être vérifiés.
 
 ## Mise en service
 
@@ -39,6 +39,10 @@ Si le déploiement utilise `VITE_FEATURES_DISABLED` ou `VITE_HIERARCHY_SECTEUR=o
 ## Accès et données
 
 Le serveur vérifie le JWT, retrouve le profil par `auth_user_id`, puis lit les droits et fonctionnalités. L'identité, les permissions et le périmètre envoyés par le navigateur ou le modèle ne font pas autorité. La clé service est utilisée uniquement pour lire les métadonnées de droits ; les données opérationnelles sont interrogées avec le JWT de l'utilisateur, sous RLS, et avec un filtre explicite d'agence, secteur ou région lorsque le profil est limité.
+
+Les fonctionnalités sont lues avec leurs valeurs par défaut : une fonctionnalité désactivée par défaut (clôture de caisse) reste fermée tant qu'elle n'a pas été activée, et ses menus ne sont pas proposés.
+
+**Clôtures de caisse** (source `clotures_caisse`) : 30 derniers jours, dans le périmètre du profil. Une guichetière ne consulte que ses propres clôtures (code préposé de sa fiche), le chef d'agence celles de son agence, le chef de secteur celles de son secteur, l'Exploitation toutes, si elle a l'onglet Clôtures de caisse. Le directeur régional n'y a pas accès (pas d'onglet dans son espace). L'écart transmis est celui du dernier rapprochement enregistré ; l'écran recalcule l'écart à jour avec l'état du système. Les montants déclarés, reçus et dus sont transmis au fournisseur IA lorsque la question le demande.
 
 Le modèle ne reçoit pas d'outil d'écriture ni de SQL libre. Seuls des champs métier sélectionnés sont consultés : aucun mot de passe, IP, IMEI, téléphone, salaire individuel ou pièce jointe. Les terminal states indiquent les statuts enregistrés et le suivi existant, pas une télémétrie en direct. Les fiches d'agence courantes ne prouvent pas leur ouverture réelle. Les terminaux sans rattachement ne sont pas inclus.
 

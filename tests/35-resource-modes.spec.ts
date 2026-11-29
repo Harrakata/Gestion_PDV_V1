@@ -77,15 +77,22 @@ test.describe('Volume par mode, une heure sans action', () => {
 test.describe('Fonctionnement en mode Dev', () => {
   const message = (id: number): Row => ({ id, titre: `Consigne ${id}`, corps: 'Texte', categorie: 'info', destinataires: 'guichetiere', actif: true, created_at: '2026-11-24T09:00:00Z' });
 
-  test('ouvrir la cloche montre le nouveau message', async ({ page }) => {
+  // Sans rien de nouveau, la cloche est masquée : la liste s'ouvre depuis Profil → Notifications,
+  // qui relit ce qui n'est pas à jour, comme la cloche.
+  test('ouvrir les notifications montre le nouveau message', async ({ page }) => {
     const messages: Row[] = [];
     const backend = await open(page, 'guichetiere', 'dev', { tables: { messages_exploitation: messages } });
+    await expect(bell(page)).toHaveCount(0);
     messages.push(message(1));
     await page.clock.runFor(11_000);
     const start = backend.reads.length;
-    await bell(page).click();
-    await expect(page.getByText("Message(s) de l'exploitation").first()).toBeVisible();
+    await page.locator('.space-sidebar-card').getByRole('button', { name: 'Profil' }).click();
+    await page.getByRole('dialog').getByRole('tab', { name: /Notifications/ }).click();
+    await expect(page.getByRole('dialog').getByText("Message(s) de l'exploitation").first()).toBeVisible();
     expect(backend.reads.slice(start).filter(table => table === 'messages_exploitation')).toHaveLength(1);
+    // Message nouveau : la cloche réapparaît avec son compteur.
+    await page.keyboard.press('Escape');
+    await expect(bell(page)).toContainText('1');
   });
 
   test('revenir sur l’application montre le nouveau message', async ({ page }) => {

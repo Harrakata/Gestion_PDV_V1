@@ -491,6 +491,83 @@ test('lectures inchangées et imports volumineux', async () => {
   console.log(`import de 2 000 fiches : ${elapsed} ms`);
 });
 
+// ── Sections d'onglet : Paramètres, Profil et Fonctionnalité (202611291200_securite_sections.sql) ──
+const sectionsMigration = fs.readFileSync(path.join(root, 'supabase/migrations/202611291200_securite_sections.sql'), 'utf8');
+const openSections = async (mode) => {
+  const context = await open(mode);
+  await context.db.exec(sectionsMigration);
+  await context.db.exec(`insert into app_settings (key, value) values ('app_language', '{"language":"fr"}'), ('theme_colors', '{}'), ('salaire_guichetiere_config', '{}'), ('custom_salary_formulas', '[]')`);
+  // « autorise » : écriture partout, sauf Langue en lecture et Formules sans accès ; État comptable en lecture.
+  await context.db.exec(update('profils_exploitation', { permissions: JSON.stringify({ ...WRITE, 'parametres.langue': 'read', 'parametres.formules': 'none', 'chiffres-daffaires': 'read' }) }, 'id = 3'));
+  return context;
+};
+
+test('sections de Paramètres : installation idempotente, résiste à une relance du lot A', async () => {
+  const { db, one, no } = await openSections();
+  await db.exec(sectionsMigration);
+  assert.equal(Number((await one("select count(*) n from pg_trigger where tgname = 'ab_app_security_sections'")).n), 4);
+  await db.exec(migration);
+  await no('autorise', update('app_settings', { value: '{"language":"en"}' }, "key = 'app_language'"), /section langue/);
+});
+
+test('sections de Paramètres : sans lot A, rien n’est installé', async () => {
+  const db = new PGlite();
+  await db.exec(SCHEMA);
+  await db.exec(sectionsMigration);
+  assert.equal((await db.query("select to_regnamespace('app_security')::text s")).rows[0].s, null);
+});
+
+test('sections de Paramètres : chaque réglage suit sa section', async () => {
+  const { ok, no } = await openSections();
+  await no('autorise', update('app_settings', { value: '{"language":"en"}' }, "key = 'app_language'"), /section langue/);
+  await no('autorise', update('app_settings', { value: '{"a":2}' }, "key = 'salaire_guichetiere_config'"), /section formules/);
+  await no('autorise', insert('app_settings', { key: 'prelevements_config', value: '{}' }), /section formules/);
+  await no('autorise', update('salaire_config_historique', { type: 'x' }, 'true'), /section formules/);
+  await no('autorise', update('app_settings', { value: '[1]' }, "key = 'custom_salary_formulas'"), /section formules/);
+  // Sections en écriture, et réglages hors sections : inchangés.
+  await ok('autorise', update('app_settings', { value: '{"b":1}' }, "key = 'general'"));
+  await ok('autorise', update('app_settings', { value: '{"c":1}' }, "key = 'theme_colors'"));
+  await ok('autorise', update('app_settings', { value: '{}' }, "key = 'notification_settings'"));
+  // Profil en écriture partout : tout passe ; Formules personnalisées aussi depuis État comptable.
+  for (const key of ['app_language', 'salaire_guichetiere_config', 'custom_salary_formulas']) await ok('admin', update('app_settings', { value: '{"d":1}' }, `key = '${key}'`));
+  await ok('admin', update('salaire_config_historique', { type: 'y' }, 'true'));
+});
+
+test('sections de Paramètres : formules personnalisées depuis État comptable en écriture', async () => {
+  const { db, ok } = await openSections();
+  await db.exec(update('profils_exploitation', { permissions: JSON.stringify({ ...WRITE, 'parametres.formules': 'read' }) }, 'id = 3'));
+  await ok('autorise', update('app_settings', { value: '[2]' }, "key = 'custom_salary_formulas'"));
+});
+
+test('sections de Profil et Fonctionnalité : réglages, profils et profils types suivent leur section', async () => {
+  const { db, ok, no } = await openSections();
+  await db.exec(`insert into app_settings (key, value) values ('client_branding', '{}'), ('org_structure', '{}'), ('functionalites_espaces', '{}'), ('profils_espaces_templates', '{}')`);
+  await db.exec(update('profils_exploitation', { permissions: JSON.stringify({ ...WRITE, 'profils-exploitation.identite': 'read', 'profils-exploitation.profils': 'read' }) }, 'id = 3'));
+  await no('autorise', update('app_settings', { value: '{"name":"X"}' }, "key = 'client_branding'"), /section identite/);
+  await no('autorise', update('app_settings', { value: '{}' , }, "key = 'profils_espaces_utilisateurs'"), /section profils/);
+  await no('autorise', update('profils_exploitation', { nom: 'Autre' }, 'id = 1'), /section profils/);
+  await no('autorise', insert('profils_exploitation', { nom: 'Nouveau' }), /section profils/);
+  // Sa propre fiche reste modifiable (coordonnées), comme le prévoit le lot A.
+  await ok('autorise', update('profils_exploitation', { telephone: '0700000000' }, 'id = 3'));
+  // Sections en écriture.
+  await ok('autorise', update('app_settings', { value: '{"secteur":{"enabled":true}}' }, "key = 'org_structure'"));
+  await ok('autorise', update('app_settings', { value: '{"x":true}' }, "key = 'functionalites_espaces'"));
+  await ok('autorise', insert('profil_utilisateur_templates', { nom: 'Type' }));
+  await ok('autorise', update('app_settings', { value: '{"a":1}' }, "key = 'profils_espaces_templates'"));
+  // Profil en écriture partout : tout passe.
+  await ok('admin', update('app_settings', { value: '{"name":"Y"}' }, "key = 'client_branding'"));
+  await ok('admin', update('profils_exploitation', { nom: 'Lecteur' }, 'id = 2'));
+});
+
+test('sections de Paramètres : observation notée sans bloquer, Edge Functions non contrôlées', async () => {
+  const { db, as, ok, one } = await openSections('observe');
+  await as('autorise', update('app_settings', { value: '{"language":"en"}' }, "key = 'app_language'"));
+  assert.equal((await one("select value->>'language' l from app_settings where key = 'app_language'")).l, 'en');
+  assert.match((await one("select raison from app_security.refus where table_nom = 'app_settings'")).raison, /section langue/);
+  await db.exec("select app_security.set_mode('enforce')");
+  await ok('service_role', update('app_settings', { value: '{"language":"fr"}' }, "key = 'app_language'"));
+});
+
 // ── Clôture de caisse (202611281200_clotures_caisse.sql, installée après le lot A) ──────────
 const caisseMigration = fs.readFileSync(path.join(root, 'supabase/migrations/202611281200_clotures_caisse.sql'), 'utf8');
 const AUTH_ROLE = "create or replace function auth.role() returns text language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'role', 'anon') $$";
@@ -583,4 +660,153 @@ test('clôture de caisse : le chef déclare pour une guichetière de son agence'
   await no('chef', insert('clotures_caisse', forChef({ code_prepose: 'P1', date_caisse: '2026-11-09', decision: 'validee', justification: 'x', decide_le: '2026-11-09' })), /décidée/);
   await no('chefPayeur', insert('clotures_caisse', forChef({ code_prepose: 'P2', agence: 'Gombe', date_caisse: '2026-11-10' })), /périmètre/);
   await ok('chefPayeur', insert('clotures_caisse', forChef({ code_prepose: 'P2', agence: 'Limete', date_caisse: '2026-11-10' })));
+});
+
+// ── Zones techniciens (202611301200_zones_techniciens.sql, installée après le lot A) ─────────
+const zonesMigration = fs.readFileSync(path.join(root, 'supabase/migrations/202611301200_zones_techniciens.sql'), 'utf8');
+const ZONE_TABLE_NAMES = ['zones_techniciens', 'zones_techniciens_perimetre', 'zones_techniciens_affectations', 'zones_techniciens_rappels', 'zones_techniciens_evenements'];
+const TICKETS_SCHEMA = `
+create table tickets_incidents (id bigserial primary key, titre text, statut text default 'ouvert', agence_nom text, terminal_reference text, terminal_kind text, assigne_a_id text, assigne_a_nom text);
+create table points_vente_mobi (id bigserial primary key, "codePointVente" text, "agenceNom" text, "terminalReference" text, statut text default 'Actif');
+grant all on tickets_incidents, points_vente_mobi to anon, authenticated, service_role;
+grant all on all sequences in schema public to anon, authenticated, service_role;
+`;
+const installZones = async (db) => {
+  await db.exec(AUTH_ROLE);
+  await db.exec(zonesMigration);
+  await db.exec(`grant all on ${ZONE_TABLE_NAMES.join(', ')} to anon, authenticated, service_role; grant all on all sequences in schema public to anon, authenticated, service_role`);
+};
+const openZones = async (mode, { tickets = false } = {}) => {
+  const context = await open(mode);
+  if (tickets) await context.db.exec(TICKETS_SCHEMA);
+  await installZones(context.db);
+  await context.db.exec(`insert into zones_techniciens (id, nom) values ('00000000-0000-0000-0000-0000000000a1', 'Nord'), ('00000000-0000-0000-0000-0000000000a2', 'Sud')`);
+  return context;
+};
+const Z1 = '00000000-0000-0000-0000-0000000000a1';
+const Z2 = '00000000-0000-0000-0000-0000000000a2';
+const period = (extra = {}) => ({ zone_id: Z1, technicien_id: '1', technicien_nom: 'Tech', role: 'titulaire', debut: '2026-11-01T00:00:00Z', ...extra });
+const eventsOf = async (db) => (await db.query('select type from zones_techniciens_evenements order by id')).rows.map((row) => row.type);
+
+test('zones techniciens : installation idempotente, garde propre conservée après le lot A', async () => {
+  const { db, one } = await openZones();
+  await db.exec(zonesMigration);
+  assert.equal(Number((await one("select count(*) n from pg_trigger where tgname = 'aa_app_security_zones'")).n), 4);
+  await db.exec(migration);
+  assert.equal(Number((await one("select count(*) n from pg_trigger where tgname = 'aa_app_security_zones'")).n), 4, 'le lot A ne touche pas la garde des zones');
+  assert.equal((await one('select mode from app_security.config')).mode, 'enforce');
+});
+
+test('zones techniciens sans lot A : tables créées, sans contrôle', async () => {
+  const db = new PGlite();
+  await db.exec(SCHEMA);
+  await installZones(db);
+  assert.equal((await db.query("select to_regclass('public.zones_techniciens_affectations')::text t")).rows[0].t, 'zones_techniciens_affectations');
+  assert.equal(Number((await db.query("select count(*) n from pg_trigger where tgname = 'aa_app_security_zones'")).rows[0].n), 0);
+});
+
+test('zones techniciens : écritures réservées à l’Exploitation en écriture sur Zones techniciens', async () => {
+  const { db, ok, no, as } = await openZones();
+  await ok('admin', insert('zones_techniciens', { nom: 'Centre' }));
+  await ok('admin', insert('zones_techniciens_perimetre', { zone_id: Z1, element_type: 'agence', element_cle: '001', element_nom: 'Gombe' }));
+  await ok('admin', insert('zones_techniciens_affectations', period()));
+  await ok('admin', insert('zones_techniciens_rappels', { zone_id: Z1, technicien_id: '1', message: 'Passez à Gombe' }));
+  for (const who of ['lecteur', 'technicien', 'chef', 'guichetiere', 'chefSecteur', 'dr', 'inconnu']) {
+    await no(who, insert('zones_techniciens', { nom: `Zone ${who}` }), /zones-techniciens/);
+    await no(who, update('zones_techniciens_affectations', { fin: '2026-12-01T00:00:00Z' }, 'true'), /zones-techniciens/);
+  }
+  // Droit propre au menu : l'écriture sur Maintenance Terminaux ne suffit pas s'il est réglé à part ;
+  // non réglé, il reprend le plus haut droit de son groupe (comme l'application).
+  const setAdmin = (permissions) => db.exec(update('profils_exploitation', { permissions: JSON.stringify(permissions) }, 'id = 1'));
+  await setAdmin({ ...WRITE, 'zones-techniciens': 'read' });
+  await no('admin', insert('zones_techniciens', { nom: 'Lecture seule' }), /zones-techniciens/);
+  await setAdmin({ 'zones-techniciens': 'write' });
+  await ok('admin', insert('zones_techniciens', { nom: 'Droit propre' }));
+  await setAdmin({ 'maintenance-terminaux': 'write' });
+  await ok('admin', insert('zones_techniciens', { nom: 'Droit du groupe' }));
+  await setAdmin(WRITE);
+  await no('anon', insert('zones_techniciens', { nom: 'Anonyme' }), /sans connexion/);
+  await no('admin', update('zones_techniciens_rappels', { message: 'autre' }, 'true'), /ne se modifie pas/);
+  // Le journal n'est écrit que par la base.
+  await assert.rejects(as('admin', insert('zones_techniciens_evenements', { zone_id: Z1, type: 'faux' })), /row-level security/);
+  // Sans règle de modification ni de suppression : aucune ligne touchée.
+  assert.equal((await as('admin', "update zones_techniciens_evenements set type = 'faux'")).affectedRows, 0);
+  assert.equal((await as('admin', 'delete from zones_techniciens_evenements')).affectedRows, 0);
+  const { rows } = await as('admin', 'select count(*)::int n from zones_techniciens_evenements');
+  assert.ok(rows[0].n > 0, 'le journal reste lisible et intact');
+});
+
+test('zones techniciens : chaque changement est journalisé par la base', async () => {
+  const { db, ok } = await openZones();
+  await ok('admin', update('zones_techniciens', { nom: 'Nord-Est', maj_par_nom: 'Admin' }, `id = '${Z1}'`));
+  await ok('admin', insert('zones_techniciens_perimetre', { zone_id: Z1, element_type: 'agence', element_cle: '001', element_nom: 'Gombe' }));
+  await ok('admin', update('zones_techniciens_perimetre', { fin: '2099-01-01T00:00:00Z' }, "element_cle = '001'"));
+  await ok('admin', insert('zones_techniciens_affectations', period()));
+  await ok('admin', update('zones_techniciens_affectations', { fin: '2026-12-01T00:00:00Z' }, 'true'));
+  await ok('admin', update('zones_techniciens_affectations', { annulee: true }, 'true'));
+  await ok('admin', insert('zones_techniciens_rappels', { zone_id: Z1, technicien_id: '1', technicien_nom: 'Tech', message: 'Rappel', message_id: 9, maj_par_nom: 'Admin' }));
+  await ok('admin', update('zones_techniciens', { statut: 'archivee' }, `id = '${Z1}'`));
+  assert.deepEqual(await eventsOf(db), ['zone_creee', 'zone_creee', 'zone_modifiee', 'element_ajoute', 'element_retire', 'technicien_affecte', 'affectation_modifiee', 'affectation_annulee', 'rappel_envoye', 'zone_archivee']);
+  const renamed = (await db.query("select details, acteur_nom from zones_techniciens_evenements where type = 'zone_modifiee'")).rows[0];
+  assert.equal(renamed.details.avant.nom, 'Nord');
+  assert.equal(renamed.details.apres.nom, 'Nord-Est');
+  assert.equal(renamed.acteur_nom, 'Admin');
+  assert.equal((await db.query("select details->>'message_id' m from zones_techniciens_evenements where type = 'rappel_envoye'")).rows[0].m, '9');
+});
+
+test('zones techniciens : périodes sans chevauchement par rôle, élément dans une seule zone', async () => {
+  const { as, ok } = await openZones();
+  await ok('admin', insert('zones_techniciens_affectations', period({ fin: '2026-12-01T00:00:00Z' })));
+  await assert.rejects(as('admin', insert('zones_techniciens_affectations', period({ technicien_id: '2', debut: '2026-11-15T00:00:00Z' }))), /chevauchement/);
+  await ok('admin', insert('zones_techniciens_affectations', period({ technicien_id: '2', role: 'remplacant', debut: '2026-11-10T00:00:00Z', fin: '2026-11-12T00:00:00Z' })), 'remplaçant pendant la période du titulaire');
+  await ok('admin', insert('zones_techniciens_affectations', period({ technicien_id: '3', debut: '2026-12-01T00:00:00Z' })), 'périodes qui se touchent');
+  await ok('admin', insert('zones_techniciens_affectations', period({ zone_id: Z2, debut: '2026-11-15T00:00:00Z' })), 'même technicien sur une autre zone');
+  await assert.rejects(as('admin', insert('zones_techniciens_affectations', period({ debut: '2026-12-02T00:00:00Z', fin: '2026-12-01T00:00:00Z' }))), /zones_techniciens_affectations_periode/);
+  await ok('admin', update('zones_techniciens_affectations', { annulee: true }, "technicien_id = '3'"));
+  await ok('admin', insert('zones_techniciens_affectations', period({ technicien_id: '4', debut: '2026-12-05T00:00:00Z' })), 'une période annulée libère la place');
+
+  await ok('admin', insert('zones_techniciens_perimetre', { zone_id: Z1, element_type: 'agence', element_cle: '001' }));
+  await assert.rejects(as('admin', insert('zones_techniciens_perimetre', { zone_id: Z2, element_type: 'agence', element_cle: '001' })), /zones_techniciens_perimetre_ouvert_uniq/);
+  await ok('admin', update('zones_techniciens_perimetre', { fin: '2099-01-01T00:00:00Z' }, "zone_id = '" + Z1 + "'"));
+  await ok('admin', insert('zones_techniciens_perimetre', { zone_id: Z2, element_type: 'agence', element_cle: '001' }), 'déplacé après fermeture');
+});
+
+test('zones techniciens : un ticket prend la zone et son technicien en charge (fonctionnalité active)', async () => {
+  const { db, ok, one } = await openZones('enforce', { tickets: true });
+  await db.exec(`
+    insert into zones_techniciens_perimetre (zone_id, element_type, element_cle) values ('${Z1}', 'agence', '001'), ('${Z2}', 'point_vente_mobi', 'PV-9');
+    insert into points_vente_mobi ("codePointVente", "agenceNom", "terminalReference") values ('PV-9', 'Gombe', 'M-9');
+    insert into zones_techniciens_affectations (zone_id, technicien_id, technicien_nom, role, debut) values
+      ('${Z1}', '1', 'Tech', 'titulaire', now() - interval '10 days'),
+      ('${Z2}', '5', 'Sud Tech', 'titulaire', now() - interval '10 days');
+  `);
+  const ticketOf = async (id) => one(`select zone_id::text z, zone_nom, assigne_a_id, assigne_a_nom from tickets_incidents where id = ${id}`);
+
+  // Fonctionnalité désactivée (par défaut) : rien n'est touché.
+  await ok('guichetiere', insert('tickets_incidents', { titre: 'Écran', agence_nom: 'Gombe' }));
+  assert.deepEqual(await ticketOf(1), { z: null, zone_nom: null, assigne_a_id: null, assigne_a_nom: null });
+
+  await db.exec(`insert into app_settings (key, value) values ('functionalites_espaces', '{"zones-techniciens": true}')`);
+  await ok('guichetiere', insert('tickets_incidents', { titre: 'Imprimante', agence_nom: ' gombe ' }));
+  assert.deepEqual(await ticketOf(2), { z: Z1, zone_nom: 'Nord', assigne_a_id: '1', assigne_a_nom: 'Tech' });
+
+  // Remplaçant en période : c'est lui qui reçoit.
+  await db.exec(`insert into zones_techniciens_affectations (zone_id, technicien_id, technicien_nom, role, debut, fin) values ('${Z1}', '2', 'Remplaçant', 'remplacant', now() - interval '1 day', now() + interval '1 day')`);
+  await ok('chef', insert('tickets_incidents', { titre: 'Lecteur', agence_nom: 'Gombe' }));
+  assert.equal((await ticketOf(3)).assigne_a_id, '2');
+
+  // Déjà assigné : l'assignation est gardée, la zone est renseignée.
+  await ok('chef', insert('tickets_incidents', { titre: 'Réseau', agence_nom: 'Gombe', assigne_a_id: '9', assigne_a_nom: 'Autre' }));
+  assert.deepEqual(await ticketOf(4), { z: Z1, zone_nom: 'Nord', assigne_a_id: '9', assigne_a_nom: 'Autre' });
+
+  // Terminal Mobi listé dans une autre zone : celle du point de vente l'emporte.
+  await ok('guichetiere', insert('tickets_incidents', { titre: 'Mobi', agence_nom: 'Gombe', terminal_kind: 'mobi', terminal_reference: 'M-9' }));
+  assert.deepEqual(await ticketOf(5), { z: Z2, zone_nom: 'Sud', assigne_a_id: '5', assigne_a_nom: 'Sud Tech' });
+
+  // Agence hors zone, ou zone archivée : rien.
+  await ok('guichetiere', insert('tickets_incidents', { titre: 'Ailleurs', agence_nom: 'Matadi' }));
+  assert.equal((await ticketOf(6)).z, null);
+  await db.exec(`update zones_techniciens set statut = 'archivee' where id = '${Z1}'`);
+  await ok('guichetiere', insert('tickets_incidents', { titre: 'Archivée', agence_nom: 'Gombe' }));
+  assert.equal((await ticketOf(7)).z, null);
 });

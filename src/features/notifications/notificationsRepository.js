@@ -95,6 +95,16 @@ export const createNotificationsRepository = (client, { now = () => Date.now() }
       return data || [];
     },
 
+    /** Zones techniciens actives et périodes non annulées déjà commencées (couverture actuelle). */
+    async fetchZoneCoverage() {
+      const at = new Date(now()).toISOString();
+      const [{ data: zones }, { data: periods }] = await Promise.all([
+        read(client.from('zones_techniciens').select('id').eq('statut', 'active').limit(1000)),
+        read(client.from('zones_techniciens_affectations').select('zone_id, debut, fin, annulee').eq('annulee', false).lte('debut', at).limit(5000)),
+      ]);
+      return { zones: zones || [], periods: periods || [] };
+    },
+
     /** Remontées terrain non traitées. */
     countRemontees: (destinataire) => countRows('messages_exploitation', [['destinataires', destinataire], ['actif', true]]),
 
