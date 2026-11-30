@@ -5892,13 +5892,13 @@
   "Contrôle et Autorisation": "Control and Authorisation",
   "États comptables et Rapports": "Accounting statements and Reports",
   "États comptables": "Accounting statements",
-  "Contrôles géolocalisation": "Geolocation checks",
   "Contrôles et autorisations": "Checks and authorisations",
   "Incidents": "Incidents",
   "chef d'agence": "branch manager",
   "Non effectuées (date passée)": "Not done (date passed)",
   "Mes actions": "My actions",
-  "Messages et rappels": "Messages and reminders"
+  "Messages et rappels": "Messages and reminders",
+  "Controls géolocalisation": "Geolocation checks"
  },
  "patterns": {
   "— zone {}": "— zone {0}",

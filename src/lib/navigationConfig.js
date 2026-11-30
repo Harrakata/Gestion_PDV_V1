@@ -9,7 +9,7 @@ const EXPLOITATION_PAGES = [
   ['zones-techniciens', 'Zones techniciens', 'technicien en charge'],
   ['campagnes', 'Campagnes', 'campagne interventions préventives'],
   ['suivi-pointage', 'Suivi pointage', 'présence'],
-  ['controle-presence', 'Contrôles géolocalisation', 'écarts localisation'],
+  ['controle-presence', 'Controls géolocalisation', 'écarts localisation'],
   ['points-vente-mobi', 'Terminaux MOBI', 'points de vente parc terminaux mobi rentabilité'],
   ['regions', 'Régions', 'structure'],
   ['secteurs', 'Secteurs', 'structure'],
