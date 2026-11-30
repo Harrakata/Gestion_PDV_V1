@@ -145,7 +145,7 @@ export const MaintenanceSecteurSection = ({ chef }) => {
   const maintenance = terminaux.filter((t) => t.statut === 'Maintenance').length;
 
   return (
-    <SectionShell icon={Wrench} title="Maintenance des terminaux" secteurName={chef.secteurEnCharge}>
+    <SectionShell icon={Wrench} title="Terminaux 20XX" secteurName={chef.secteurEnCharge}>
       {agLoading ? <p className="py-8 text-center text-muted-foreground">Chargement…</p> : ids.length === 0 ? <EmptyAgences /> : (
         <>
           <div className="grid grid-cols-2 gap-2 sm:gap-3 sm:grid-cols-4">

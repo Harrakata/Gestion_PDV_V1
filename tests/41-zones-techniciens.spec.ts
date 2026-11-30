@@ -58,7 +58,7 @@ test.describe('Zones techniciens (base simulée)', () => {
     const backend = await simulateBackend(page, { accounts: [account('exploitation')], tables });
     await signIn(page, '/espace-exploitation', 'exploitation');
     await backend.settle();
-    await expect(menuOf(page).locator('.space-menu-item').filter({ hasText: 'Maintenance Terminaux' }).first()).toBeVisible();
+    await expect(menuOf(page).locator('.space-menu-item').filter({ hasText: 'Terminaux 20XX' }).first()).toBeVisible();
     await expect(menuOf(page).getByText('Zones techniciens')).toHaveCount(0);
     expect(backend.reads.filter((table) => ZONE_TABLES.includes(table))).toEqual([]);
     expect(backend.errors).toEqual([]);
@@ -69,13 +69,21 @@ test.describe('Zones techniciens (base simulée)', () => {
       ...base,
       app_settings: [FEATURE_ON],
       zones_techniciens_rappels: [{ id: 'r1', zone_id: 'z1', technicien_id: '7', action_libelle: 'Ticket INC-2026-AAA', message: 'Merci de passer à Gombe aujourd’hui.', maj_par_nom: 'Awa Diallo', created_at: at(0) }],
+      // Une maintenance passée non effectuée, une à venir (agence Gombe, dans la zone).
+      planning_maintenance: [
+        { id: 61, date_planification: at(-3).slice(0, 10), creneau: 'matin', agence_id: 1, agence_nom: 'Gombe', technicien_id: 7, technicien_label: 'Ali Traoré', statut: 'planifiee' },
+        { id: 62, date_planification: at(2).slice(0, 10), creneau: 'matin', agence_id: 1, agence_nom: 'Gombe', technicien_id: 7, technicien_label: 'Ali Traoré', statut: 'planifiee' },
+      ],
     };
     const backend = await simulateBackend(page, { accounts: [account('technicien')], tables });
     await signIn(page, '/espace-technicien', 'technicien');
     await backend.settle();
 
-    // « Ma zone » est l'onglet d'arrivée.
+    // « Mon planning » est l'onglet d'arrivée ; « Ma zone » suit Tickets dans le menu.
     const main = page.locator('.app-space-main');
+    await expect(main.getByRole('heading', { name: 'Mon planning', exact: true })).toBeVisible();
+    await openMenu(page, 'Ma zone');
+    await backend.settle();
     await expect(main.getByRole('heading', { name: 'Ma zone', exact: true })).toBeVisible();
     // Sous le titre : le nom de la zone seulement ; l'icône ouvre ses détails.
     const titleCard = main.locator('.rounded-xl, [class*="rounded"]').filter({ has: page.getByRole('heading', { name: 'Ma zone', exact: true }) }).last();
@@ -87,6 +95,20 @@ test.describe('Zones techniciens (base simulée)', () => {
     await page.keyboard.press('Escape');
     await expect(details).toHaveCount(0);
     await expect(main).toContainText('Merci de passer à Gombe aujourd’hui.');
+    // « Mes actions » : une carte à onglets, ouverte sur les incidents (le premier non vide).
+    const actions = main.locator('[data-mes-actions]');
+    await expect(actions.getByRole('tab', { name: /Incidents/ })).toHaveAttribute('aria-selected', 'true');
+    // Maintenances planifiées : groupées par jour, la non effectuée en tête.
+    await actions.getByRole('tab', { name: /Maintenances planifiées/ }).click();
+    const groups = actions.locator('[data-planning-jour-zone]');
+    await expect(groups).toHaveCount(2);
+    await expect(groups.first()).toContainText('Non effectuées');
+    await expect(groups.first().locator('[data-planning-zone="Gombe"]')).toBeVisible();
+    await actions.getByRole('tab', { name: /Préventives/ }).click();
+    await expect(actions.getByRole('tab', { name: /Préventives/ })).toHaveAttribute('aria-selected', 'true');
+    await actions.getByRole('tab', { name: /Incidents/ }).click();
+    // Messages et rappels : l'origine est indiquée.
+    await expect(main.locator('[data-rappel]').first()).toContainText('Exploitation');
     const incident = main.locator('div.rounded-xl').filter({ hasText: 'Imprimante bloquée' }).first();
     await expect(incident).toContainText('En retard');
 
@@ -100,8 +122,8 @@ test.describe('Zones techniciens (base simulée)', () => {
     const tables = { ...base, app_settings: [FEATURE_ON], profils_exploitation: [person('exploitation', { permissions: allWrite })] };
     const backend = await simulateBackend(page, { accounts: [account('exploitation')], tables });
     await signIn(page, '/espace-exploitation', 'exploitation');
-    // Menu propre dans « Suivi et maintenance Terminaux », plus un onglet de Maintenance Terminaux.
-    await openMenu(page, 'Maintenance Terminaux');
+    // Menu propre dans « Suivi et maintenance Terminaux », plus un onglet de Terminaux 20XX.
+    await openMenu(page, 'Terminaux 20XX');
     await expect(page.getByRole('tab', { name: 'Atelier', exact: true })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Zones', exact: true })).toHaveCount(0);
     await openMenu(page, 'Zones techniciens');
@@ -141,7 +163,50 @@ test.describe('Zones techniciens (base simulée)', () => {
     expect(backend.errors).toEqual([]);
   });
 
-  test("chef d'agence : technicien de la zone et ses coordonnées", async ({ page }) => {
+  test('exploitation : périmètre lisible (agences et leurs points de vente, recherche, filtre)', async ({ page }) => {
+    const tables = {
+      ...base,
+      app_settings: [FEATURE_ON],
+      profils_exploitation: [person('exploitation', { permissions: allWrite })],
+      // PV-002 est listé, mais son agence (Kalaban) n'est pas dans la zone.
+      zones_techniciens_perimetre: [...base.zones_techniciens_perimetre, { id: 'p2', zone_id: 'z1', element_type: 'point_vente_mobi', element_cle: 'PV-002', element_nom: 'PV-002', agence_nom: 'Kalaban', debut: at(-60), fin: null }],
+      points_vente_mobi: [
+        { id: 10, pointVenteUid: 'pv-1', codePointVente: 'PV-001', region: 'Nord', agenceNom: 'Gombe', agenceCodePDV: '001', terminalReference: 'MOB-1', guichetiereMatricule: 'G-1', dateDebutValidite: '2026-01-01', statut: 'Actif' },
+        { id: 11, pointVenteUid: 'pv-2', codePointVente: 'PV-002', region: 'Nord', agenceNom: 'Kalaban', agenceCodePDV: '002', terminalReference: 'MOB-2', guichetiereMatricule: 'G-2', dateDebutValidite: '2026-01-01', statut: 'Actif' },
+      ],
+    };
+    const backend = await simulateBackend(page, { accounts: [account('exploitation')], tables });
+    await signIn(page, '/espace-exploitation', 'exploitation');
+    await openMenu(page, 'Zones techniciens');
+    await backend.settle();
+    await page.locator('tr[data-zone="Bamako Nord"]').getByRole('button', { name: 'Bamako Nord' }).click();
+    const detail = page.getByRole('dialog');
+    await detail.getByRole('tab', { name: 'Périmètre' }).click();
+    const view = detail.locator('[data-zone-perimetre]');
+    await expect(view.locator('[data-zone-perimetre-resume]')).toContainText('1 agence(s)');
+    await expect(view.locator('[data-zone-perimetre-resume]')).toContainText('2 point(s) de vente Mobi');
+    // Gombe repliée par défaut ; on la déplie pour voir son point de vente rattaché.
+    await expect(view.locator('[data-zone-agence="001"] [data-zone-pvm]')).toHaveCount(0);
+    await view.getByRole('button', { name: 'Déplier Gombe' }).click();
+    await expect(view.locator('[data-zone-agence="001"] [data-zone-pvm="PV-001"]')).toContainText('Par son agence');
+    await view.getByRole('button', { name: 'Replier Gombe' }).click();
+    await expect(view.locator('[data-zone-agence="001"] [data-zone-pvm]')).toHaveCount(0);
+    await view.getByRole('button', { name: 'Tout déplier' }).click();
+    await expect(view.locator('[data-zone-agence="001"] [data-zone-pvm="PV-001"]')).toBeVisible();
+    // PV-002 listé hors des agences de la zone.
+    await expect(view.locator('[data-zone-autres] [data-zone-pvm="PV-002"]')).toContainText('Listé');
+    // Recherche et filtre.
+    await view.getByLabel('Rechercher dans le périmètre').fill('PV-002');
+    await expect(view.locator('[data-zone-agence]')).toHaveCount(0);
+    await expect(view.locator('[data-zone-pvm]')).toHaveCount(1);
+    await view.getByLabel('Rechercher dans le périmètre').fill('');
+    await view.getByRole('radio', { name: 'Agences' }).click();
+    await expect(view.locator('[data-zone-pvm]')).toHaveCount(0);
+    await expect(view.locator('[data-zone-agence="001"]')).toBeVisible();
+    expect(backend.errors).toEqual([]);
+  });
+
+  test("chef d'agence : technicien de la zone, lui envoyer une notification", async ({ page }) => {
     const tables = {
       ...base,
       app_settings: [FEATURE_ON],
@@ -154,8 +219,16 @@ test.describe('Zones techniciens (base simulée)', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Zone Bamako Nord');
     await expect(dialog).toContainText('Ali Traoré');
-    await expect(dialog.getByRole('link', { name: 'Appeler' })).toHaveAttribute('href', 'tel:70000007');
-    expect(backend.writes()).toEqual([]);
+    // Plus d'appel ni d'e-mail : une notification au technicien (cloche et push).
+    await expect(dialog.getByRole('link', { name: 'Appeler' })).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Envoyer une notification' }).click();
+    await dialog.getByLabel('Message au technicien').fill('Le terminal ne s’allume plus.');
+    await dialog.getByRole('button', { name: 'Envoyer', exact: true }).click();
+    await expect.poll(() => writesTo(backend, 'messages_exploitation').length).toBe(1);
+    expect(writesTo(backend, 'messages_exploitation')[0]).toMatchObject({ method: 'POST', body: { destinataires: 'technicien', technicien_ids: [7], corps: 'Le terminal ne s’allume plus.', titre: "Message de l'agence Gombe" } });
+    await expect.poll(() => writesTo(backend, 'zones_techniciens_rappels').length).toBe(1);
+    expect(writesTo(backend, 'zones_techniciens_rappels')[0]).toMatchObject({ body: { zone_id: 'z1', technicien_id: '7', action_type: 'agence', message_id: 1 } });
+    await expect(dialog).toHaveCount(0);
     expect(backend.errors).toEqual([]);
   });
 

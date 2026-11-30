@@ -17,7 +17,11 @@ import {
   ShieldCheck,
   Wrench,
   XCircle,
+  CalendarRange,
+  Smartphone,
 } from 'lucide-react';
+import MonPlanningTechnicien from '@/components/planning/MonPlanningTechnicien';
+import TerminauxMobiSupervision from '@/components/mobi/TerminauxMobiSupervision';
 import StatusBadge from '@/components/ui/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -968,6 +972,34 @@ const EspaceValidationPaiementGainPage = ({ spaceMode = 'regional' }) => {
   );
 
   const renderCurrentSection = () => {
+    if (activeSection === 'planning-maintenance') {
+      if (spaceConfig.expectedFunction === VALIDATOR_FUNCTIONS.GENERAL) {
+        return <MonPlanningTechnicien perimetre={{ kind: 'tout' }} />;
+      }
+      return isRegionalProfile ? (
+        <MonPlanningTechnicien perimetre={{ kind: 'region', value: validator.regionAssignee }} />
+      ) : (
+        renderUnavailableRegionalSection(
+          'Planning Maintenance',
+          'Cette vue est réservée aux directeurs régionaux disposant d’une région assignée.'
+        )
+      );
+    }
+
+    if (activeSection === 'mobi') {
+      if (spaceConfig.expectedFunction === VALIDATOR_FUNCTIONS.GENERAL) {
+        return <TerminauxMobiSupervision perimetre={{ kind: 'tout' }} spaceKey={currentSpaceKey} profile={validator?.appSpaceProfile} />;
+      }
+      return isRegionalProfile ? (
+        <TerminauxMobiSupervision perimetre={{ kind: 'region', value: validator.regionAssignee }} spaceKey={currentSpaceKey} profile={validator?.appSpaceProfile} />
+      ) : (
+        renderUnavailableRegionalSection(
+          'Terminaux MOBI',
+          'Cette vue est réservée aux directeurs régionaux disposant d’une région assignée.'
+        )
+      );
+    }
+
     if (activeSection === 'maintenance') {
       if (spaceConfig.expectedFunction === VALIDATOR_FUNCTIONS.GENERAL) {
         return <RegionalMaintenanceSection allowAllRegions viewerLabel="directeur général" />;
@@ -977,7 +1009,7 @@ const EspaceValidationPaiementGainPage = ({ spaceMode = 'regional' }) => {
         <RegionalMaintenanceSection regionName={validator.regionAssignee} viewerLabel="directeur régional" />
       ) : (
         renderUnavailableRegionalSection(
-          'Maintenance des Terminaux',
+          'Terminaux 20XX',
           'Cette vue est réservée aux directeurs régionaux disposant d’une région assignée.'
         )
       );
@@ -1002,7 +1034,7 @@ const EspaceValidationPaiementGainPage = ({ spaceMode = 'regional' }) => {
       // Directeur régional sans région assignée : rien plutôt que tout le réseau.
       if (spaceMode === 'regional' && !regionalFixedRegion) {
         return renderUnavailableRegionalSection(
-          "Etat comptable",
+          "États comptables",
           "Cette vue est réservée aux directeurs régionaux disposant d’une région assignée."
         );
       }
@@ -1014,13 +1046,16 @@ const EspaceValidationPaiementGainPage = ({ spaceMode = 'regional' }) => {
 
   const VALIDATION_TAB_LABELS = {
     'paiement': 'Paiement',
-    'maintenance': 'Maint.',
+    'planning-maintenance': 'Planning maint.',
+    'maintenance': '20XX',
+    'mobi': 'MOBI',
     'pointage': 'Pointage',
     'chiffres-daffaires': 'Comptable',
   };
 
   // Fonctionnalité CCOPE (multi-tenant) : masque l'onglet « Etat comptable » si désactivée pour ce client.
   const ccopeEnabled = useFeature('ccope');
+  const mobiEnabled = useFeature('point-de-vente-mobi');
 
   const menuItems = useMemo(() => [
     {
@@ -1030,11 +1065,23 @@ const EspaceValidationPaiementGainPage = ({ spaceMode = 'regional' }) => {
       disabled: false,
     },
     {
+      key: 'planning-maintenance',
+      label: 'Planning Maintenance',
+      icon: <CalendarRange className="h-5 w-5" />,
+      disabled: spaceConfig.expectedFunction === VALIDATOR_FUNCTIONS.GENERAL ? !isGeneralProfile : !isRegionalProfile,
+    },
+    {
       key: 'maintenance',
-      label: 'Maintenance Terminaux',
+      label: 'Terminaux 20XX',
       icon: <Wrench className="h-5 w-5" />,
       disabled: spaceConfig.expectedFunction === VALIDATOR_FUNCTIONS.GENERAL ? !isGeneralProfile : !isRegionalProfile,
     },
+    ...(mobiEnabled ? [{
+      key: 'mobi',
+      label: 'Terminaux MOBI',
+      icon: <Smartphone className="h-5 w-5" />,
+      disabled: spaceConfig.expectedFunction === VALIDATOR_FUNCTIONS.GENERAL ? !isGeneralProfile : !isRegionalProfile,
+    }] : []),
     {
       key: 'pointage',
       label: 'Suivi Pointage',
@@ -1043,7 +1090,7 @@ const EspaceValidationPaiementGainPage = ({ spaceMode = 'regional' }) => {
     },
     {
       key: 'chiffres-daffaires',
-      label: 'Etat comptable',
+      label: 'États comptables',
       icon: <BarChart2 className="h-5 w-5" />,
       disabled: false,
     },
@@ -1051,6 +1098,7 @@ const EspaceValidationPaiementGainPage = ({ spaceMode = 'regional' }) => {
     .filter((item) => isAppSpaceTabEnabled(spaceTabFunctionalities, currentSpaceKey, item.key))
     .filter((item) => item.key !== 'chiffres-daffaires' || ccopeEnabled), [
     ccopeEnabled,
+    mobiEnabled,
     currentSpaceKey,
     isGeneralProfile,
     isRegionalProfile,

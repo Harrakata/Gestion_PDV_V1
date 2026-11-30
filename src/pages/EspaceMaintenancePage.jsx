@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import PageHeader from '@/components/ui/page-header';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Wrench, Loader2, CalendarDays, CalendarOff, Ticket, MapPinned } from 'lucide-react';
+import { Wrench, Loader2, CalendarDays, CalendarOff, CalendarRange, Ticket, MapPinned, Smartphone, Megaphone } from 'lucide-react';
 import EditProfileDialog from '@/components/EditProfileDialog';
 import ForgotPasswordDialog from '@/components/ForgotPasswordDialog';
 import SpaceLoginCard from '@/components/SpaceLoginCard';
@@ -45,9 +45,12 @@ const MonPlanningMaintenancePage = lazy(() => import('@/pages/technicien/MonPlan
 const AbsenceRequestsPanel = lazy(() => import('@/components/absences/AbsenceRequestsPanel'));
 const TicketsPanel = lazy(() => import('@/components/tickets/TicketsPanel'));
 const MaZonePanel = lazy(() => import('@/components/zones/MaZonePanel'));
+const InterventionMobiPanel = lazy(() => import('@/components/mobi/InterventionMobiPanel'));
+const CampagnesTechnicienPanel = lazy(() => import('@/components/campagnes/CampagnesTechnicienPanel'));
+const MonPlanningTechnicien = lazy(() => import('@/components/planning/MonPlanningTechnicien'));
 const ABSENCE_ROLE_TECHNICIEN = 'technicien';
 // Noms courts de la barre d'onglets du téléphone.
-const TECHNICIEN_TAB_LABELS = { 'ma-zone': 'Zone', maintenance: 'Maint.', 'demandes-absence': 'Absences' };
+const TECHNICIEN_TAB_LABELS = { 'ma-zone': 'Zone', 'mon-planning': 'Planning', maintenance: '20XX', mobi: 'MOBI', campagnes: 'Campagnes', 'demandes-absence': 'Absences' };
 
 const SectionLoader = () => (
   <div className="flex items-center justify-center py-24">
@@ -294,6 +297,8 @@ const EspaceMaintenancePage = () => {
     'tickets-incidents': useFeature('tickets-incidents'),
     'demandes-absence': useFeature('demandes-absence'),
     'zones-techniciens': useFeature('zones-techniciens'),
+    'point-de-vente-mobi': useFeature('point-de-vente-mobi'),
+    campagnes: useFeature('campagnes'),
   };
   const offlineEnabled = useFeature('offline_mode');
   useSyncHealthHeartbeat(
@@ -310,12 +315,16 @@ const EspaceMaintenancePage = () => {
     nom: [userData?.prenom, userData?.nom].filter(Boolean).join(' ') || userData?.matricule,
   };
 
+  // Ordre du menu : planning d'abord, puis le travail sur les terminaux, puis le reste.
   const baseMenuItems = [
-    { key: 'ma-zone', label: 'Ma zone', icon: <MapPinned className="h-5 w-5" />, featureKey: 'zones-techniciens' },
-    { key: 'maintenance', label: 'Maintenance', icon: <CalendarDays className="h-5 w-5" /> },
+    { key: 'mon-planning', label: 'Mon planning', icon: <CalendarRange className="h-5 w-5" /> },
+    { key: 'maintenance', label: 'Terminaux 20XX', icon: <CalendarDays className="h-5 w-5" /> },
+    { key: 'mobi', label: 'Terminaux MOBI', icon: <Smartphone className="h-5 w-5" />, featureKey: 'point-de-vente-mobi' },
     { key: 'planning', label: 'Réparation', icon: <Wrench className="h-5 w-5" /> },
-    { key: 'demandes-absence', label: "Demandes d'absence", icon: <CalendarOff className="h-5 w-5" />, featureKey: 'demandes-absence' },
     { key: 'tickets', label: 'Tickets', icon: <Ticket className="h-5 w-5" />, featureKey: 'tickets-incidents' },
+    { key: 'ma-zone', label: 'Ma zone', icon: <MapPinned className="h-5 w-5" />, featureKey: 'zones-techniciens' },
+    { key: 'campagnes', label: 'Campagnes', icon: <Megaphone className="h-5 w-5" />, featureKey: 'campagnes' },
+    { key: 'demandes-absence', label: "Demandes d'absence", icon: <CalendarOff className="h-5 w-5" />, featureKey: 'demandes-absence' },
   ];
 
   const menuItems = useMemo(
@@ -326,7 +335,7 @@ const EspaceMaintenancePage = () => {
         && canAccessAppSpaceUserTab(spaceUserProfiles, 'espace-technicien', userData?.id, item.key)
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [spaceTabFunctionalities, spaceUserProfiles, userData?.id, moduleFeatureEnabled['tickets-incidents'], moduleFeatureEnabled['demandes-absence'], moduleFeatureEnabled['zones-techniciens']]
+    [spaceTabFunctionalities, spaceUserProfiles, userData?.id, moduleFeatureEnabled['tickets-incidents'], moduleFeatureEnabled['demandes-absence'], moduleFeatureEnabled['zones-techniciens'], moduleFeatureEnabled['point-de-vente-mobi'], moduleFeatureEnabled.campagnes]
   );
 
   useEffect(() => {
@@ -425,6 +434,12 @@ const EspaceMaintenancePage = () => {
           </Card>
         ) : currentSection === 'ma-zone' ? (
           <MaZonePanel technicien={userData} />
+        ) : currentSection === 'mobi' ? (
+          <InterventionMobiPanel technicien={userData} />
+        ) : currentSection === 'mon-planning' ? (
+          <MonPlanningTechnicien technicien={userData} />
+        ) : currentSection === 'campagnes' ? (
+          <CampagnesTechnicienPanel technicien={userData} />
         ) : currentSection === 'demandes-absence' ? (
           <AbsenceRequestsPanel
             demandeur={{
@@ -457,8 +472,8 @@ const EspaceMaintenancePage = () => {
               <CardHeader>
                 <PageHeader
                   icon={<CalendarDays />}
-                  title="Maintenance"
-                  description="Consultez votre planning et effectuez vos interventions de maintenance."
+                  title="Terminaux 20XX"
+                  description="Consultez votre planning et effectuez vos interventions de maintenance sur les terminaux 20XX."
                 />
               </CardHeader>
             </Card>
@@ -468,7 +483,7 @@ const EspaceMaintenancePage = () => {
                   <Wrench className="h-4 w-4" /> Faire une Maintenance
                 </TabsTrigger>
                 <TabsTrigger value="planning" className="flex items-center gap-2">
-                  <CalendarDays className="h-4 w-4" /> Mon Planning
+                  <CalendarDays className="h-4 w-4" /> Mon planning Terminaux 20XX
                 </TabsTrigger>
               </TabsList>
               <TabsContent value="maintenance">

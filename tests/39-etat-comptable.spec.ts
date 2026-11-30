@@ -35,7 +35,7 @@ const open = async (page: Page, path: string, id: string, tables: Record<string,
   await page.getByLabel(/^Mot de passe/).first().fill('motdepasse-test');
   await submit(page).click();
   await expect(menuOf(page)).toBeVisible();
-  await menuOf(page).locator('.space-menu-item').filter({ hasText: 'Etat comptable' }).first().click();
+  await menuOf(page).locator('.space-menu-item').filter({ hasText: 'États comptables' }).first().click();
   await backend.settle();
   return backend;
 };

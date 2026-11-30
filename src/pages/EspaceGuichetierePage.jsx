@@ -541,7 +541,7 @@ const EspaceGuichetierePage = () => {
               reader={notifReader}
               storageKey={guichetiereInfo?.matricule ? `g_${guichetiereInfo.matricule}` : null}
             />
-            <ZoneTechnicienButton agenceNom={guichetiereInfo?.nomAgence || guichetiereDetails?.agenceAssigne} />
+            <ZoneTechnicienButton agenceNom={guichetiereInfo?.nomAgence || guichetiereDetails?.agenceAssigne} sender={notifReader} />
             <RemonteeDialog sender={notifReader} iconOnly />
           </>
         ),

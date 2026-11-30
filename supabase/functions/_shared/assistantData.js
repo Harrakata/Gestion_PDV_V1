@@ -84,7 +84,7 @@ export async function lookupAssistantData(client, access, rawInput) {
     const snapshot = await readBounded(() => client.from('terminaux_mobi').select('id, reference, modele, statut').order('id'));
     const rows = snapshot.rows.filter((row) => matches([row.reference, row.modele], query) && (!status || normalizeAssistantText(row.statut) === normalizeAssistantText(status)));
     return { entity, consultedAt, rows: rows.slice(0, limit), matchedInSnapshot: rows.length, truncated: snapshot.truncated,
-      source: { title: 'Référentiel Terminaux Mobi', path: access.menus.find((menu) => menu.key === 'terminaux-mobi')?.path || null } };
+      source: { title: 'Parc Terminaux MOBI', path: access.menus.find((menu) => menu.key === 'points-vente-mobi')?.path || null } };
   }
   const agencies = await readBounded(() => {
     let request = client.from('agences').select('id, nom, codePDV, region, secteur, nbreTerminaux').eq('is_current', true).order('id');

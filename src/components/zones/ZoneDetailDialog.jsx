@@ -14,6 +14,7 @@ import { formatZoneDate } from '@/hooks/useZonesTechniciens';
 import { ActionLine, RoleBadge, TechnicienContact, ZoneEtatBadge, periodText } from '@/components/zones/zoneUi';
 import ZoneAffectationDialog from '@/components/zones/ZoneAffectationDialog';
 import ZoneReminderDialog from '@/components/zones/ZoneReminderDialog';
+import ZonePerimetreView from '@/components/zones/ZonePerimetreView';
 
 const PeriodList = ({ title, rows, canWrite, onEnd, endLabel, endingId, empty }) => (
   <div className="space-y-2">
@@ -78,9 +79,6 @@ const ZoneDetailDialog = ({ open, onOpenChange, zone, overview, repository, canW
   const writable = canWrite && !archived;
   const responsable = zone.responsable;
   const techniciens = overview?.reference?.techniciens || [];
-  const agencesElements = zone.elements.filter((row) => row.element_type === ELEMENT_TYPES.AGENCE);
-  const listedPvms = zone.elements.filter((row) => row.element_type === ELEMENT_TYPES.PVM);
-  const attachedPvms = zone.pvms.filter((pvm) => !pvm.explicit);
 
   const refreshAll = () => { onChanged?.(); if (tab === 'historique') loadHistory(); };
 
@@ -228,30 +226,8 @@ const ZoneDetailDialog = ({ open, onOpenChange, zone, overview, repository, canW
               <PeriodList title="Passées" rows={[...zone.periods.passees, ...zone.periods.annulees]} empty="Aucune période passée." />
             </TabsContent>
 
-            <TabsContent value="perimetre" className="space-y-4">
-              <div className="space-y-2">
-                <p className="text-sm font-semibold text-foreground">Agences ({agencesElements.length})</p>
-                {agencesElements.length === 0 ? <p className="text-sm text-muted-foreground">Aucune agence.</p> : (
-                  <div className="flex flex-wrap gap-2">
-                    {agencesElements.map((row) => {
-                      const agence = zone.agences.find((item) => String(item.codePDV).trim() === row.element_cle);
-                      return <StatusBadge key={row.id} tone={agence ? 'neutral' : 'warning'}>{agence?.nom || row.element_nom || row.element_cle} · {row.element_cle}{agence ? '' : ' (introuvable)'}</StatusBadge>;
-                    })}
-                  </div>
-                )}
-              </div>
-              <div className="space-y-2">
-                <p className="text-sm font-semibold text-foreground">Points de vente Mobi listés ({listedPvms.length})</p>
-                {listedPvms.length === 0 ? <p className="text-sm text-muted-foreground">Aucun.</p> : (
-                  <div className="flex flex-wrap gap-2">{listedPvms.map((row) => <StatusBadge key={row.id} tone="info">{row.element_cle}{row.agence_nom ? ` · ${row.agence_nom}` : ''}</StatusBadge>)}</div>
-                )}
-              </div>
-              <div className="space-y-2">
-                <p className="text-sm font-semibold text-foreground">Points de vente Mobi rattachés par leur agence ({attachedPvms.length})</p>
-                {attachedPvms.length === 0 ? <p className="text-sm text-muted-foreground">Aucun.</p> : (
-                  <div className="flex flex-wrap gap-2">{attachedPvms.map((pvm) => <StatusBadge key={pvm.codePointVente} tone="neutral">{pvm.codePointVente} · {pvm.agenceNom}</StatusBadge>)}</div>
-                )}
-              </div>
+            <TabsContent value="perimetre">
+              <ZonePerimetreView elements={zone.elements} agences={zone.agences} pvms={zone.pvms} agenceType={ELEMENT_TYPES.AGENCE} pvmType={ELEMENT_TYPES.PVM} />
             </TabsContent>
 
             <TabsContent value="historique" className="space-y-3">

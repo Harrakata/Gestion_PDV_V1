@@ -68,16 +68,17 @@ const HomePage = () => {
               Optimisez la gestion de vos agences avec une solution moderne, intuitive et performante.
             </p>
             {(isPointageEnabled || isPaiementGrosGainEnabled) && (
-              <div className="mt-5 flex w-full flex-col items-center justify-center gap-2 sm:w-auto sm:flex-row sm:gap-3">
+              // Deux boutons au même format que la barre du haut : fond de la page, même taille, même largeur.
+              <div className={`mt-5 grid w-full max-w-[12.5rem] grid-cols-1 gap-2 sm:gap-3 ${isPointageEnabled && isPaiementGrosGainEnabled ? 'sm:max-w-md sm:grid-cols-2' : 'sm:max-w-[14rem]'}`}>
                 {isPointageEnabled && (
-                  <Button asChild size="sm" className="home-cta w-full max-w-[12.5rem] gap-1.5 sm:w-auto sm:max-w-none">
+                  <Button asChild size="sm" variant="outline" className="home-cta w-full gap-1.5 border-border bg-page text-foreground shadow-soft hover:bg-muted [&_svg]:text-primary">
                     <Link to="/pointage">
                       <LogIn className="h-3.5 w-3.5" /> Commencer vos pointages
                     </Link>
                   </Button>
                 )}
                 {isPaiementGrosGainEnabled && (
-                  <Button asChild size="sm" variant="outline" className="home-cta w-full max-w-[12.5rem] gap-1.5 sm:w-auto sm:max-w-none">
+                  <Button asChild size="sm" variant="outline" className="home-cta w-full gap-1.5 border-border bg-page text-foreground shadow-soft hover:bg-muted [&_svg]:text-primary">
                     <Link to="/paiement-gros-gain">
                       <Wallet className="h-3.5 w-3.5" /> Demande de paiement
                     </Link>

@@ -131,20 +131,26 @@ export const buildMaintenancePlanningRows = ({
   techniciensById = {},
   terminauxById = {},
   interventions = [],
-}) =>
-  sortPlanningRows(
+}) => {
+  // Index des interventions par technicien, jour et créneau : une recherche par ligne de planning
+  // au lieu de parcourir toutes les interventions (O(P + I) au lieu de O(P × I)).
+  const interventionsBySlot = new Map();
+  (interventions || []).forEach((intervention) => {
+    if (intervention.statut === 'Annulée') return;
+    const key = `${String(intervention.technicien_id)}|${extractMaintenancePlanningDateKey(intervention.date_intervention)}|${getMaintenanceShiftFromDateTime(intervention.date_intervention)}`;
+    if (!interventionsBySlot.has(key)) interventionsBySlot.set(key, []);
+    interventionsBySlot.get(key).push(intervention);
+  });
+
+  return sortPlanningRows(
     (planningEntries || []).map((planningEntry) => {
       const agence = agencesById[String(planningEntry.agence_id)] || null;
       const technicien = techniciensById[String(planningEntry.technicien_id)] || null;
       const planningDateKey = extractMaintenancePlanningDateKey(planningEntry.date_planification);
 
-      const matchedInterventions = (interventions || [])
+      const slotKey = `${String(planningEntry.technicien_id)}|${planningDateKey}|${planningEntry.creneau}`;
+      const matchedInterventions = (interventionsBySlot.get(slotKey) || [])
         .filter((intervention) => {
-          if (intervention.statut === 'Annulée') return false;
-          if (String(intervention.technicien_id) !== String(planningEntry.technicien_id)) return false;
-          if (extractMaintenancePlanningDateKey(intervention.date_intervention) !== planningDateKey) return false;
-          if (getMaintenanceShiftFromDateTime(intervention.date_intervention) !== planningEntry.creneau) return false;
-
           const terminal = terminauxById[String(intervention.terminal_id)] || null;
           return String(terminal?.agence_id || '') === String(planningEntry.agence_id);
         })
@@ -196,6 +202,7 @@ export const buildMaintenancePlanningRows = ({
       };
     })
   );
+};
 
 export const getMaintenancePlanningStats = (rows) => {
   const activeRows = (rows || []).filter((row) => row.executionStatus !== 'annulee');

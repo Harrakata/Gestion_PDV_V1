@@ -17,6 +17,14 @@ import { formatZoneDate, useZonesTechniciens } from '@/hooks/useZonesTechniciens
 import { ActionLine, RoleBadge, periodText } from '@/components/zones/zoneUi';
 
 const REMINDER_DAYS = 30;
+const ACTION_TABS = [
+  { key: 'tickets', label: 'Incidents', icon: Ticket },
+  { key: 'planning', label: 'Maintenances planifiées', icon: CalendarClock },
+  { key: 'preventives', label: 'Préventives', icon: Wrench },
+];
+// Rôle d'origine d'un message d'agence (anciens messages : clé brute).
+const ROLE_LABELS = { chef_agence: "chef d'agence", guichetiere: 'guichetière' };
+const rappelTitle = (rappel) => String(rappel.action_libelle || 'Rappel').replace(/\((chef_agence|guichetiere)\)/, (_, role) => `(${ROLE_LABELS[role]})`);
 
 const ZoneStat = ({ icon: Icon, value, label }) => (
   <div className="flex items-center gap-2.5 rounded-xl border border-border px-3 py-2">
@@ -131,6 +139,21 @@ const MaZonePanel = ({ technicien }) => {
     };
   }, [overview, me]);
 
+  // Onglet des actions : le premier qui contient quelque chose (incidents, puis planifiées, puis préventives).
+  const [tabChoice, setTab] = useState(null);
+  const actionTab = tabChoice || (mine ? (ACTION_TABS.find(({ key }) => mine[key].length)?.key || 'tickets') : 'tickets');
+  const planningByDay = useMemo(() => {
+    if (!mine) return [];
+    const groups = new Map();
+    mine.planning.forEach((action) => {
+      const day = String(action.date || '').slice(0, 10);
+      const key = action.retard ? `0-retard` : `1-${day}`;
+      if (!groups.has(key)) groups.set(key, { key, late: Boolean(action.retard), label: action.retard ? 'Non effectuées (date passée)' : formatZoneDate(day), items: [] });
+      groups.get(key).items.push(action);
+    });
+    return [...groups.values()].sort((a, b) => a.key.localeCompare(b.key));
+  }, [mine]);
+
   const takeTicket = async (action) => {
     setTakingId(action.ref);
     const { error } = await updateTicket(action.row.id, { assigne_a_id: me, assigne_a_nom: myName, statut: TICKET_STATUSES.IN_PROGRESS });
@@ -191,45 +214,116 @@ const MaZonePanel = ({ technicien }) => {
             <KpiStatCard icon={CalendarDays} label="Maintenances planifiées" value={mine.planning.length} tone="primary" />
           </div>
 
-          <Section icon={Ticket} title="Incidents en cours dans ma zone" count={mine.tickets.length}>
-            {mine.tickets.length === 0 ? <EmptyState compact plain title="Aucun incident actif" /> : mine.tickets.map((action) => (
-              <ActionLine key={action.key} action={action}>
-                {action.assigneId === me ? (
-                  <Button size="sm" variant="outline" onClick={() => setProcessTicket(action.row)}><Settings2 className="mr-1.5 h-4 w-4" /> Traiter</Button>
-                ) : action.aAssigner ? (
-                  <Button size="sm" onClick={() => takeTicket(action)} disabled={takingId === action.ref}>
-                    {takingId === action.ref ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Hand className="mr-1.5 h-4 w-4" />} Prendre en charge
-                  </Button>
-                ) : null}
-              </ActionLine>
-            ))}
-          </Section>
-
-          <Section icon={CalendarClock} title="Maintenances planifiées" count={mine.planning.length}>
-            {mine.planning.length === 0 ? <EmptyState compact plain title="Aucune maintenance planifiée sur les deux prochaines semaines" /> : mine.planning.map((action) => (
-              <ActionLine key={action.key} action={action}>
-                {action.assigneNom ? <span className="text-xs text-muted-foreground" translate="no">{action.assigneNom}</span> : null}
-              </ActionLine>
-            ))}
-          </Section>
-
-          <Section icon={Wrench} title="Maintenances préventives à faire" count={mine.preventives.length}>
-            {mine.preventives.length === 0 ? <EmptyState compact plain title="Tous les terminaux de la zone sont à jour" /> : mine.preventives.map((action) => <ActionLine key={action.key} action={action} />)}
-          </Section>
+          <Card data-mes-actions>
+            <CardHeader className="space-y-3 pb-3">
+              <CardTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-primary" /> Mes actions</CardTitle>
+              <div className="inline-flex w-full overflow-hidden rounded-lg border border-border text-sm sm:w-auto" role="tablist" aria-label="Mes actions">
+                {ACTION_TABS.map(({ key, label, icon: Icon }, index) => {
+                  const list = mine[key];
+                  const late = list.some((action) => action.retard);
+                  const active = actionTab === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setTab(key)}
+                      className={`flex flex-1 items-center justify-center gap-1.5 px-3 py-2 font-medium transition-colors sm:flex-none ${index > 0 ? 'border-l border-border' : ''} ${active ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:text-foreground'}`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{label}</span>
+                      <span className={`rounded-pill px-1.5 text-xs font-semibold ${active ? 'bg-primary-foreground/20' : 'bg-muted'}`}>{list.length}</span>
+                      {late ? <span className={`h-2 w-2 shrink-0 rounded-full ${active ? 'bg-primary-foreground' : 'bg-destructive'}`} aria-label="En retard" /> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </CardHeader>
+            <CardContent>
+              {actionTab === 'tickets' ? (
+                mine.tickets.length === 0 ? <EmptyState compact plain title="Aucun incident actif" /> : (
+                  <div className="max-h-[28rem] space-y-1.5 overflow-y-auto pr-1">
+                    {mine.tickets.map((action) => (
+                      <ActionLine key={action.key} action={action}>
+                        {action.assigneId === me ? (
+                          <Button size="sm" variant="outline" onClick={() => setProcessTicket(action.row)}><Settings2 className="mr-1.5 h-4 w-4" /> Traiter</Button>
+                        ) : action.aAssigner ? (
+                          <Button size="sm" onClick={() => takeTicket(action)} disabled={takingId === action.ref}>
+                            {takingId === action.ref ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Hand className="mr-1.5 h-4 w-4" />} Prendre en charge
+                          </Button>
+                        ) : null}
+                      </ActionLine>
+                    ))}
+                  </div>
+                )
+              ) : actionTab === 'planning' ? (
+                mine.planning.length === 0 ? <EmptyState compact plain title="Aucune maintenance planifiée sur les deux prochaines semaines" /> : (
+                  // Groupées par jour, le retard en premier : l'agence et le technicien sur chaque ligne.
+                  <div className="max-h-[28rem] space-y-3 overflow-y-auto pr-1">
+                    {planningByDay.map(({ key, label, late, items }) => (
+                      <div key={key} data-planning-jour-zone={key}>
+                        <p className={`mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide ${late ? 'text-destructive' : 'text-muted-foreground'}`}>
+                          <CalendarClock className="h-3.5 w-3.5" /> {label}
+                        </p>
+                        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+                          {items.map((action) => (
+                            <li key={action.key} className="flex flex-wrap items-center justify-between gap-2 bg-card px-3 py-2 text-sm" data-planning-zone={action.agenceNom}>
+                              <span className="flex min-w-0 items-center gap-2">
+                                <Building2 className={`h-4 w-4 shrink-0 ${action.retard ? 'text-destructive' : 'text-muted-foreground'}`} />
+                                <span className="truncate font-medium text-foreground" translate="no">{action.agenceNom || '—'}</span>
+                                {action.retard ? <StatusBadge tone="danger">Non effectuée</StatusBadge> : null}
+                              </span>
+                              {action.assigneNom ? <span className="text-xs text-muted-foreground" translate="no">{action.assigneNom}</span> : null}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : (
+                mine.preventives.length === 0 ? <EmptyState compact plain title="Tous les terminaux de la zone sont à jour" /> : (
+                  <ul className="max-h-[28rem] divide-y divide-border overflow-y-auto rounded-xl border border-border">
+                    {mine.preventives.map((action) => (
+                      <li key={action.key} className="flex flex-wrap items-center justify-between gap-2 bg-card px-3 py-2 text-sm" data-preventive-zone={action.reference}>
+                        <span className="flex min-w-0 items-center gap-2">
+                          <Wrench className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          <span className="font-medium text-foreground" translate="no">{action.reference ? `Terminal ${action.reference}` : action.titre}</span>
+                          <span className="truncate text-muted-foreground" translate="no">{action.agenceNom}</span>
+                        </span>
+                        {action.detail ? <span className="text-xs text-muted-foreground">{action.detail}</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                )
+              )}
+            </CardContent>
+          </Card>
         </>
       ) : null}
 
-      <Section icon={BellRing} title="Rappels de l'exploitation" count={rappels.length}>
-        {rappels.length === 0 ? <EmptyState compact plain title={`Aucun rappel sur les ${REMINDER_DAYS} derniers jours`} /> : rappels.map((rappel) => (
-          <div key={rappel.id} className="rounded-xl border border-border p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-medium text-foreground">{rappel.action_libelle || 'Rappel'}</p>
-              <span className="text-xs text-muted-foreground">{formatZoneDate(rappel.created_at, { withTime: true })}</span>
-            </div>
-            <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{rappel.message}</p>
-            {rappel.maj_par_nom ? <p className="mt-1 text-xs text-muted-foreground">Par <span translate="no">{rappel.maj_par_nom}</span></p> : null}
-          </div>
-        ))}
+      <Section icon={BellRing} title="Messages et rappels" count={rappels.length}>
+        {rappels.length === 0 ? <EmptyState compact plain title={`Aucun message ni rappel sur les ${REMINDER_DAYS} derniers jours`} /> : (
+          <ul className="max-h-[24rem] divide-y divide-border overflow-y-auto rounded-xl border border-border">
+            {rappels.map((rappel) => {
+              const fromAgence = rappel.action_type === 'agence';
+              return (
+                <li key={rappel.id} className="bg-card px-3 py-2.5 text-sm" data-rappel={rappel.id}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <StatusBadge tone={fromAgence ? 'info' : 'warning'}>{fromAgence ? 'Agence' : 'Exploitation'}</StatusBadge>
+                      <span className="truncate font-medium text-foreground">{rappelTitle(rappel)}</span>
+                    </span>
+                    <span className="text-xs text-muted-foreground">{formatZoneDate(rappel.created_at, { withTime: true })}</span>
+                  </div>
+                  <p className="mt-1 whitespace-pre-line text-foreground">{rappel.message}</p>
+                  {rappel.maj_par_nom ? <p className="mt-0.5 text-xs text-muted-foreground">Par <span translate="no">{rappel.maj_par_nom}</span></p> : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </Section>
 
       {mine?.upcoming.length ? (

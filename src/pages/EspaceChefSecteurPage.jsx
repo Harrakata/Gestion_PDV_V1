@@ -15,6 +15,7 @@ import {
   Coins,
   BarChart2,
   Loader2,
+  CalendarRange,
 } from 'lucide-react';
 import { useFeature } from '@/hooks/useFeatureFlags';
 import ClotureCaisseSupervision from '@/components/caisse/ClotureCaisseSupervision';
@@ -61,6 +62,8 @@ import SpaceLoginCard from '@/components/SpaceLoginCard';
 import KpiStatCard from '@/components/analytics/KpiStatCard';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { PointagesSecteurSection, MaintenanceSecteurSection, PaiementsSecteurSection } from '@/components/chef_secteur/SecteurSupervision';
+import MonPlanningTechnicien from '@/components/planning/MonPlanningTechnicien';
+import TerminauxMobiSupervision from '@/components/mobi/TerminauxMobiSupervision';
 import RapportsPage from '@/pages/exploitation/RapportsPage';
 import { REPORT_SCOPES } from '@/lib/reportsService';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
@@ -70,7 +73,7 @@ import NotifEnableBanner from '@/components/NotifEnableBanner';
 import { userPlace } from '@/lib/userPlace';
 import useSpaceNotifications, { clearNotifWatch } from '@/hooks/useSpaceNotifications';
 
-const SECTEUR_TAB_LABELS = { agences: 'Agences', pointages: 'Pointages', maintenance: 'Maint.', paiements: 'Paiements', caisse: 'Caisses', 'chiffres-daffaires': 'Comptable' };
+const SECTEUR_TAB_LABELS = { agences: 'Agences', pointages: 'Pointages', 'planning-maintenance': 'Planning maint.', maintenance: '20XX', mobi: 'MOBI', paiements: 'Paiements', caisse: 'Caisses', 'chiffres-daffaires': 'Comptable' };
 
 const AUTH_KEY = 'chefSecteurAuth';
 
@@ -142,10 +145,12 @@ const LoginPage = ({ onLogin }) => {
 const NAV_ITEMS = [
   { key: 'agences', label: 'Mes agences', icon: Building },
   { key: 'pointages', label: 'Pointages', icon: ClipboardCheck },
-  { key: 'maintenance', label: 'Maintenance', icon: Wrench },
+  { key: 'planning-maintenance', label: 'Planning Maintenance', icon: CalendarRange },
+  { key: 'maintenance', label: 'Terminaux 20XX', icon: Wrench },
+  { key: 'mobi', label: 'Terminaux MOBI', icon: Smartphone, featureKey: 'point-de-vente-mobi' },
   { key: 'paiements', label: 'Paiements de gain', icon: Wallet },
   { key: 'caisse', label: 'Clôtures de caisse', icon: Coins, featureKey: 'cloture-caisse' },
-  { key: 'chiffres-daffaires', label: 'Etat comptable', icon: BarChart2, featureKey: 'ccope' },
+  { key: 'chiffres-daffaires', label: 'États comptables', icon: BarChart2, featureKey: 'ccope' },
   { key: 'rapports', label: 'Rapports', icon: FileDown },
 ];
 
@@ -274,7 +279,8 @@ const EspaceChefSecteurPage = () => {
   const [spaceUserProfiles, setSpaceUserProfiles] = useState(() => buildDefaultAppSpaceUserProfiles());
   const caisseEnabled = useFeature('cloture-caisse');
   const ccopeEnabled = useFeature('ccope');
-  const featureEnabled = { 'cloture-caisse': caisseEnabled, ccope: ccopeEnabled };
+  const mobiEnabled = useFeature('point-de-vente-mobi');
+  const featureEnabled = { 'cloture-caisse': caisseEnabled, ccope: ccopeEnabled, 'point-de-vente-mobi': mobiEnabled };
 
   useEffect(() => {
     try {
@@ -299,7 +305,7 @@ const EspaceChefSecteurPage = () => {
       && isAppSpaceTabEnabled(spaceTabFunctionalities, SPACE_KEY, item.key)
       && canAccessAppSpaceUserTab(spaceUserProfiles, SPACE_KEY, chef?.id, item.key)
     ),
-    [spaceTabFunctionalities, spaceUserProfiles, chef?.id, caisseEnabled, ccopeEnabled] // eslint-disable-line react-hooks/exhaustive-deps
+    [spaceTabFunctionalities, spaceUserProfiles, chef?.id, caisseEnabled, ccopeEnabled, mobiEnabled] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // L'onglet actif doit rester accessible
@@ -408,7 +414,9 @@ const EspaceChefSecteurPage = () => {
       >
         {activeSection === 'agences' && <AgencesSecteurSection chef={chef} />}
         {activeSection === 'pointages' && <PointagesSecteurSection chef={chef} />}
+        {activeSection === 'planning-maintenance' && <MonPlanningTechnicien perimetre={{ kind: 'secteur', value: chef.secteurEnCharge }} />}
         {activeSection === 'maintenance' && <MaintenanceSecteurSection chef={chef} />}
+        {activeSection === 'mobi' && <TerminauxMobiSupervision perimetre={{ kind: 'secteur', value: chef.secteurEnCharge }} spaceKey={SPACE_KEY} profile={chef?.appSpaceProfile} />}
         {activeSection === 'paiements' && <PaiementsSecteurSection chef={chef} />}
         {activeSection === 'caisse' && <CaisseSecteurSection chef={chef} />}
         {activeSection === 'chiffres-daffaires' && (

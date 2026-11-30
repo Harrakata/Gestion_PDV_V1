@@ -211,7 +211,7 @@ test.describe('Créer une formule depuis l’écran des salaires', () => {
 
   test('chef d’agence : pas d’ajout', async ({ page }) => {
     const backend = await connect(page, 'chef', '/espace-chef-agence');
-    await page.getByRole('navigation', { name: /^Menu · / }).getByText('Etat comptable', { exact: true }).click();
+    await page.getByRole('navigation', { name: /^Menu · / }).getByText('États comptables', { exact: true }).click();
     await page.getByRole('button', { name: /Vue mensuelle/ }).click();
     await backend.settle();
     await expect(await formulaMenu(page)).toHaveCount(0);

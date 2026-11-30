@@ -21,6 +21,7 @@ export const AUDIT_ENTITIES = {
   RAPPORT: 'rapport',
   TICKET: 'ticket',
   ZONE: 'zone_technicien',
+  CAMPAGNE: 'campagne',
 };
 
 const ACTION_LABELS = {
@@ -44,6 +45,7 @@ const ENTITY_LABELS = {
   rapport: 'Rapport',
   ticket: 'Ticket / Incident',
   zone_technicien: 'Zone technicien',
+  campagne: "Campagne d'interventions",
 };
 
 export const auditActionLabel = (action) => ACTION_LABELS[action] || action || '—';

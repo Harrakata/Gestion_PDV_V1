@@ -9,6 +9,8 @@ import {
 // modifier la même zone).
 
 /** Erreur destinée à l'utilisateur (message en français, sans détail technique). */
+const ROLE_LABELS_AGENCE = { chef_agence: "chef d'agence", guichetiere: 'guichetière' };
+
 export class ZonesError extends Error {}
 
 const PAGE = 500;
@@ -285,6 +287,42 @@ export const createZonesRepository = (client) => {
         maj_par_nom: sender.nom || null,
       }).select().single());
       return { messageId: created?.id ?? null, rappel };
+    },
+
+    /**
+     * Message d'une agence (chef d'agence, guichetière) au technicien en charge de sa zone : il le
+     * reçoit dans sa cloche et en notification push ; l'envoi est inscrit dans l'historique de la zone.
+     * @param sender { id, nom, role, agence }
+     */
+    async notifyFromAgence({ zone, technicien, message, sender = {}, expireDays = 7 }) {
+      const texte = String(message || '').trim();
+      if (!texte) throw new ZonesError('Écrivez le message.');
+      const technicienId = normKey(technicien?.technicien_id ?? technicien?.id);
+      if (!technicienId) throw new ZonesError('Aucun technicien en charge de cette zone.');
+      const created = await write(client.from('messages_exploitation').insert({
+        titre: `Message de l'agence ${sender.agence || ''}`.trim(),
+        corps: texte,
+        categorie: 'info',
+        destinataires: 'technicien',
+        actif: true,
+        expire_a: new Date(Date.now() + expireDays * 24 * 3600 * 1000).toISOString(),
+        envoye_par_nom: sender.nom || sender.agence || 'Agence',
+        envoye_par_id: sender.id != null ? String(sender.id) : null,
+        technicien_ids: [Number.isFinite(Number(technicienId)) ? Number(technicienId) : technicienId],
+      }).select('id').single());
+      // Historique de la zone (facultatif : le message suffit s'il ne peut pas être inscrit).
+      await client.from(ZONE_TABLES.RAPPELS).insert({
+        zone_id: zone.id,
+        technicien_id: technicienId,
+        technicien_nom: technicienName(technicien) || technicien?.technicien_nom || null,
+        action_type: 'agence',
+        action_ref: null,
+        action_libelle: `Message de l'agence ${sender.agence || ''}${ROLE_LABELS_AGENCE[sender.role] ? ` (${ROLE_LABELS_AGENCE[sender.role]})` : ''}`.trim(),
+        message: texte,
+        message_id: created?.id ?? null,
+        maj_par_nom: sender.nom || null,
+      });
+      return { messageId: created?.id ?? null };
     },
 
     // ── Pour les agences (chef d'agence, guichetière) ───────────────────────

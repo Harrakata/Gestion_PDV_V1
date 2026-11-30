@@ -91,6 +91,7 @@ const buildDefaultFormData = ({
 const MaintenancePlanningSection = ({
   title,
   description,
+  hideMap = false, // espace Chef d'agence : pas de carte
   canManage = false,
   lockedAgenceId = null,
   lockedAgenceName = '',
@@ -1034,18 +1035,20 @@ const MaintenancePlanningSection = ({
             {/* Actions — barre intégrée */}
             <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-muted/20 px-1 py-0.5">
               <div className="inline-flex items-center divide-x divide-border overflow-hidden rounded-md border border-input">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className={`h-7 rounded-none px-2 text-xs ${showPlanningMap ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : ''}`}
-                  onClick={() => setShowPlanningMap((currentValue) => !currentValue)}
-                  disabled={isLoading}
-                  title={showPlanningMap ? 'Masquer la carte' : 'Visualiser sur la carte'}
-                >
-                  <MapPinned className="h-4 w-4" />
-                  <span className="ml-1.5 sm:hidden">{showPlanningMap ? 'Masquer' : 'Carte'}</span>
-                  <span className="sr-only sm:not-sr-only sm:ml-1.5">{showPlanningMap ? 'Masquer la carte' : 'Visualiser sur carte'}</span>
-                </Button>
+                {hideMap ? null : (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className={`h-7 rounded-none px-2 text-xs ${showPlanningMap ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : ''}`}
+                    onClick={() => setShowPlanningMap((currentValue) => !currentValue)}
+                    disabled={isLoading}
+                    title={showPlanningMap ? 'Masquer la carte' : 'Visualiser sur la carte'}
+                  >
+                    <MapPinned className="h-4 w-4" />
+                    <span className="ml-1.5 sm:hidden">{showPlanningMap ? 'Masquer' : 'Carte'}</span>
+                    <span className="sr-only sm:not-sr-only sm:ml-1.5">{showPlanningMap ? 'Masquer la carte' : 'Visualiser sur carte'}</span>
+                  </Button>
+                )}
                 {canManage && (
                   <>
                   <Button size="sm" variant="ghost" className="h-7 rounded-none px-2 text-xs" onClick={() => handleCopyPrevious('week')} disabled={isLoading} title="Copier le planning de la semaine précédente">
@@ -1097,7 +1100,7 @@ const MaintenancePlanningSection = ({
         </CardHeader>
 
         <CardContent>
-          {showPlanningMap && (
+          {showPlanningMap && !hideMap && (
             <div className="mb-5 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
               <MaintenanceAgenciesMap
                 agencies={planningMapAgencies}

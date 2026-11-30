@@ -23,7 +23,7 @@ const SPACES: SpaceDef[] = [
     name: "Chef d'agence",
     route: '/espace-chef-agence',
     creds: CREDS.chefAgence,
-    tabs: [/Mon Planning/i, /Mes Guichetières/i, /Maintenance/i, /Suivi Pointage/i, /Point de Vente Mobi/i, /Paiement Gros Gain/i],
+    tabs: [/Mon Planning/i, /Mes Guichetières/i, /Planning Maintenance/i, /Terminaux 20XX/i, /Suivi Pointage/i, /Terminaux MOBI/i, /Paiement Gros Gain/i],
   },
   {
     name: 'Chef de secteur',

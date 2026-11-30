@@ -438,7 +438,11 @@ export const describeEvent = (event, formatDate = (value) => String(value ?? '')
     };
     case 'affectation_modifiee': return { titre: 'Période modifiée', detail: [who, period()].filter(Boolean).join(' · ') };
     case 'affectation_annulee': return { titre: 'Période annulée', detail: [who, period()].filter(Boolean).join(' · ') };
-    case 'rappel_envoye': return { titre: 'Rappel envoyé', detail: [who, d.action_libelle].filter(Boolean).join(' · ') };
+    case 'rappel_envoye': return {
+      // Envoi d'une agence (chef d'agence, guichetière) ou rappel de l'Exploitation.
+      titre: d.action_type === 'agence' ? "Message d'une agence" : 'Rappel envoyé',
+      detail: [who, d.action_libelle].filter(Boolean).join(' · '),
+    };
     default: return { titre: event?.type || 'Événement', detail: null };
   }
 };

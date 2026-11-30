@@ -4,7 +4,7 @@ import SpaceShell from '@/components/SpaceShell';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { UserCog, CalendarDays, ShieldCheck, Loader2, Timer, Wallet, Wrench, MapPin, ClipboardCheck, FileDown, CalendarOff, Ticket, Coins, BarChart2 } from 'lucide-react';
+import { UserCog, CalendarDays, ShieldCheck, Loader2, Timer, Wallet, Wrench, MapPin, ClipboardCheck, FileDown, CalendarOff, Ticket, Coins, BarChart2, Megaphone, CalendarRange } from 'lucide-react';
 import EditProfileDialog from '@/components/EditProfileDialog';
 import ForgotPasswordDialog from '@/components/ForgotPasswordDialog';
 import NotificationBell from '@/components/NotificationBell';
@@ -14,11 +14,13 @@ import PullToRefresh from '@/components/mobile/PullToRefresh';
 const CHEF_AGENCE_TAB_LABELS = {
   'mon-planning': 'Planning',
   'mes-guichetieres': 'Guichet.',
-  'maintenance-terminaux': 'Maint.',
+  'planning-maintenance': 'Planning maint.',
+  'maintenance-terminaux': '20XX',
   'suivi-pointage': 'Pointage',
-  'points-vente-mobi': 'PDV',
+  'points-vente-mobi': 'MOBI',
   'paiement-gros-gain': 'Gains',
   'clotures-caisse': 'Caisses',
+  campagnes: 'Campagnes',
   'chiffres-daffaires': 'Comptable',
   absences: 'Absences',
   tickets: 'Tickets',
@@ -696,9 +698,11 @@ const EspaceChefAgencePage = () => {
   const menuItems = [
     { path: 'mon-planning', label: 'Mon Planning', icon: <CalendarDays className="h-5 w-5" /> },
     { path: 'mes-guichetieres', label: 'Mes Guichetières', icon: <UserCog className="h-5 w-5" /> },
-    { path: 'maintenance-terminaux', label: 'Maintenance Terminaux', icon: <Wrench className="h-5 w-5" /> },
+    { path: 'planning-maintenance', label: 'Planning Maintenance', icon: <CalendarRange className="h-5 w-5" /> },
+    { path: 'maintenance-terminaux', label: 'Terminaux 20XX', icon: <Wrench className="h-5 w-5" /> },
     { path: 'suivi-pointage', label: 'Suivi Pointage', icon: <ClipboardCheck className="h-5 w-5" /> },
-    { path: 'points-vente-mobi', label: 'Point de Vente Mobi', icon: <MapPin className="h-5 w-5" /> },
+    { path: 'points-vente-mobi', label: 'Terminaux MOBI', icon: <MapPin className="h-5 w-5" /> },
+    { path: 'campagnes', label: 'Campagnes', icon: <Megaphone className="h-5 w-5" />, featureKey: 'campagnes' },
     {
       path: 'paiement-gros-gain',
       label: 'Paiement Gros Gain',
@@ -706,7 +710,7 @@ const EspaceChefAgencePage = () => {
       featureKey: 'paiement-gros-gain',
     },
     { path: 'clotures-caisse', label: 'Clôtures de caisse', icon: <Coins className="h-5 w-5" />, featureKey: 'cloture-caisse' },
-    { path: 'chiffres-daffaires', label: 'Etat comptable', icon: <BarChart2 className="h-5 w-5" />, featureKey: 'ccope' },
+    { path: 'chiffres-daffaires', label: 'États comptables', icon: <BarChart2 className="h-5 w-5" />, featureKey: 'ccope' },
     { path: 'rapports', label: 'Rapports', icon: <FileDown className="h-5 w-5" /> },
     { path: 'absences', label: "Demandes d'absence", icon: <CalendarOff className="h-5 w-5" />, featureKey: 'demandes-absence' },
     { path: 'tickets', label: 'Tickets / Incidents', icon: <Ticket className="h-5 w-5" />, featureKey: 'tickets-incidents' },
@@ -776,7 +780,7 @@ const EspaceChefAgencePage = () => {
               onNavigate={() => setIsMobileMenuOpen(false)}
               reader={notifReader}
             />
-            <ZoneTechnicienButton agenceNom={chefAgenceInfo?.nomAgence || chefDetails?.agenceEnCharge} />
+            <ZoneTechnicienButton agenceNom={chefAgenceInfo?.nomAgence || chefDetails?.agenceEnCharge} sender={notifReader} />
             <RemonteeDialog sender={notifReader} iconOnly />
           </>
         ),

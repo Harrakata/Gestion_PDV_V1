@@ -69,6 +69,16 @@
   --highlight-muted: 262 80% 96%;
   --highlight-muted-foreground: 263 65% 40%;
 
+  /* Séries : distinguer des catégories entre elles (campagnes…), sans jugement ni état. */
+  --serie-1: 173 80% 30%;
+  --serie-2: 25 90% 48%;
+  --serie-3: 262 60% 52%;
+  --serie-4: 330 75% 48%;
+  --serie-5: 199 89% 40%;
+  --serie-6: 142 64% 32%;
+  --serie-7: 35 85% 40%;
+  --serie-8: 231 48% 48%;
+
   --shadow-soft: 0 1px 2px rgb(15 23 42 / 0.06), 0 1px 3px rgb(15 23 42 / 0.08);
   --shadow-elevated: 0 18px 45px -28px rgb(15 23 42 / 0.28);
   --shadow-floating: 0 24px 60px -20px rgb(15 23 42 / 0.34);
@@ -180,6 +190,15 @@
   --highlight-foreground: 222 47% 11%;
   --highlight-muted: 262 40% 20%;
   --highlight-muted-foreground: 260 90% 85%;
+
+  --serie-1: 173 70% 50%;
+  --serie-2: 25 95% 62%;
+  --serie-3: 262 85% 75%;
+  --serie-4: 330 85% 70%;
+  --serie-5: 199 90% 62%;
+  --serie-6: 142 60% 52%;
+  --serie-7: 38 92% 58%;
+  --serie-8: 231 75% 72%;
 
   --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.22), 0 1px 3px rgb(0 0 0 / 0.18);
   --shadow-elevated: 0 18px 45px -28px rgb(0 0 0 / 0.72);

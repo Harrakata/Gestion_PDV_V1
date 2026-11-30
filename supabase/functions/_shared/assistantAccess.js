@@ -29,7 +29,7 @@ const FEATURES = {
   absences: 'demandes-absence', 'demandes-absence': 'demandes-absence',
   'autorisation-paiement-gain': 'paiement-gros-gain', paiement: 'paiement-gros-gain', paiements: 'paiement-gros-gain',
   'cloture-caisse': 'cloture-caisse', 'clotures-caisse': 'cloture-caisse', caisse: 'cloture-caisse',
-  'zones-techniciens': 'zones-techniciens', 'ma-zone': 'zones-techniciens',
+  'zones-techniciens': 'zones-techniciens', 'ma-zone': 'zones-techniciens', campagnes: 'campagnes',
 };
 // Sous-onglets liés à une fonctionnalité (le menu parent en dépend pour autre chose).
 const SUBTAB_FEATURES = { 'chiffres-daffaires.clotures-caisse': 'cloture-caisse' };
@@ -70,7 +70,8 @@ export function resolveAssistantAccess(space, profile, settings = {}) {
   const maintenanceTab = space === 'espace-exploitation' || space === 'espace-chef-agence' ? 'maintenance-terminaux.suivi' : 'maintenance';
   const canReadTerminals = menus.some((menu) => ['maintenance-terminaux', 'maintenance'].includes(menu.key)) && allowed(maintenanceTab);
   const canReadAgencies = canReadTerminals || menus.some((menu) => menu.key === 'agences');
-  const canReadMobi = space === 'espace-exploitation' && allowed('terminaux-mobi');
+  // Parc des terminaux Mobi : sous-onglet de Terminaux MOBI (points-vente-mobi).
+  const canReadMobi = space === 'espace-exploitation' && allowed('points-vente-mobi.parc');
   const canReadClotures = Boolean(CLOTURE_TABS[space]) && allowed(CLOTURE_TABS[space]);
   let scope = { kind: 'all', value: null };
   if (space === 'espace-chef-agence') scope = profile.codePDV

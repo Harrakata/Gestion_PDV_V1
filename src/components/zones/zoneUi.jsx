@@ -1,4 +1,4 @@
-import { CalendarClock, Mail, Phone, ShieldAlert, Ticket, Wrench } from 'lucide-react';
+import { BellRing, CalendarClock, Mail, Phone, ShieldAlert, Ticket, Wrench } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import StatusBadge from '@/components/ui/status-badge';
@@ -18,10 +18,11 @@ export const RoleBadge = ({ role }) => (
 const initialsOf = (name) => String(name || '').split(' ').filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'T';
 
 /**
- * Technicien et ses coordonnées (appel, e-mail).
+ * Technicien et ses coordonnées (appel, e-mail), ou un bouton pour lui envoyer une notification.
  * @param technicien fiche technicien (nom, prenom, telephone, email, photo_url) ; fallbackName si absente
+ * @param onNotify   si fourni : seul bouton proposé, « Envoyer une notification »
  */
-export const TechnicienContact = ({ technicien, fallbackName, subtitle, actions = true }) => {
+export const TechnicienContact = ({ technicien, fallbackName, subtitle, actions = true, onNotify = null }) => {
   const name = technicienName(technicien) || fallbackName || 'Technicien';
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -36,7 +37,9 @@ export const TechnicienContact = ({ technicien, fallbackName, subtitle, actions 
           {technicien?.telephone ? <p className="text-sm text-muted-foreground" translate="no">{technicien.telephone}</p> : null}
         </div>
       </div>
-      {actions && (technicien?.telephone || technicien?.email) ? (
+      {onNotify ? (
+        <Button type="button" size="sm" onClick={onNotify}><BellRing className="mr-1.5 h-4 w-4" /> Envoyer une notification</Button>
+      ) : actions && (technicien?.telephone || technicien?.email) ? (
         <div className="flex flex-wrap gap-2">
           {technicien?.telephone ? (
             <Button asChild size="sm"><a href={`tel:${technicien.telephone.replace(/\s+/g, '')}`}><Phone className="mr-1.5 h-4 w-4" /> Appeler</a></Button>

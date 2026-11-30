@@ -47,13 +47,13 @@ const AgencesPage                           = lazy(() => import('@/pages/exploit
 const ChefsAgencePage                       = lazy(() => import('@/pages/exploitation/ChefsAgencePage'));
 const GuichetieresPageExploitation          = lazy(() => import('@/pages/exploitation/GuichetieresPage'));
 const TechniciensPage                       = lazy(() => import('@/pages/exploitation/TechniciensPage'));
-const TerminauxMobiPage                     = lazy(() => import('@/pages/exploitation/TerminauxMobiPage'));
 const PointsVenteMobiPage                   = lazy(() => import('@/pages/exploitation/PointsVenteMobiPage'));
 const RegionsPage                           = lazy(() => import('@/pages/exploitation/RegionsPage'));
 const SecteursPage                          = lazy(() => import('@/pages/exploitation/SecteursPage'));
 const ChefsSecteurPage                      = lazy(() => import('@/pages/exploitation/ChefsSecteurPage'));
 const MaintenanceTerminauxExploitationPage  = lazy(() => import('@/pages/exploitation/MaintenanceTerminauxPage'));
 const ZonesTechniciensPage = lazy(() => import('@/pages/exploitation/ZonesTechniciensPage'));
+const CampagnesPage = lazy(() => import('@/pages/exploitation/CampagnesPage'));
 const ValidationPaiementGainPage            = lazy(() => import('@/pages/exploitation/ValidationPaiementGainPage'));
 const AutorisationsPaiementGainPage         = lazy(() => import('@/pages/exploitation/AutorisationsPaiementGainPage'));
 const ReferentielParametresPage             = lazy(() => import('@/pages/exploitation/ReferentielParametresPage'));
@@ -77,6 +77,8 @@ const MonPlanningPage                       = lazy(() => import('@/pages/chef_ag
 const MaintenanceTerminauxPage              = lazy(() => import('@/pages/chef_agence/MaintenanceTerminauxPage'));
 const SuiviPointageChefPage                 = lazy(() => import('@/pages/chef_agence/SuiviPointagePage'));
 const PointsVenteMobiChefPage               = lazy(() => import('@/pages/chef_agence/PointsVenteMobiChefPage'));
+const CampagnesChefPage                     = lazy(() => import('@/pages/chef_agence/CampagnesChefPage'));
+const PlanningMaintenanceChefPage           = lazy(() => import('@/pages/chef_agence/PlanningMaintenanceChefPage'));
 
 // Guichetière
 const RapportsChefAgencePage                = lazy(() => import('@/pages/chef_agence/RapportsChefAgencePage'));
@@ -158,9 +160,11 @@ const App = () => (
             <Route path="techniciens"                 element={<LazyRoute><TechniciensPage /></LazyRoute>} />
             <Route path="maintenance-terminaux"       element={<LazyRoute><MaintenanceTerminauxExploitationPage /></LazyRoute>} />
             <Route path="zones-techniciens"           element={<LazyRoute><ZonesTechniciensPage /></LazyRoute>} />
+            <Route path="campagnes"                   element={<LazyRoute><CampagnesPage /></LazyRoute>} />
             <Route path="suivi-pointage"              element={<LazyRoute><SuiviPointageExploitationPage /></LazyRoute>} />
             <Route path="controle-presence"          element={<LazyRoute><EcartsGpsPage /></LazyRoute>} />
-            <Route path="terminaux-mobi"              element={<LazyRoute><TerminauxMobiPage /></LazyRoute>} />
+            {/* Ancien menu : le parc est un sous-onglet de Terminaux MOBI. */}
+            <Route path="terminaux-mobi"              element={<Navigate to="/espace-exploitation/points-vente-mobi" replace />} />
             <Route path="points-vente-mobi"           element={<LazyRoute><PointsVenteMobiPage /></LazyRoute>} />
             <Route path="regions"                     element={<LazyRoute><RegionsPage /></LazyRoute>} />
             <Route path="secteurs"                    element={<LazyRoute><SecteursPage /></LazyRoute>} />
@@ -193,6 +197,8 @@ const App = () => (
             <Route path="maintenance-terminaux"   element={<LazyRoute><MaintenanceTerminauxPage /></LazyRoute>} />
             <Route path="suivi-pointage"          element={<LazyRoute><SuiviPointageChefPage /></LazyRoute>} />
             <Route path="points-vente-mobi"       element={<LazyRoute><PointsVenteMobiChefPage /></LazyRoute>} />
+            <Route path="campagnes"               element={<LazyRoute><CampagnesChefPage /></LazyRoute>} />
+            <Route path="planning-maintenance"    element={<LazyRoute><PlanningMaintenanceChefPage /></LazyRoute>} />
             <Route path="paiement-gros-gain"      element={<LazyRoute><PaiementGrosGainPage /></LazyRoute>} />
             <Route path="rapports"                element={<LazyRoute><RapportsChefAgencePage /></LazyRoute>} />
             <Route path="clotures-caisse"         element={<LazyRoute><CloturesCaisseChefPage /></LazyRoute>} />

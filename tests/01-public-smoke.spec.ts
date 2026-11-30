@@ -18,9 +18,17 @@ test.describe('Accueil & navigation publique', () => {
   test("l'en-tête affiche les accès principaux", async ({ page }) => {
     await page.goto('/');
     await settle(page);
-    // Liens d'en-tête vus dans Layout (selon fonctionnalités activées).
-    await expect(page.getByText(/Page d'Accueil|Accueil/i).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /espaces/i }).first()).toBeVisible();
+    // Accueil : seulement « Espaces » dans la barre (Pointage et Paiement sont dans la carte).
+    const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+    await expect(nav.getByRole('button', { name: /espaces/i })).toBeVisible();
+    await expect(nav.getByRole('button', { name: "Page d'Accueil" })).toHaveCount(0);
+    // Pointage : seulement « Page d'Accueil » et la page en cours.
+    await page.goto('/pointage');
+    await settle(page);
+    await expect(nav.getByRole('button', { name: "Page d'Accueil" })).toBeVisible();
+    await expect(nav.getByRole('button', { name: 'Pointage' })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('button', { name: /espaces/i })).toHaveCount(0);
+    await expect(nav.getByRole('button', { name: 'Paiement Gros Gain' })).toHaveCount(0);
     await assertNoCrash(page);
   });
 

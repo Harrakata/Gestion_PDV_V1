@@ -146,6 +146,19 @@ const Layout = () => {
   const availableNavLinks = navLinks.filter(
     (link) => !link.featureKey || spaceFunctionalities[link.featureKey] !== false
   );
+  // Barre du haut épurée : sur l'accueil et les pages d'espace, seulement « Espaces » (Pointage et
+  // Paiement Gros Gain sont dans la carte de présentation) ; sur Pointage ou Paiement Gros Gain, seulement
+  // « Page d'Accueil » et la page en cours (ni les autres, ni Espaces).
+  const onHomePage = location.pathname === '/';
+  // Page d'un espace (connexion, chargement) : seulement « Espaces », pas les accès publics.
+  const onSpacePage = dropdownLinks.some((link) => location.pathname.startsWith(link.to));
+  const focusedPublicPage = availableNavLinks.find((link) => link.to !== '/' && location.pathname.startsWith(link.to))?.to || null;
+  const visibleNavLinks = availableNavLinks.filter((link) => {
+    if (onHomePage || onSpacePage) return false;
+    if (focusedPublicPage) return link.to === '/' || link.to === focusedPublicPage;
+    return true;
+  });
+  const showSpacesMenu = !focusedPublicPage;
 
   const isSpaceRouteActive = availableDropdownLinks.some((link) => location.pathname.startsWith(link.to));
   const activeSpaceLabel = dropdownLinks.find((link) => location.pathname.startsWith(link.to))?.label || 'Mon espace';
@@ -229,8 +242,9 @@ const Layout = () => {
             </div>
           </div>
           {!connectedSpace && <nav aria-label="Navigation principale" className="hidden items-center gap-1 md:flex">
-            <div className="flex items-center gap-1">
-              {availableNavLinks.map(link => {
+            <div className="flex items-center gap-2">
+              {/* Même format que les boutons de la page d'accueil (fond de la page) ; la page en cours en bleu. */}
+              {visibleNavLinks.map(link => {
                 const isActive = link.to === '/' ? location.pathname === '/' : location.pathname.startsWith(link.to);
                 return (
                   <button
@@ -238,33 +252,26 @@ const Layout = () => {
                     key={link.to}
                     onClick={() => navigate(link.to)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`relative inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
-                      isActive
-                        ? 'text-primary after:absolute after:inset-x-3 after:top-0 after:h-1.5 after:rounded-pill after:bg-primary'
-                        : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                    className={`inline-flex h-9 min-w-[9.5rem] items-center justify-center gap-1.5 rounded-lg border bg-page px-3 text-sm font-semibold shadow-soft transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                      isActive ? 'border-primary text-primary' : 'border-border text-foreground'
                     }`}
                   >
-                    <span className={isActive ? 'text-primary' : 'text-muted-foreground'}>
-                      {React.cloneElement(link.icon, { className: 'h-3.5 w-3.5' })}
-                    </span>
+                    {React.cloneElement(link.icon, { className: 'h-3.5 w-3.5 text-primary' })}
                     {link.label}
                   </button>
                 );
               })}
+              {showSpacesMenu ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
                     aria-current={isSpaceRouteActive ? 'page' : undefined}
-                    className={`relative inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
-                      isSpaceRouteActive
-                        ? 'text-primary after:absolute after:inset-x-3 after:top-0 after:h-1.5 after:rounded-pill after:bg-primary'
-                        : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                    className={`inline-flex h-9 min-w-[9.5rem] items-center justify-center gap-1.5 rounded-lg border bg-page px-3 text-sm font-semibold shadow-soft transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                      isSpaceRouteActive ? 'border-primary text-primary' : 'border-border text-foreground'
                     }`}
                   >
-                    <span className={isSpaceRouteActive ? 'text-primary' : 'text-muted-foreground'}>
-                      <Menu className="h-3.5 w-3.5" />
-                    </span>
+                    <Menu className="h-3.5 w-3.5 text-primary" />
                     Espaces
                   </button>
                 </DropdownMenuTrigger>
@@ -300,6 +307,7 @@ const Layout = () => {
                   </div>
                 </DropdownMenuContent>
               </DropdownMenu>
+              ) : null}
               <OfflineSyncIndicator enabled={spaceFunctionalities.offline_mode === true} />
             </div>
           </nav>}
@@ -322,7 +330,7 @@ const Layout = () => {
                   </div>
                   <div className="mx-2 mb-1 h-px bg-border" />
                   <div className="space-y-0.5 px-2 pb-1">
-                    {availableNavLinks.map(link => {
+                    {visibleNavLinks.map(link => {
                       const isActive = link.to === '/' ? location.pathname === '/' : location.pathname.startsWith(link.to);
                       return (
                         <DropdownMenuItem key={link.to} onClick={() => navigate(link.to)}
@@ -333,6 +341,7 @@ const Layout = () => {
                       );
                     })}
                   </div>
+                  {showSpacesMenu ? (<>
                   <div className="mx-2 my-1 h-px bg-border" />
                   <div className="px-3 pb-1 pt-0.5">
                     <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Espaces</p>
@@ -349,6 +358,7 @@ const Layout = () => {
                       );
                     })}
                   </div>
+                  </>) : null}
                 </div>
               </DropdownMenuContent>
             </DropdownMenu>

@@ -270,3 +270,33 @@ test.describe('Droits Exploitation (base simulée)', () => {
     await expect(menuOf(page)).toHaveCount(0);
   });
 });
+
+test.describe('Barre du haut des pages publiques (base simulée)', () => {
+  test('accueil et pages d’espace : seulement « Espaces » ; Pointage et Paiement : « Page d’Accueil » et la page en cours', async ({ page }) => {
+    const backend = await simulateBackend(page, { tables: base });
+    const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+    await page.goto('/');
+    await backend.settle();
+    await expect(nav.getByRole('button', { name: /Espaces/ })).toBeVisible();
+    await expect(nav.getByRole('button', { name: "Page d'Accueil" })).toHaveCount(0);
+    await expect(nav.getByRole('button', { name: 'Pointage' })).toHaveCount(0);
+    await expect(nav.getByRole('button', { name: 'Paiement Gros Gain' })).toHaveCount(0);
+    // Page de connexion d'un espace (et son chargement) : seulement « Espaces ».
+    for (const path of ['/espace-directeur-general', '/espace-exploitation', '/espace-chef-agence']) {
+      await page.goto(path);
+      await expect(nav.getByRole('button', { name: /Espaces/ })).toBeVisible();
+      await expect(nav.getByRole('button', { name: "Page d'Accueil" })).toHaveCount(0);
+      await expect(nav.getByRole('button', { name: 'Pointage' })).toHaveCount(0);
+      await expect(nav.getByRole('button', { name: 'Paiement Gros Gain' })).toHaveCount(0);
+    }
+    for (const [path, name, other] of [['/pointage', 'Pointage', 'Paiement Gros Gain'], ['/paiement-gros-gain', 'Paiement Gros Gain', 'Pointage']]) {
+      await page.goto(path);
+      await backend.settle();
+      await expect(nav.getByRole('button', { name: "Page d'Accueil" })).toBeVisible();
+      await expect(nav.getByRole('button', { name })).toHaveAttribute('aria-current', 'page');
+      await expect(nav.getByRole('button', { name: other })).toHaveCount(0);
+      await expect(nav.getByRole('button', { name: /Espaces/ })).toHaveCount(0);
+    }
+    expect(backend.errors).toEqual([]);
+  });
+});

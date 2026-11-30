@@ -21,7 +21,7 @@ export const ASSISTANT_GUIDES = [
   },
   {
     id: 'terminaux', title: 'États des terminaux', keywords: 'terminal terminaux etat statut actif inactif panne hors service maintenance parc reference terminals status active faulty out of service fleet',
-    tabs: ['maintenance-terminaux', 'maintenance', 'terminaux-mobi'],
+    tabs: ['maintenance-terminaux', 'maintenance', 'points-vente-mobi'],
     text: "Le statut enregistré d'un terminal décrit sa situation dans le référentiel : par exemple Actif, Inactif, En maintenance ou Hors service, selon le parc concerné. Le suivi préventif est distinct du statut matériel : un terminal actif peut nécessiter un entretien. Les terminaux Mobi ont leur propre référentiel ; ne pas confondre un terminal Mobi avec un terminal du parc maintenance. Un statut enregistré n'est pas une mesure de disponibilité en direct.",
   },
   {
@@ -41,7 +41,7 @@ export const ASSISTANT_GUIDES = [
   },
   {
     id: 'csv', title: 'Import et export CSV', keywords: 'csv import exporter fichier colonnes entetes erreur point virgule separateur file columns headers error semicolon',
-    tabs: ['agences', 'guichetieres', 'techniciens', 'terminaux-mobi', 'secteurs'],
+    tabs: ['agences', 'guichetieres', 'techniciens', 'points-vente-mobi', 'secteurs'],
     text: "Dans les pages de référentiel, Exporter (CSV) permet de récupérer les colonnes attendues. Avant un import, conserver leurs noms exacts et vérifier les champs obligatoires. Le lecteur mutualisé reconnaît notamment la virgule, le point-virgule et la tabulation. Un message Colonnes manquantes indique une différence d'en-têtes ou de format. Vérifier aussi les codes et les rattachements. L'import exige un droit d'écriture. Les imports journalisés se consultent dans Activités et Audit.",
     steps: ["Exporter un fichier depuis le référentiel concerné et conserver une copie de sauvegarde.", "Préparer les lignes avec les en-têtes exacts ; conserver les codes comme du texte pour préserver les zéros initiaux.", "Choisir Importer (CSV) dans le même référentiel et sélectionner le fichier.", "Lire le résultat et les erreurs avant de recommencer ; contrôler les lignes déjà importées.", "Vérifier les fiches obtenues et, si disponible, le journal d'audit."],
   },
@@ -146,7 +146,7 @@ export const ASSISTANT_GUIDES = [
     steps: ["Ouvrir Activités et Audit avec un profil autorisé.", "Rechercher la période, l'entité ou l'opération concernée dans la vue disponible.", "Comparer le résultat et les détails avec la fiche ou le fichier d'origine.", "Avant de rejouer un import, vérifier les lignes déjà présentes pour éviter des doublons. En cas d'erreur de synchronisation, consulter Santé synchro."],
   },
   {
-    id: 'mobi', title: 'Distinguer point de vente et terminal Mobi', keywords: 'mobi point vente vendeur terminal affectation appareil point sale seller device assignment', tabs: ['points-vente-mobi', 'terminaux-mobi', 'mes-points-vente-mobi'],
+    id: 'mobi', title: 'Distinguer point de vente et terminal Mobi', keywords: 'mobi point vente vendeur terminal affectation appareil point sale seller device assignment', tabs: ['points-vente-mobi', 'mes-points-vente-mobi'],
     text: "Le point de vente décrit une implantation et ses rattachements ; le terminal Mobi décrit un appareil. Les deux référentiels ne sont pas interchangeables.",
     steps: ["Rechercher le point de vente par son code dans Point de Vente Mobi ou la vue de votre espace.", "Vérifier ses rattachements géographiques et la personne associée.", "Pour un problème d'appareil, consulter sa référence et son statut dans le référentiel des terminaux Mobi, si autorisé.", "Faire corriger le bon référentiel par une personne habilitée plutôt que créer un second point de vente."],
   },

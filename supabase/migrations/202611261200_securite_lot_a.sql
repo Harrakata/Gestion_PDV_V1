@@ -130,9 +130,9 @@ CREATE OR REPLACE FUNCTION app_security.exploitation_level(p_permissions JSONB, 
 RETURNS TEXT LANGUAGE sql IMMUTABLE SET search_path = ''
 AS $$
   WITH groups(paths) AS (VALUES
-    (ARRAY['centre-operationnel', 'chiffres-daffaires', 'points-vente-mobi', 'maintenance-terminaux', 'zones-techniciens', 'suivi-pointage', 'controle-presence', 'autorisation-paiement-gain', 'etat-planning-general', 'rapports', 'tickets', 'activites-et-audit', 'notifications-exploitation']),
+    (ARRAY['centre-operationnel', 'chiffres-daffaires', 'points-vente-mobi', 'maintenance-terminaux', 'zones-techniciens', 'campagnes', 'suivi-pointage', 'controle-presence', 'autorisation-paiement-gain', 'etat-planning-general', 'rapports', 'tickets', 'activites-et-audit', 'notifications-exploitation']),
     (ARRAY['guichetieres', 'techniciens', 'chefs-agence', 'chefs-secteur', 'validation-paiement-gain', 'direction-generale', 'absences']),
-    (ARRAY['regions', 'secteurs', 'agences', 'terminaux-mobi', 'referentiel-parametres']),
+    (ARRAY['regions', 'secteurs', 'agences', 'referentiel-parametres']),
     (ARRAY['profils-exploitation', 'parametres'])
   ), legacy(menu, paths) AS (VALUES
     ('chiffres-daffaires', ARRAY['ccope', 'ccopeglob']),

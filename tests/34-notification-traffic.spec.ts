@@ -19,7 +19,9 @@ const SPACES: Record<string, Space> = {
   exploitation: { id: 'exploitation', path: '/espace-exploitation', tables: { profils_exploitation: [person('exploitation', { permissions })] }, fallback: 50, live: 15 },
   chef: { id: 'chef', path: '/espace-chef-agence', twoSteps: true, tables: { chefs_agence: [person('chef', { id: 12, agenceEnCharge: 'Gombe', codePDV: '001' })] }, fallback: 50, live: 15 },
   guichetiere: { id: 'guichetiere', path: '/espace-guichetiere', tables: { guichetieres: [person('guichetiere', { agenceAssigne: 'Gombe', codePrepose: 'P1' })] }, fallback: 30, live: 9 },
-  technicien: { id: 'technicien', path: '/espace-technicien', tables: { techniciens: [person('technicien', { id: 7 })] }, fallback: 40, live: 12 },
+  // Technicien : la cloche (4 sources par minute) + « Mon planning », page d'arrivée, relue au plus
+  // toutes les 5 minutes (2 tables).
+  technicien: { id: 'technicien', path: '/espace-technicien', tables: { techniciens: [person('technicien', { id: 7 })] }, fallback: 45, live: 12 },
   regional: { id: 'regional', path: '/espace-validation-paiement-gain', tables: { validateurs_paiement_gain: [person('regional', { id: 3, fonction: 'Directeur régional', regionAssignee: 'Nord' })] }, fallback: 40, live: 12 },
 };
 

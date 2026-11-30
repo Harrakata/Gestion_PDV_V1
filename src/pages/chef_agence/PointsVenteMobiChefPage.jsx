@@ -4,6 +4,9 @@ import { useOutletContext } from 'react-router-dom';
 import { usePageState } from '@/hooks/usePageState';
 import { isMobiPointCurrent, mobiPointDisplayStatus, mobiToday } from '@/lib/mobiPointValidity';
 import { motion } from 'framer-motion';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import PlanificationMobi from '@/components/mobi/PlanificationMobi';
+import { useSpaceTabEnabled } from '@/hooks/useSpaceTabEnabled';
 import { rowEntrance } from '@/lib/rowEntrance';
 import {
   Building,
@@ -95,6 +98,10 @@ const getPointRequestScope = (pointVente) =>
 
 const PointsVenteMobiChefPage = () => {
   const { nomAgence, chefDetails } = useOutletContext();
+  // Sous-onglet « Planification » (planning MOBI de l'agence, lecture seule), activable par l'Exploitation.
+  const tabEnabled = useSpaceTabEnabled('espace-chef-agence', chefDetails?.appSpaceProfile);
+  const showPlanification = tabEnabled('points-vente-mobi.planification');
+  const [activeTab, setActiveTab] = usePageState('chef-points-vente-mobi', 'onglet', 'points');
   const { toast } = useToast();
   const [pointsVente, setPointsVente] = useState([]);
   const [regions, setRegions] = useState([]);
@@ -480,18 +487,31 @@ const PointsVenteMobiChefPage = () => {
   const pendingRequestsCount = agenceRequests.filter((request) => request.statut === REQUEST_STATUS.PENDING).length;
 
   return (
+    <Tabs value={showPlanification ? activeTab : 'points'} onValueChange={setActiveTab}>
     <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
       <Card variant="accent">
         <CardHeader>
           <CardTitle className="flex items-center text-3xl font-bold text-primary">
             <MapPin className="mr-3 h-8 w-8" />
-            Point de Vente Mobi
+            Terminaux MOBI
           </CardTitle>
           <CardDescription>
             Points de vente mobi rattachés à {nomAgence}, avec l’historique complet de leurs changements.
           </CardDescription>
         </CardHeader>
       </Card>
+
+      {showPlanification ? (
+        <TabsList className="grid h-auto w-full grid-cols-2">
+          <TabsTrigger value="points">Points de vente</TabsTrigger>
+          <TabsTrigger value="planification">Planification</TabsTrigger>
+        </TabsList>
+      ) : null}
+
+      {showPlanification && activeTab === 'planification' ? (
+        <PlanificationMobi canWrite={false} agenceNom={nomAgence} />
+      ) : (
+      <>
 
       <div className="grid gap-4 md:grid-cols-4">
         <KpiStatCard
@@ -1056,6 +1076,9 @@ const PointsVenteMobiChefPage = () => {
         );
       })()}
 
+      </>
+      )}
+
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
@@ -1164,6 +1187,7 @@ const PointsVenteMobiChefPage = () => {
         </DialogContent>
       </Dialog>
     </motion.div>
+    </Tabs>
   );
 };
 

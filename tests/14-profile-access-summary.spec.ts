@@ -6,7 +6,7 @@ test('each menu shows its own read or write level, including nested menus', asyn
   await page.goto(fixture);
   const row = page.getByRole('row').filter({ hasText: 'Profil mixte' });
   await row.getByRole('button', { name: /Voir les accès/ }).click();
-  for (const [label, level] of [['Maintenance Terminaux', 'Écriture'], ['Réparation', 'Lecture'], ['Atelier', 'Écriture']]) {
+  for (const [label, level] of [['Terminaux 20XX', 'Écriture'], ['Réparation', 'Lecture'], ['Atelier', 'Écriture']]) {
     const item = row.getByRole('listitem').filter({ has: page.getByText(label, { exact: true }) });
     await expect(item.getByText(level, { exact: true })).toBeVisible();
   }

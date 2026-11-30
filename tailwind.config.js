@@ -82,6 +82,18 @@ module.exports = {
 					muted: 'hsl(var(--warning-muted))',
 					'muted-foreground': 'hsl(var(--warning-muted-foreground))',
 				},
+				// Fond de la page (thème du client, clair ou sombre) : boutons posés « sur » la page.
+				page: 'var(--page-background)',
+				serie: {
+					1: 'hsl(var(--serie-1))',
+					2: 'hsl(var(--serie-2))',
+					3: 'hsl(var(--serie-3))',
+					4: 'hsl(var(--serie-4))',
+					5: 'hsl(var(--serie-5))',
+					6: 'hsl(var(--serie-6))',
+					7: 'hsl(var(--serie-7))',
+					8: 'hsl(var(--serie-8))',
+				},
 				highlight: {
 					DEFAULT: 'hsl(var(--highlight))',
 					foreground: 'hsl(var(--highlight-foreground))',

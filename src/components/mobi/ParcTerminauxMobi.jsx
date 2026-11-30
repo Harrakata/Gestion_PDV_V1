@@ -9,9 +9,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableCap
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger, DialogClose } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { PlusCircle, Edit, Trash2, Search, FileUp, FileDown, Smartphone, Hash, ScanLine, CalendarDays, Power } from 'lucide-react';
+import { PlusCircle, Edit, Trash2, Search, FileUp, FileDown, Smartphone, Hash, ScanLine, CalendarDays, Power, Link2, PackageCheck, Wrench } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
-import { motion } from 'framer-motion';
+import StatusBadge from '@/components/ui/status-badge';
 import { supabase } from '@/lib/supabaseClient';
 import { EXPLOITATION_ACCESS_LEVELS } from '@/lib/exploitationProfiles';
 import { isSupabaseAuthError } from '@/lib/guichetiereSpace';
@@ -21,6 +21,7 @@ import { assertCsvHeaders, downloadCsv, readCsvFile } from '@/lib/csv';
 import { guardWriteAccess, resetFileInput } from '@/lib/permissionGuards';
 import { fetchAllMobiTerminals } from '@/lib/terminauxMobi';
 import { appLocale } from '@/i18n/language';
+import { ASSIGNMENT_FILTERS, buildMobiAssignments, terminalAssignmentState } from '@/lib/mobiParc';
 
 const DEFAULT_FORM_DATA = {
   reference: '',
@@ -42,7 +43,13 @@ const formatServiceDate = (value) => {
   return date.toLocaleDateString(appLocale());
 };
 
-const TerminauxMobiPage = () => {
+/**
+ * Terminaux MOBI → Parc Terminaux MOBI : le parc des terminaux, avec leur état d'affectation
+ * (assigné à un point de vente actif, ou disponible), comme le stock des terminaux 20XX assemblés.
+ * @param {Array}    points     versions des points de vente Mobi (la page parente les charge)
+ * @param {Function} onChanged  appelé après un ajout, une modification, un import ou une suppression
+ */
+const ParcTerminauxMobi = ({ points = [], onChanged }) => {
   const { toast } = useToast();
   const outletContext = useOutletContext() || {};
   const exploitationUser = outletContext.exploitationUser;
@@ -52,23 +59,26 @@ const TerminauxMobiPage = () => {
   const canWriteCurrentPage = outletContext.canWriteCurrentPage ?? true;
   const currentAccessLevel = outletContext.currentAccessLevel || EXPLOITATION_ACCESS_LEVELS.WRITE;
   const [terminauxMobi, setTerminauxMobi] = useState([]);
-  const [searchTerm, setSearchTerm] = usePageState('terminaux-mobi', 'searchTerm', '');
+  const [searchTerm, setSearchTerm] = usePageState('parc-terminaux-mobi', 'searchTerm', '');
   const [currentPage, setCurrentPage] = useState(1);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [currentTerminalMobi, setCurrentTerminalMobi] = useState(null);
   const [formData, setFormData] = useState(DEFAULT_FORM_DATA);
   const [isLoading, setIsLoading] = useState(false);
+  const [assignmentFilter, setAssignmentFilter] = usePageState('parc-terminaux-mobi', 'assignment', ASSIGNMENT_FILTERS.ALL);
+  // Point de vente actif de chaque terminal (par référence).
+  const assignments = useMemo(() => buildMobiAssignments(points), [points]);
+  const stateOf = useCallback((terminal) => terminalAssignmentState(terminal, assignments), [assignments]);
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
 
-    const { data, error } = await fetchAllMobiTerminals(
-      supabase, 'id, reference, modele, imei1, imei2, dateMiseEnService, statut',
-    );
+    // « * » : l'état technique (atelier) n'existe qu'après la migration de maintenance MOBI.
+    const { data, error } = await fetchAllMobiTerminals(supabase, '*');
 
     if (error) {
       if (!isSupabaseAuthError(error)) {
-        toast({ title: 'Erreur chargement terminaux mobi', description: describeError(error, 'TerminauxMobiPage'), variant: 'destructive' });
+        toast({ title: 'Erreur chargement terminaux mobi', description: describeError(error, 'ParcTerminauxMobi'), variant: 'destructive' });
       }
     } else {
       setTerminauxMobi(data || []);
@@ -154,7 +164,7 @@ const TerminauxMobiPage = () => {
     }
 
     if (error) {
-      toast({ title: "Erreur d'enregistrement", description: describeError(error, 'TerminauxMobiPage'), variant: 'destructive' });
+      toast({ title: "Erreur d'enregistrement", description: describeError(error, 'ParcTerminauxMobi'), variant: 'destructive' });
     } else {
       toast({
         title: 'Succès',
@@ -165,6 +175,7 @@ const TerminauxMobiPage = () => {
       setCurrentTerminalMobi(null);
       resetFormData();
       loadData();
+      onChanged?.();
     }
 
     setIsLoading(false);
@@ -175,47 +186,51 @@ const TerminauxMobiPage = () => {
       toast({ title: 'Accès insuffisant', description: 'Votre profil est en lecture seule sur cet onglet.', variant: 'destructive' });
       return;
     }
+    const terminal = terminauxMobi.find((row) => row.id === id);
+    const assigned = terminal ? stateOf(terminal).point : null;
+    if (assigned) {
+      toast({ title: 'Terminal assigné', description: `Ce terminal équipe le point de vente ${assigned.codePointVente}. Remplacez-le ou clôturez le point de vente avant de le supprimer.`, variant: 'destructive' });
+      return;
+    }
 
     setIsLoading(true);
     const { error } = await supabase.from('terminaux_mobi').delete().eq('id', id);
 
     if (error) {
-      toast({ title: 'Erreur de suppression', description: describeError(error, 'TerminauxMobiPage'), variant: 'destructive' });
+      toast({ title: 'Erreur de suppression', description: describeError(error, 'ParcTerminauxMobi'), variant: 'destructive' });
     } else {
       toast({ title: 'Succès', description: 'Terminal Mobi supprimé.', className: 'bg-destructive text-destructive-foreground' });
       loadData();
+      onChanged?.();
     }
 
     setIsLoading(false);
   };
 
-  const filteredTerminaux = terminauxMobi.filter((terminal) =>
-    [
+  const filteredTerminaux = terminauxMobi.filter((terminal) => {
+    const state = stateOf(terminal);
+    if (assignmentFilter !== ASSIGNMENT_FILTERS.ALL && state.key !== assignmentFilter) return false;
+    return [
       terminal.reference,
       terminal.modele,
       terminal.imei1,
       terminal.imei2,
       terminal.dateMiseEnService,
       terminal.statut,
-    ].some((value) => String(value ?? '').toLowerCase().includes(searchTerm.toLowerCase()))
-  );
+      state.point?.codePointVente,
+      state.point?.agenceNom,
+    ].some((value) => String(value ?? '').toLowerCase().includes(searchTerm.toLowerCase()));
+  });
   const pageSize = 50;
   const pageCount = Math.max(1, Math.ceil(filteredTerminaux.length / pageSize));
   const page = Math.min(currentPage, pageCount);
   const displayedTerminaux = filteredTerminaux.slice((page - 1) * pageSize, page * pageSize);
 
-  const activeTerminauxCount = useMemo(
-    () => terminauxMobi.filter((terminal) => String(terminal.statut || 'Actif') === 'Actif').length,
-    [terminauxMobi]
-  );
-  const inactiveTerminauxCount = useMemo(
-    () => terminauxMobi.filter((terminal) => String(terminal.statut || '') === 'Inactif').length,
-    [terminauxMobi]
-  );
-  const doubleImeiCount = useMemo(
-    () => terminauxMobi.filter((terminal) => String(terminal.imei2 || '').trim() !== '').length,
-    [terminauxMobi]
-  );
+  const counts = useMemo(() => {
+    const result = { assigne: 0, disponible: 0, defectueux: 0, hors_service: 0, inactif: 0 };
+    terminauxMobi.forEach((terminal) => { result[stateOf(terminal).key] += 1; });
+    return result;
+  }, [terminauxMobi, stateOf]);
 
   const CSV_COLUMNS = ['reference', 'modele', 'imei1', 'imei2', 'dateMiseEnService', 'statut'];
 
@@ -310,6 +325,7 @@ const TerminauxMobiPage = () => {
               details: importSummary.details,
             });
             loadData();
+            onChanged?.();
           } else {
             toast({
               title: "Erreur d'importation",
@@ -344,18 +360,13 @@ const TerminauxMobiPage = () => {
     : 'text-muted-foreground cursor-not-allowed';
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.5 }}
-      className="space-y-6"
-    >
+    <div className="space-y-6">
       <Card variant="accent">
         <CardHeader>
-          <div className="flex flex-col items-center justify-between gap-4 md:flex-row">
+          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
             <div>
-              <CardTitle className="text-3xl font-bold text-primary">Gestion des Terminaux Mobi</CardTitle>
-              <CardDescription>Gérez le parc des terminaux mobi avec leurs IMEI, leur date de mise en service et leur statut.</CardDescription>
+              <CardTitle className="flex items-center gap-2"><PackageCheck className="h-5 w-5 text-primary" /> Parc Terminaux MOBI</CardTitle>
+              <CardDescription>Suivez chaque terminal mobi : assigné à un point de vente ou disponible pour une affectation.</CardDescription>
             </div>
             <Dialog
               open={isDialogOpen}
@@ -449,27 +460,41 @@ const TerminauxMobiPage = () => {
               </DialogContent>
             </Dialog>
           </div>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
             <KpiStatCard
               icon={Smartphone}
-              label="Terminaux actifs"
-              value={activeTerminauxCount}
-              helper="Terminaux mobi disponibles pour exploitation."
+              label="Parc total"
+              value={terminauxMobi.length}
+              helper="Terminaux mobi enregistrés."
+              tone="primary"
+            />
+            <KpiStatCard
+              icon={Link2}
+              label="Assignés"
+              value={counts.assigne}
+              helper="Équipent un point de vente actif."
               tone="emerald"
             />
             <KpiStatCard
-              icon={Power}
-              label="Terminaux inactifs"
-              value={inactiveTerminauxCount}
-              helper="Terminaux mobi actuellement désactivés."
-              tone="amber"
+              icon={PackageCheck}
+              label="Disponibles"
+              value={counts.disponible}
+              helper="Actifs, sans point de vente : prêts pour une affectation."
+              tone="blue"
             />
             <KpiStatCard
-              icon={ScanLine}
-              label="Double IMEI renseigné"
-              value={doubleImeiCount}
-              helper="Terminaux avec le second IMEI déjà saisi."
-              tone="blue"
+              icon={Wrench}
+              label="Défectueux"
+              value={counts.defectueux}
+              helper="Retirés du terrain, à réparer à l'atelier."
+              tone="red"
+            />
+            <KpiStatCard
+              icon={Power}
+              label="Inactifs"
+              value={counts.inactif + counts.hors_service}
+              helper="Désactivés ou hors service."
+              tone="amber"
             />
           </div>
 
@@ -479,20 +504,34 @@ const TerminauxMobiPage = () => {
             </div>
           )}
 
-          <div className="mt-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="mt-6 space-y-3">
             <div>
               <p className="text-lg font-semibold text-primary">Liste des Terminaux Mobi</p>
-              <p className="text-sm text-muted-foreground">Recherchez par référence, modèle ou IMEI.</p>
+              <p className="text-sm text-muted-foreground">Recherchez par référence, modèle, IMEI, point de vente ou agence.</p>
             </div>
-            <div className="flex shrink-0 flex-row items-center gap-2">
-              <div className="relative flex-1 md:flex-none">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="w-full sm:w-48">
+                <Label htmlFor="parc-mobi-etat">État</Label>
+                <Select value={assignmentFilter} onValueChange={(value) => { setAssignmentFilter(value); setCurrentPage(1); }}>
+                  <SelectTrigger id="parc-mobi-etat"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ASSIGNMENT_FILTERS.ALL}>Tous les états</SelectItem>
+                    <SelectItem value={ASSIGNMENT_FILTERS.ASSIGNE}>Assignés</SelectItem>
+                    <SelectItem value={ASSIGNMENT_FILTERS.DISPONIBLE}>Disponibles</SelectItem>
+                    <SelectItem value={ASSIGNMENT_FILTERS.DEFECTUEUX}>Défectueux</SelectItem>
+                    <SelectItem value={ASSIGNMENT_FILTERS.HORS_SERVICE}>Hors service</SelectItem>
+                    <SelectItem value={ASSIGNMENT_FILTERS.INACTIF}>Inactifs</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="relative min-w-[14rem] flex-1">
                 <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   type="text"
                   placeholder="Rechercher un terminal mobi..."
                   value={searchTerm}
                   onChange={(event) => { setSearchTerm(event.target.value); setCurrentPage(1); }}
-                  className="pl-10 w-full md:w-72"
+                  className="w-full pl-10"
                   disabled={isLoading}
                 />
               </div>
@@ -529,6 +568,7 @@ const TerminauxMobiPage = () => {
                   <TableHead>IMEI 2</TableHead>
                   <TableHead>Date mise en service</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead>Affectation</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -541,6 +581,24 @@ const TerminauxMobiPage = () => {
                     <TableCell data-label="IMEI 2">{terminal.imei2 || 'N/A'}</TableCell>
                     <TableCell data-label="Mise en service">{formatServiceDate(terminal.dateMiseEnService)}</TableCell>
                     <TableCell data-label="Status">{terminal.statut || 'Actif'}</TableCell>
+                    <TableCell data-label="Affectation">
+                      {(() => {
+                        const state = stateOf(terminal);
+                        if (state.point) {
+                          return (
+                            <div className="space-y-0.5">
+                              <StatusBadge tone="success">Assigné</StatusBadge>
+                              <p className="text-xs text-muted-foreground"><span translate="no">{state.point.codePointVente}</span> · <span translate="no">{state.point.agenceNom}</span></p>
+                            </div>
+                          );
+                        }
+                        if (state.key === ASSIGNMENT_FILTERS.DEFECTUEUX) return <StatusBadge tone="danger">Défectueux</StatusBadge>;
+                        if (state.key === ASSIGNMENT_FILTERS.HORS_SERVICE) return <StatusBadge tone="neutral">Hors service</StatusBadge>;
+                        return state.key === ASSIGNMENT_FILTERS.INACTIF
+                          ? <StatusBadge tone="neutral">Inactif</StatusBadge>
+                          : <StatusBadge tone="info">Disponible</StatusBadge>;
+                      })()}
+                    </TableCell>
                     <TableCell data-label="" className="text-right">
                       <div className="inline-flex items-center overflow-hidden rounded-lg border border-border bg-background shadow-sm">
                         <Button aria-label={`Modifier le terminal ${terminal.reference}`}
@@ -589,8 +647,8 @@ const TerminauxMobiPage = () => {
           </div>}
         </CardContent>
       </Card>
-    </motion.div>
+    </div>
   );
 };
 
-export default TerminauxMobiPage;
+export default ParcTerminauxMobi;

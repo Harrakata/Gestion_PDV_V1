@@ -63,3 +63,6 @@ add_operational_assistant.sql
 202611281200_clotures_caisse.sql
 202611291200_securite_sections.sql
 202611301200_zones_techniciens.sql
+202612011200_mobi_maintenance.sql
+202612021200_campagnes.sql
+202612031200_campagnes_interventions.sql
