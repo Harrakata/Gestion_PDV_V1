@@ -15,6 +15,8 @@ const token = (account: Account) => {
   return `${part({ alg: 'HS256', typ: 'JWT' })}.${part({ sub: account.id, email: account.email, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 36000 })}.simulation`;
 };
 const user = (account: Account) => ({ id: account.id, email: account.email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' });
+/** Réponse de connexion de Supabase Auth (mot de passe, clé d'accès…) pour ce compte. */
+export const sessionFor = (account: Account) => ({ access_token: token(account), token_type: 'bearer', expires_in: 36000, expires_at: Math.floor(Date.now() / 1000) + 36000, refresh_token: `refresh-${account.id}`, user: user(account) });
 
 /** Applique les filtres PostgREST courants ; les autres sont ignorés (lecture plus large). */
 const filterRows = (rows: Row[], params: URLSearchParams) => {
@@ -98,12 +100,18 @@ export const simulateBackend = async (page: Page, { accounts = [], tables = {}, 
 
   // Temps réel : coupé par défaut ; sinon, serveur minimal qui accepte les abonnements
   // (comme Supabase : réponse à l'inscription, puis confirmation de l'écoute des tables).
+  // Protocole 2.0 (supabase-js récent) : messages [join_ref, ref, topic, event, payload] ;
+  // protocole 1.0 : objets { topic, event, payload, ref }. On répond dans le format reçu.
   const subscriptions: { send: (event: string, payload: object) => void; tables: { id: number; table: string }[] }[] = [];
   await page.routeWebSocket(/\/realtime\//, ws => {
     if (!realtime) { ws.close(); return; }
     ws.onMessage(raw => {
-      const { topic, event, payload, ref } = JSON.parse(String(raw));
-      const send = (name: string, body: object, replyTo: string | null = null) => ws.send(JSON.stringify({ topic, event: name, payload: body, ref: replyTo }));
+      const message = JSON.parse(String(raw));
+      const asArray = Array.isArray(message);
+      const [joinRef, ref, topic, event, payload] = asArray ? message : [message.join_ref ?? null, message.ref, message.topic, message.event, message.payload];
+      const send = (name: string, body: object, replyTo: string | null = null) => ws.send(JSON.stringify(asArray
+        ? [joinRef, replyTo, topic, name, body]
+        : { topic, event: name, payload: body, ref: replyTo }));
       if (event === 'phx_join') {
         const changes = (payload.config?.postgres_changes || []).map((change: any, index: number) => ({ ...change, id: subscriptions.length * 100 + index + 1 }));
         subscriptions.push({ send, tables: changes });
@@ -126,7 +134,7 @@ export const simulateBackend = async (page: Page, { accounts = [], tables = {}, 
       const account = accounts.find(item => (body.refresh_token ? body.refresh_token === `refresh-${item.id}` : item.email === body.email && item.password === body.password));
       if (!account) return route.fulfill({ status: 400, json: { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' } });
       signIns.push(account.email);
-      return route.fulfill({ json: { access_token: token(account), token_type: 'bearer', expires_in: 36000, expires_at: Math.floor(Date.now() / 1000) + 36000, refresh_token: `refresh-${account.id}`, user: user(account) } });
+      return route.fulfill({ json: sessionFor(account) });
     }
     if (url.pathname.includes('/auth/v1/user')) {
       const bearer = (request.headers().authorization || '').replace('Bearer ', '');

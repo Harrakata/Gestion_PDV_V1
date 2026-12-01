@@ -9,6 +9,8 @@ import { APP_SPACE_SETTINGS_KEY } from '@/lib/exploitationProfiles';
 import { getCurrentPosition, checkAgencyProximity, formatDistance, GEO_DEFAULT_RADIUS_M, GEO_FEATURE_KEY } from '@/lib/geolocation';
 import { enqueueOffline, isOfflineEnabledForScreen, getCache, putCache } from '@/lib/offlineQueue';
 import { cachedQuery, isOnline } from '@/lib/offlineCache';
+import { useFeature } from '@/hooks/useFeatureFlags';
+import { DEFAULT_VISAGE_SETTINGS, VISAGE_FEATURE_KEY, normalizeVisageSettings } from '@/features/pointageVisage/visageModel';
 
 const logPointageLoadError = (message, error) => {
   if (isSupabaseAuthError(error)) {
@@ -51,6 +53,10 @@ export const usePointageLogic = () => {
       .catch(() => {});
   }, []);
   const [signature, setSignature] = useState(null);
+  // Vérification du visage (étape 2) : sans la fonctionnalité, le pointage passe du matricule à la signature.
+  const visageEnabled = useFeature(VISAGE_FEATURE_KEY);
+  const [visageSettings, setVisageSettings] = useState(DEFAULT_VISAGE_SETTINGS);
+  const [visageFields, setVisageFields] = useState(null);
   
   const [creneauxPointageSettings, setCreneauxPointageSettings] = useState([]);
   const [guichetieresPlanifieesAujourdhui, setGuichetieresPlanifieesAujourdhui] = useState([]);
@@ -140,6 +146,7 @@ export const usePointageLogic = () => {
       setSessionExpirationMessage("Vous allez être automatiquement déconnecté. Veuillez demander au Chef d'agence de se reconnecter");
     } else if (data && data.value) {
       setCreneauxPointageSettings(data.value.creneauxPointage || [{ debut: '09:00', fin: '10:00' }, { debut: '14:00', fin: '15:00' }]);
+      setVisageSettings(normalizeVisageSettings(data.value.reconnaissanceFaciale));
       
       // Check if there's an individual session duration for current chef d'agence
       let dureeMinutes = 30;
@@ -391,6 +398,7 @@ export const usePointageLogic = () => {
     setStep(1);
     setMatricule('');
     setIdentifiedGuichetiere(null);
+    setVisageFields(null);
     setIsLoading(false);
     if (nomAgenceAffichee) loadInitialData(nomAgenceAffichee); 
   }, [loadInitialData, nomAgenceAffichee]);
@@ -445,11 +453,14 @@ export const usePointageLogic = () => {
     setIdentifiedGuichetiere(foundGuichetiere);
     
     toast({ title: 'Guichetière identifiée', description: `Bonjour ${foundGuichetiere.prenom} ${foundGuichetiere.nom}. Prête pour le pointage.`, className: "bg-success text-success-foreground" });
-    setStep(2);
+    setVisageFields(null);
+    setStep(visageEnabled ? 2 : 3);
     setIsLoading(false);
   };
 
-  const handleFacialRecognitionSuccess = () => {
+  /** Fin de l'étape 2 : résultat du visage (reconnu, à vérifier, validé par le chef) gardé pour l'enregistrement. */
+  const handleFacialRecognitionSuccess = (fields) => {
+    setVisageFields(fields || null);
     setStep(3);
   };
 
@@ -502,6 +513,8 @@ export const usePointageLogic = () => {
       agence: nomAgenceAffichee,
       creneauIndex: currentCreneauIndex,
       ...geoFields,
+      // Seul le résultat de la vérification du visage est enregistré (ni photo, ni score).
+      ...(visageEnabled && visageFields ? visageFields : {}),
     };
 
     // Hors-ligne (si la fonctionnalité est activée) : on met en file et on synchronisera à la reconnexion.
@@ -620,5 +633,7 @@ export const usePointageLogic = () => {
     sessionExpirationMessage,
     logoutChefAgence,
     resetSessionTimeout,
+    visageEnabled,
+    visageSettings,
   };
 };

@@ -34,7 +34,7 @@ const badgeVariants = cva(
 
 function Badge({ className, variant, ...props }) {
   return (
-    <div className={cn(badgeVariants({ variant }), className)} {...props} />
+    <div data-ui-badge="" data-ui-badge-variant={variant || 'default'} className={cn(badgeVariants({ variant }), className)} {...props} />
   )
 }
 

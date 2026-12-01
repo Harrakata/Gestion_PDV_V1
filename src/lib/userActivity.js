@@ -8,11 +8,15 @@ export const ACTIVITY_EVENTS_TABLE = 'activites_evenements';
 export const ACTIVITY_SPACE_LABELS = {
   'espace-exploitation': 'Exploitation',
   'espace-chef-agence': "Chef d'agence",
+  'espace-chef-secteur': 'Chef de secteur',
   'espace-guichetiere': 'Guichetière',
   'espace-technicien': 'Technicien',
   'espace-directeur-regional': 'Directeur régional',
   'espace-directeur-general': 'Directeur général',
 };
+
+/** Espaces applicatifs, dans l'ordre des filtres. */
+export const APP_SPACE_KEYS = Object.keys(ACTIVITY_SPACE_LABELS);
 
 export const getActivitySpaceLabel = (spaceKey) =>
   ACTIVITY_SPACE_LABELS[spaceKey] || spaceKey || 'Espace inconnu';

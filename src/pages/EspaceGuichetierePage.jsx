@@ -132,11 +132,17 @@ const LoginPageGuichetiere = ({ onLogin }) => {
       return;
     }
 
+    await finishLogin(authData, identifier);
+  };
+
+  /** Suite commune au mot de passe et à l'empreinte / au visage : fiche, statut, entrée dans l'espace. */
+  const finishLogin = async (authData, loginIdentifier) => {
+    setIsLoading(true);
     // 2) Récupérer la fiche guichetière liée à ce compte auth (filtre is_current = true)
     const { data: profile, error: profileErr } = await fetchOrLinkAuthProfile({
       table: 'guichetieres',
       authUserId: authData.user.id,
-      identifier,
+      identifier: loginIdentifier,
       authEmail: authData.user.email,
       statusCol: 'is_current',
       activeValue: true,
@@ -191,6 +197,7 @@ const LoginPageGuichetiere = ({ onLogin }) => {
         isLoading={isLoading}
         onSubmit={handleSubmit}
         onForgotPassword={() => setIsForgotOpen(true)}
+        passkey={{ spaceKey: 'espace-guichetiere', onSignedIn: (data) => finishLogin(data, data.user.email) }}
       />
       <ForgotPasswordDialog open={isForgotOpen} onOpenChange={setIsForgotOpen} defaultEmail={identifier.includes('@') ? identifier : ''} />
     </motion.div>
@@ -559,6 +566,7 @@ const EspaceGuichetierePage = () => {
           open={isProfileDialogOpen}
           onOpenChange={setIsProfileDialogOpen}
           table="guichetieres"
+          spaceKey="espace-guichetiere"
           recordId={guichetiereDetails?.id || guichetiereInfo?.id}
           withPhoto
           photoPrefix="photos_guichetieres"

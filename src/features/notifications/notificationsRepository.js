@@ -49,7 +49,7 @@ export const createNotificationsRepository = (client, { now = () => Date.now() }
       return data || [];
     },
 
-    /** Enregistrements refusés (hors zone) que l'intéressé n'a pas encore vus. */
+    /** Enregistrements refusés (hors zone, ou visage refusé par le chef d'agence) que l'intéressé n'a pas encore vus. */
     async countRefused(table, column, value) {
       if (isEmpty(value)) return 0;
       const { count } = await read(client.from(table).select('id', { count: 'exact', head: true })

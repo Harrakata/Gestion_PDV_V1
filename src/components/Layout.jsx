@@ -243,7 +243,7 @@ const Layout = () => {
           </div>
           {!connectedSpace && <nav aria-label="Navigation principale" className="hidden items-center gap-1 md:flex">
             <div className="flex items-center gap-2">
-              {/* Même format que les boutons de la page d'accueil (fond de la page) ; la page en cours en bleu. */}
+              {/* Simples liens (sans fond, contour ni ombre), comme sur l'accueil ; la page en cours en bleu. */}
               {visibleNavLinks.map(link => {
                 const isActive = link.to === '/' ? location.pathname === '/' : location.pathname.startsWith(link.to);
                 return (
@@ -252,8 +252,8 @@ const Layout = () => {
                     key={link.to}
                     onClick={() => navigate(link.to)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`inline-flex h-9 min-w-[9.5rem] items-center justify-center gap-1.5 rounded-lg border bg-page px-3 text-sm font-semibold shadow-soft transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
-                      isActive ? 'border-primary text-primary' : 'border-border text-foreground'
+                    className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                      isActive ? 'text-primary' : 'text-foreground hover:text-primary'
                     }`}
                   >
                     {React.cloneElement(link.icon, { className: 'h-3.5 w-3.5 text-primary' })}
@@ -267,11 +267,14 @@ const Layout = () => {
                   <button
                     type="button"
                     aria-current={isSpaceRouteActive ? 'page' : undefined}
-                    className={`inline-flex h-9 min-w-[9.5rem] items-center justify-center gap-1.5 rounded-lg border bg-page px-3 text-sm font-semibold shadow-soft transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
-                      isSpaceRouteActive ? 'border-primary text-primary' : 'border-border text-foreground'
+                    className={`inline-flex items-center justify-center rounded-lg px-3 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                      // Accueil : simple lien, un peu plus grand, sans fond, contour ni ombre.
+                      onHomePage
+                        ? 'h-10 gap-2 text-base text-foreground hover:text-primary'
+                        : `h-9 min-w-[9.5rem] gap-1.5 border bg-page text-sm shadow-soft hover:bg-muted ${isSpaceRouteActive ? 'border-primary text-primary' : 'border-border text-foreground'}`
                     }`}
                   >
-                    <Menu className="h-3.5 w-3.5 text-primary" />
+                    <Menu className={`${onHomePage ? 'h-5 w-5' : 'h-3.5 w-3.5'} text-primary`} />
                     Espaces
                   </button>
                 </DropdownMenuTrigger>

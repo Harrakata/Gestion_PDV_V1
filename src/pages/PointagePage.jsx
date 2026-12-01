@@ -42,6 +42,8 @@ const PointagePage = () => {
     sessionExpirationMessage,
     logoutChefAgence,
     resetSessionTimeout,
+    visageEnabled,
+    visageSettings,
   } = usePointageLogic();
 
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -93,7 +95,16 @@ const PointagePage = () => {
       case 1:
         return <MatriculeStep matricule={matricule} setMatricule={setMatricule} onSubmit={handleMatriculeSubmit} isLoading={isLoading} />;
       case 2:
-        return <FacialRecognitionStep guichetiereInfo={identifiedGuichetiere} onSubmit={handleFacialRecognitionSuccess} onReset={resetProcess} isLoading={isLoading} />;
+        return (
+          <FacialRecognitionStep
+            guichetiereInfo={identifiedGuichetiere}
+            settings={visageSettings}
+            chefNom={[chefAgenceInfo?.nomChef, chefAgenceInfo?.matricule].filter(Boolean).join(' · ')}
+            onSubmit={handleFacialRecognitionSuccess}
+            onReset={resetProcess}
+            isLoading={isLoading}
+          />
+        );
       case 3:
         return <SignatureStep onSubmit={handleSignature} onReset={resetProcess} isLoading={isLoading} />;
       case 4:
@@ -271,7 +282,7 @@ const PointagePage = () => {
                 <div className="flex justify-between items-center">
                     <CardTitle className="text-lg sm:text-xl md:text-2xl text-primary">Processus de Pointage</CardTitle>
                     <div className="flex space-x-1">
-                        {[1,2,3,4].map(s => (
+                        {(visageEnabled ? [1, 2, 3, 4] : [1, 3, 4]).map(s => (
                             <div key={s} className={`w-1.5 h-1.5 md:w-2.5 md:h-2.5 rounded-full ${step >= s ? 'bg-primary' : 'bg-muted'}`}></div>
                         ))}
                     </div>

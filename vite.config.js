@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import react from '@vitejs/plugin-react';
 import { createLogger, defineConfig } from 'vite';
@@ -217,12 +218,39 @@ const appTranslation = {
 	},
 };
 
+// Vérification du visage au pointage : modèles de la bibliothèque face-api, servis sous /models/face
+// (copiés depuis node_modules : aucun fichier binaire dans le dépôt). Gardés hors-ligne après le
+// premier usage (runtimeCaching ci-dessous).
+const FACE_MODELS_DIR = path.resolve(__dirname, 'node_modules/@vladmandic/face-api/model');
+const FACE_MODEL_FILES = [
+	'tiny_face_detector_model-weights_manifest.json', 'tiny_face_detector_model.bin',
+	'face_landmark_68_tiny_model-weights_manifest.json', 'face_landmark_68_tiny_model.bin',
+	'face_recognition_model-weights_manifest.json', 'face_recognition_model.bin',
+];
+const faceModels = {
+	name: 'face-models',
+	configureServer(server) {
+		server.middlewares.use('/models/face', (req, res, next) => {
+			const file = decodeURIComponent((req.url || '').split('?')[0]).replace(/^\//, '');
+			if (!FACE_MODEL_FILES.includes(file)) return next();
+			res.setHeader('Content-Type', file.endsWith('.json') ? 'application/json' : 'application/octet-stream');
+			fs.createReadStream(path.join(FACE_MODELS_DIR, file)).pipe(res);
+		});
+	},
+	generateBundle() {
+		for (const file of FACE_MODEL_FILES) {
+			this.emitFile({ type: 'asset', fileName: `models/face/${file}`, source: fs.readFileSync(path.join(FACE_MODELS_DIR, file)) });
+		}
+	},
+};
+
 export default defineConfig({
 	customLogger: logger,
 	// Cache séparé pour le serveur des tests simulés (playwright.local.config.ts).
 	cacheDir: process.env.VITE_CACHE_DIR || 'node_modules/.vite',
 	plugins: [
 		appTranslation,
+		faceModels,
 		react(),
 		addTransformIndexHtml,
 		VitePWA({
@@ -251,11 +279,16 @@ export default defineConfig({
 				navigateFallbackDenylist: [/^\/pbi-viewer/],
 				globPatterns: ['**/*.{js,css,html,svg,png,webp,woff,woff2}'],
 				// Dictionnaire anglais : téléchargé seulement par ceux qui l'utilisent, puis gardé hors-ligne.
-				globIgnores: ['**/en-*.js'],
+				// Reconnaissance du visage (≈ 1,3 Mo) : téléchargée au premier pointage seulement.
+				globIgnores: ['**/en-*.js', '**/face-api*.js'],
 				runtimeCaching: [{
 					urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/assets\/en-[\w-]+\.js$/.test(url.pathname),
 					handler: 'CacheFirst',
 					options: { cacheName: 'app-english', expiration: { maxEntries: 3 } },
+				}, {
+					urlPattern: ({ url, sameOrigin }) => sameOrigin && (/^\/models\/face\//.test(url.pathname) || /\/assets\/face-api[\w.-]*\.js$/.test(url.pathname)),
+					handler: 'CacheFirst',
+					options: { cacheName: 'face-models', expiration: { maxEntries: 12 } },
 				}],
 				maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
 				// Le nouveau SW prend la main immédiatement (sinon l'ancien reste actif tant

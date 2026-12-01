@@ -144,6 +144,12 @@ const LoginPage = ({ onLogin, spaceConfig }) => {
       return;
     }
 
+    await finishLogin(authData);
+  };
+
+  /** Suite commune au mot de passe et à l'empreinte / au visage : fiche, fonction, statut. */
+  const finishLogin = async (authData) => {
+    setIsLoading(true);
     // 2) Récupérer la fiche validateur liée + vérifier fonction + statut
     const { data, error } = await supabase
       .from('validateurs_paiement_gain')
@@ -158,7 +164,7 @@ const LoginPage = ({ onLogin, spaceConfig }) => {
       toast({
         title: 'Accès refusé',
         description: error
-          ? error.message
+          ? describeError(error, 'EspaceValidationPaiementGainPage')
           : `Votre compte n'est pas lié à un profil "${spaceConfig.expectedFunction}" actif.`,
         variant: 'destructive',
       });
@@ -195,6 +201,7 @@ const LoginPage = ({ onLogin, spaceConfig }) => {
         isLoading={isLoading}
         onSubmit={handleSubmit}
         onForgotPassword={() => setIsForgotOpen(true)}
+        passkey={{ spaceKey: spaceConfig.expectedFunction === VALIDATOR_FUNCTIONS.GENERAL ? 'espace-directeur-general' : 'espace-directeur-regional', onSignedIn: (data) => finishLogin(data) }}
       />
       <ForgotPasswordDialog open={isForgotOpen} onOpenChange={setIsForgotOpen} defaultEmail={email} />
     </motion.div>
@@ -1177,6 +1184,7 @@ const EspaceValidationPaiementGainPage = ({ spaceMode = 'regional' }) => {
           open={isProfileDialogOpen}
           onOpenChange={setIsProfileDialogOpen}
           table="validateurs_paiement_gain"
+          spaceKey={currentSpaceKey}
           recordId={validator?.id}
           initialData={{ nom: validator?.nom, prenom: validator?.prenom, telephone: validator?.telephone, email: validator?.email }}
           onSaved={(fields) => {

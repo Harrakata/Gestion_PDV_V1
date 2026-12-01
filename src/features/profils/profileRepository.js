@@ -1,6 +1,16 @@
 import { MANAGED_SPACE_TABLES } from './profileModel.js';
 
 // Le client est fourni par l'appelant pour garder les requêtes testables sans connexion réseau.
+
+/** Émis après l'enregistrement d'un profil Exploitation : l'espace relit aussitôt les droits de la personne connectée. */
+export const EXPLOITATION_PROFILES_UPDATED_EVENT = 'exploitation-profiles-updated';
+export const notifyExploitationProfilesUpdated = () => {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(EXPLOITATION_PROFILES_UPDATED_EVENT));
+};
+
+/** Profil Exploitation de la personne connectée (droits à jour). */
+export const fetchOwnExploitationProfile = (client, profileId) =>
+  client.from('profils_exploitation').select('id, statut, permissions').eq('id', profileId).maybeSingle();
 export const fetchProfilesAndTemplates = (client) => Promise.all([
   client.from('profils_exploitation').select('*').order('created_at', { ascending: false }),
   client.from('profil_utilisateur_templates').select('*').order('nom', { ascending: true }),

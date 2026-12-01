@@ -97,12 +97,18 @@ const LoginPage = ({ onLogin }) => {
       return;
     }
 
+    await finishLogin(authData, identifier);
+  };
+
+  /** Suite commune au mot de passe et à l'empreinte / au visage : fiche, statut, entrée dans l'espace. */
+  const finishLogin = async (authData, loginIdentifier) => {
+    setIsLoading(true);
     // 2) Récupérer le profil technicien lié à ce compte auth
     const tProfile = performance.now();
     const { data: profile, error: profileErr } = await fetchOrLinkAuthProfile({
       table: 'techniciens',
       authUserId: authData.user.id,
-      identifier,
+      identifier: loginIdentifier,
       authEmail: authData.user.email,
     });
     console.info(`[perf] fetchAuthLinkedProfile: ${Math.round(performance.now() - tProfile)} ms`);
@@ -152,6 +158,7 @@ const LoginPage = ({ onLogin }) => {
         isLoading={isLoading}
         onSubmit={handleSubmit}
         onForgotPassword={() => setIsForgotOpen(true)}
+        passkey={{ spaceKey: 'espace-technicien', onSignedIn: (data) => finishLogin(data, data.user.email) }}
       />
       <ForgotPasswordDialog open={isForgotOpen} onOpenChange={setIsForgotOpen} defaultEmail={identifier.includes('@') ? identifier : ''} />
     </motion.div>
@@ -410,6 +417,7 @@ const EspaceMaintenancePage = () => {
           open={isProfileDialogOpen}
           onOpenChange={setIsProfileDialogOpen}
           table="techniciens"
+          spaceKey="espace-technicien"
           recordId={userData?.id}
           withPhoto
           photoPrefix="photos_techniciens"

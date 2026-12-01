@@ -7,6 +7,7 @@ import EmptyState from '@/components/ui/empty-state';
 import MobileFilterBar, { filterLabels } from '@/components/ui/mobile-filter-bar';
 import MaintenanceAgenciesMap from '@/components/maintenance/MaintenanceAgenciesMap';
 import MobilePlanningCalendar from '@/components/planning/MobilePlanningCalendar';
+import PlanningItemDetailsDialog from '@/components/planning/PlanningItemDetailsDialog';
 import { useIsPhone } from '@/hooks/useIsPhone';
 import { WEEKDAYS_SHORT, appLocale } from '@/i18n/language';
 import { addDays, localDate, periodBounds } from '@/features/mobi/mobiPlanningModel';
@@ -44,6 +45,10 @@ const PlanningBoard = ({
   const today = localDate();
   const [display, setDisplay] = useState('calendrier');
   const [showMap, setShowMap] = useState(false);
+  // Clic sur une intervention : l'action de l'écran (modifier, réaliser, ouvrir la campagne) quand
+  // elle existe pour cette intervention ; sinon ses détails, en lecture.
+  const [detailItem, setDetailItem] = useState(null);
+  const openItem = (item) => (onItemClick && item.editable ? onItemClick(item) : setDetailItem(item));
   const bounds = useMemo(() => periodBounds(view, day), [view, day]);
   const filtered = useMemo(() => filterBoardItems(items, filters, search), [items, filters, search]);
   const byDay = useMemo(() => groupBoardItemsByDay(filtered), [filtered]);
@@ -125,7 +130,11 @@ const PlanningBoard = ({
 
   // ── Carte : agences des interventions du jour choisi ──
   const agencesByName = useMemo(() => new Map(agences.map((agence) => [String(agence.nom).toLowerCase(), agence])), [agences]);
-  const mapItems = (byDay[day] || []).filter((item) => item.etat !== 'annulee');
+  // Carte : le jour choisi s'il a des interventions ; sinon toute la période affichée (mois ou
+  // semaine), pour ne pas ouvrir une carte vide (jour sans intervention, par défaut aujourd'hui).
+  const dayMapItems = (byDay[day] || []).filter((item) => item.etat !== 'annulee');
+  const mapOnPeriod = dayMapItems.length === 0;
+  const mapItems = mapOnPeriod ? inPeriod.filter((item) => item.etat !== 'annulee') : dayMapItems;
   const mapAgencies = [...new Map(mapItems.map((item) => {
     const agence = agencesByName.get(String(item.agenceNom).toLowerCase()) || { id: item.agenceNom, nom: item.agenceNom, region: item.region, adresse: '' };
     return [String(agence.id), agence];
@@ -187,7 +196,9 @@ const PlanningBoard = ({
 
       {showMap && !hideMap ? (
         <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm" data-carte>
-          <MaintenanceAgenciesMap agencies={mapAgencies} groups={mapGroups} mode="planning" title={mapTitle} description={mapDescription(formatBoardDay(day))} emptyMessage={mapEmpty} />
+          <MaintenanceAgenciesMap agencies={mapAgencies} groups={mapGroups} mode="planning" title={mapTitle} description={mapOnPeriod
+            ? `Aucune intervention le ${formatBoardDay(day)} : agences des interventions de la période affichée (${periodLabel}). Cliquez sur un jour du calendrier pour le voir seul.`
+            : mapDescription(formatBoardDay(day))} emptyMessage={mapOnPeriod ? 'Aucune intervention sur la période affichée avec les filtres actuels.' : mapEmpty} />
         </div>
       ) : null}
 
@@ -204,7 +215,7 @@ const PlanningBoard = ({
           days={calendarDays.map((key) => new Date(`${key}T12:00:00`))}
           getItems={(date) => (byDay[localDate(date)] || []).map((item) => ({
             key: item.key, title: item.titre, subtitle: subtitle(item), badge: item.icon, badgeClass: pin(item), dot: legendByEtat[item.etat]?.dot,
-            action: onItemClick && item.editable ? { label: `Ouvrir ${item.titre}`, icon: item.icon, onClick: () => onItemClick(item) } : undefined,
+            action: { label: `Ouvrir ${item.titre}`, icon: item.icon, onClick: () => openItem(item) },
           }))}
           selectedDate={new Date(`${day}T12:00:00`)}
           onSelectDate={(date) => setDay(localDate(date))}
@@ -244,15 +255,15 @@ const PlanningBoard = ({
                   </div>
                   <div className="flex-1 space-y-0.5 px-1.5 py-1">
                     {(byDay[key] || []).map((item) => {
-                      const clickable = Boolean(onItemClick && item.editable);
+                      const clickable = true;
                       return (
                         <div
                           key={item.key}
                           role={clickable ? 'button' : undefined}
                           tabIndex={clickable ? 0 : undefined}
                           title={`${item.titre} • ${subtitle(item)}`}
-                          onClick={clickable ? () => onItemClick(item) : undefined}
-                          onKeyDown={clickable ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onItemClick(item); } } : undefined}
+                          onClick={() => openItem(item)}
+                          onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openItem(item); } }}
                           className={`flex items-center gap-1 ${clickable ? 'cursor-pointer hover:opacity-70' : ''}`}
                           data-planning-jour={item.titre}
                           data-serie={item.serie?.label}
@@ -275,6 +286,7 @@ const PlanningBoard = ({
         </div>
       )}
       {!loading && !inPeriod.length && display !== 'liste' ? <EmptyState compact plain icon={CalendarDays} title="Aucune intervention sur cette période" /> : null}
+      <PlanningItemDetailsDialog item={detailItem} legend={legend} onClose={() => setDetailItem(null)} />
     </div>
   );
 };

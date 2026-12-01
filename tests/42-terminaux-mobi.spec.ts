@@ -391,7 +391,24 @@ test.describe('Planification MOBI (base simulée)', () => {
     await expect(cell.locator('[data-planning-jour]')).toHaveCount(2);
     await expect(cell.locator('[data-planning-jour="Gombe"]')).toHaveAttribute('data-serie', 'Préventive décembre');
     await expect(cell.locator('[data-planning-jour="PV-001 · Gombe"]')).toBeVisible();
+    // Clic sur une intervention : ses détails (campagne, technicien, créneau, terminaux).
+    await cell.locator('[data-planning-jour="Gombe"]').click();
+    const details = page.locator('[data-planning-details]');
+    await expect(details).toContainText('Préventive décembre');
+    await expect(details).toContainText('Ali Traoré');
+    await expect(details).toContainText('Terminaux 20XX');
+    await page.keyboard.press('Escape');
+    await expect(details).toHaveCount(0);
     await expect(page.locator('[data-mon-planning-kpi]')).toContainText('1 Terminaux 20XX · 1 MOBI · 1 de campagne');
+    // Carte : jour choisi sans intervention → agences de la période affichée (pas de carte vide).
+    await page.getByLabel('Aller à une date').fill(day(3));
+    await page.getByRole('button', { name: 'Visualiser sur carte' }).click();
+    await expect(page.locator('[data-carte]')).toContainText('période affichée');
+    await expect(page.locator('[data-carte]')).toContainText('Gombe');
+    // Jour avec interventions choisi : la carte montre ce jour seul.
+    await page.getByLabel('Aller à une date').fill(day(1));
+    await expect(page.locator('[data-carte]')).not.toContainText('période affichée');
+    await page.getByRole('button', { name: 'Masquer la carte' }).click();
     // Légende des campagnes : un clic n'affiche que cette campagne, un second remet tout.
     const legende = page.locator('[data-campagnes-legende]');
     await expect(legende.locator('[data-campagne-legende="Préventive décembre"]')).toContainText('1');
@@ -429,6 +446,15 @@ test.describe('Planification MOBI (base simulée)', () => {
     await page.getByLabel(/^Mot de passe/).first().fill('motdepasse-test');
     await submit(page).click();
     await expect(menuOf(page)).toBeVisible();
+    // Menu groupé : Gestion guichetière, États comptables, Gestion Terminaux.
+    const groupe = (label: string) => menuOf(page).locator(`[data-menu-group="${label}"]`);
+    await expect(groupe('Gestion guichetières').locator('.space-menu-item')).toHaveText([/Mon Planning/, /Mes Guichetières/, /Suivi Pointage/, /Demandes d'absence/]);
+    await expect(groupe('Gestion Terminaux').locator('.space-menu-item')).toHaveText([/Planning Maintenance/, /Terminaux 20XX/, /Terminaux MOBI/, /Tickets/]);
+    await expect(groupe('États comptables').locator('.space-menu-item')).toHaveText([/États comptables/, /Rapports/, /Paiement Gros Gain/]);
+    // Replier un groupe masque ses onglets ; le déplier les remet.
+    await groupe('Gestion Terminaux').getByRole('button', { name: /Gestion Terminaux/ }).click();
+    await expect(groupe('Gestion Terminaux').locator('.space-menu-item')).toHaveCount(0);
+    await groupe('Gestion Terminaux').getByRole('button', { name: /Gestion Terminaux/ }).click();
     // Menus renommés.
     await expect(menuOf(page).locator('.space-menu-item').filter({ hasText: 'Terminaux 20XX' })).toHaveCount(1);
     await expect(menuOf(page).locator('.space-menu-item').filter({ hasText: 'Point de Vente Mobi' })).toHaveCount(0);

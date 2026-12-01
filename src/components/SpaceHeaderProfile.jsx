@@ -6,16 +6,16 @@ export default function SpaceHeaderProfile({ photoUrl, initials, name, role, act
   return (
     <div className="flex min-w-0 items-center gap-2">
       {actions && <div className="space-header-actions flex shrink-0 items-center gap-2">{actions}</div>}
-      <div className="space-header-profile flex min-w-0 items-center gap-2.5 rounded-pill py-1 pl-1 pr-4">
+      <div className="space-header-profile flex min-w-0 items-center gap-3 rounded-pill py-1 pl-1 pr-4">
         {photoUrl ? (
           <img
             src={photoUrl}
             alt=""
-            className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-primary/20"
+            className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-primary/20"
           />
         ) : (
           <span
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary"
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-bold text-primary"
             aria-hidden="true"
           >
             {(initials || '?').slice(0, 2).toUpperCase()}

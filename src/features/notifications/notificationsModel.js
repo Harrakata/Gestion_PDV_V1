@@ -301,7 +301,7 @@ export const SPACE_SOURCES = {
       ), { key: 'pdv', title: 'Votre demande de point de vente', description: 'En attente de traitement', to: '/espace-guichetiere/mes-points-vente-mobi', ctaLabel: 'Voir le suivi', severity: 'amber' }),
     },
     refusedSource('pointages', 'guichetiereMatricule', 'matricule', {
-      title: 'Pointage(s) refusé(s)', description: 'Hors zone agence — annulé(s)', to: '/espace-guichetiere/mes-pointages',
+      title: 'Pointage(s) refusé(s)', description: 'Hors zone agence ou visage non reconnu — annulé(s)', to: '/espace-guichetiere/mes-pointages',
     }),
     {
       key: 'caisse',

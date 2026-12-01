@@ -1,6 +1,6 @@
 import React, { useContext, useId, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Home, LogOut, MapPin, UserCog } from 'lucide-react';
+import { ChevronRight, Home, LogOut, MapPin, UserCog } from 'lucide-react';
 import SpaceHeaderIdentity, { SpaceHeaderContext } from '@/components/SpaceHeaderIdentity';
 import SpaceHeaderProfile from '@/components/SpaceHeaderProfile';
 import SpaceMobileHeader from '@/components/SpaceMobileHeader';
@@ -47,6 +47,48 @@ export function SpaceMenuItem({ label, icon, active, to, onClick, disabled }) {
   return to && !disabled
     ? <Link to={to} onClick={onClick} {...props} />
     : <button type="button" onClick={onClick} disabled={disabled} {...props} />;
+}
+
+/**
+ * Groupe de menu dépliable (Espace Exploitation, Espace Chef d'agence…). Déplié : pas de fond, seul
+ * l'onglet ouvert du sous-menu en garde un ; replié et contenant l'onglet ouvert : fond et repère,
+ * avec le nom de cet onglet sous le titre. Chevron sans fond.
+ * @param items [{ key, label, icon, to, active }] : les onglets du groupe
+ */
+export function SpaceMenuGroup({ label, icon, items = [], open, onToggle }) {
+  const activeItem = items.find((item) => item.active);
+  return (
+    <div className="pt-2" data-menu-group={label}>
+      <div className="px-1 pb-1">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className={cn(
+            'group relative flex min-h-12 w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+            activeItem && !open ? 'bg-primary/10 text-primary md:rounded-r-none' : activeItem ? 'text-primary' : 'text-foreground/80 hover:text-primary',
+          )}
+        >
+          <div className="flex shrink-0 items-center justify-center text-primary">
+            {React.isValidElement(icon) && React.cloneElement(icon, { className: 'h-4 w-4', 'aria-hidden': true })}
+          </div>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-bold">{label}</span>
+            {!open && activeItem ? <span className="mt-0.5 block truncate text-xs font-medium text-primary/80">{activeItem.label}</span> : null}
+          </span>
+          <span className={cn('flex h-7 w-7 shrink-0 items-center justify-center transition-colors duration-200', open ? 'text-primary' : 'text-muted-foreground group-hover:text-primary')} aria-hidden="true">
+            <ChevronRight className={cn('h-4 w-4 transition-transform duration-200', open && 'rotate-90')} />
+          </span>
+          {activeItem && !open ? <SpaceMenuIndicator /> : null}
+        </button>
+        {open ? (
+          <div className="mt-2 space-y-0.5 pl-4">
+            {items.map(({ key, ...item }) => <SpaceMenuItem key={key || item.to} {...item} />)}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 /**

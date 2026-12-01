@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
+import PasskeySettingsSection from '@/components/passkeys/PasskeySettingsSection';
 import { describeError } from '@/lib/errors';
 import { UserCog, Languages, Loader2, Camera, UploadCloud, X, KeyRound, ShieldCheck, User, Bot, Bell } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -59,6 +60,7 @@ const EditProfileDialog = ({
   onSaved,
   allowProfileEdit = true,
   notifications: notificationConfig = null,
+  spaceKey = null,
 }) => {
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -469,6 +471,8 @@ const EditProfileDialog = ({
 
           {/* ── Onglet Sécurité ── */}
           <TabsContent value="securite" className="mt-4">
+            {/* Téléphone ou tablette seulement : connexion rapide, avant le changement de mot de passe. */}
+            {spaceKey ? <PasskeySettingsSection spaceKey={spaceKey} /> : null}
             <form onSubmit={handlePasswordSubmit} className="space-y-4">
               <FormField id="edit-new-password" label="Nouveau mot de passe" hint={`Au moins ${MIN_PASSWORD_LENGTH} caractères.`} required>
                 <PasswordInput

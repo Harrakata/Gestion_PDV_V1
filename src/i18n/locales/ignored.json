@@ -367,5 +367,15 @@
  "YYYY",
  "YYYY-MM",
  "YYYY-Q1..Q4",
- "Zoom"
+ "Zoom",
+ "Android",
+ "iPhone / iPad",
+ "Windows",
+ "Mac",
+ "Linux",
+ "Edge",
+ "Opera",
+ "Firefox",
+ "Chrome",
+ "Safari"
 ]

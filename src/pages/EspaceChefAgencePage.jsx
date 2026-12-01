@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { describeError } from '@/lib/errors';
-import SpaceShell from '@/components/SpaceShell';
+import SpaceShell, { SpaceMenuGroup, SpaceMenuItem } from '@/components/SpaceShell';
+import { usePageState } from '@/hooks/usePageState';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -10,6 +11,13 @@ import ForgotPasswordDialog from '@/components/ForgotPasswordDialog';
 import NotificationBell from '@/components/NotificationBell';
 import { useSpaceNotifications, clearNotifWatch } from '@/hooks/useSpaceNotifications';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
+
+// Groupes du menu (affichage seul : les droits restent par onglet).
+const CHEF_MENU_GROUPS = [
+  { key: 'gestion-guichetieres', label: 'Gestion guichetières', icon: <UserCog className="h-5 w-5" />, paths: ['mon-planning', 'mes-guichetieres', 'suivi-pointage', 'absences'] },
+  { key: 'etats-comptables', label: 'États comptables', icon: <BarChart2 className="h-5 w-5" />, paths: ['chiffres-daffaires', 'rapports', 'clotures-caisse', 'paiement-gros-gain'] },
+  { key: 'gestion-terminaux', label: 'Gestion Terminaux', icon: <Wrench className="h-5 w-5" />, paths: ['planning-maintenance', 'maintenance-terminaux', 'points-vente-mobi', 'campagnes', 'tickets'] },
+];
 
 const CHEF_AGENCE_TAB_LABELS = {
   'mon-planning': 'Planning',
@@ -59,6 +67,7 @@ import {
   normalizeAppSpaceUserProfiles,
 } from '@/lib/exploitationProfiles';
 import { fetchAuthLinkedProfile } from '@/lib/smartAuth';
+import PasskeyLoginOption from '@/components/passkeys/PasskeyLoginOption';
 
 const loadSpaceUserProfilesSettings = async () => {
   const { data, error } = await readAppSetting(APP_SPACE_USER_PROFILES_SETTINGS_KEY);
@@ -246,6 +255,35 @@ const LoginPageChef = ({ onLogin }) => {
     setIsLoading(false);
   };
   
+  /** Connexion par empreinte ou visage : la fiche est celle liée au compte (activé depuis le profil). */
+  const connecterParEmpreinte = async (authData) => {
+    setIsLoading(true);
+    const { data: chef, error } = await fetchAuthLinkedProfile({ table: 'chefs_agence', authUserId: authData.user.id, statusCol: 'is_current', activeValue: true });
+    if (error || !chef) {
+      await supabase.auth.signOut();
+      toast({
+        title: "Aucune fiche chef d'agence associée",
+        description: describeError(error, 'EspaceChefAgencePage', "Votre compte n'est lié à aucune fiche chef d'agence active. Contactez un administrateur."),
+        variant: 'destructive',
+      });
+      setIsLoading(false);
+      return;
+    }
+    const effectiveProfile = await ensureChefProfileActive(chef);
+    if (!effectiveProfile) {
+      await supabase.auth.signOut();
+      setIsLoading(false);
+      return;
+    }
+    onLogin(true, { ...chef, appSpaceProfile: effectiveProfile });
+    toast({
+      title: 'Connexion réussie',
+      description: `Bienvenue ${chef.prenom} ${chef.nom} dans votre Espace Chef d'Agence.`,
+      className: 'bg-success text-success-foreground',
+    });
+    setIsLoading(false);
+  };
+
   const retourMatricule = () => {
     setAuthStep('matricule');
     setChefTrouve(null);
@@ -276,6 +314,7 @@ const LoginPageChef = ({ onLogin }) => {
           </div>
         </CardHeader>
         <CardContent>
+          {authStep === 'matricule' ? <PasskeyLoginOption spaceKey="espace-chef-agence" onSignedIn={connecterParEmpreinte} disabled={isLoading} className="mb-6" /> : null}
           {/* ÉTAPE 1: SAISIE DU MATRICULE */}
           {authStep === 'matricule' && (
             <form onSubmit={verifierMatricule} className="space-y-6">
@@ -366,6 +405,8 @@ const EspaceChefAgencePage = () => {
   const [chefAgenceInfo, setChefAgenceInfo] = useState(() => readChefAuth()?.chefInfo || null);
   const [chefDetails, setChefDetails] = useState(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  // Groupes du menu dépliés par défaut ; replier est mémorisé.
+  const [openMenuGroups, setOpenMenuGroups] = usePageState('chef-agence', 'openMenuGroups', {});
   const [refreshKey, setRefreshKey] = useState(0);
   const handlePullRefresh = async () => { setRefreshKey((k) => k + 1); await new Promise((r) => setTimeout(r, 500)); };
   const [isProfileDialogOpen, setIsProfileDialogOpen] = useState(false);
@@ -724,6 +765,12 @@ const EspaceChefAgencePage = () => {
   const normalizedPathname = location.pathname.replace(/\/+$/, '');
   const isMenuItemActive = (itemPath) => normalizedPathname === `/espace-chef-agence/${itemPath}`;
 
+  // Arriver sur un onglet (lien, notification) déplie son groupe s'il était replié.
+  useEffect(() => {
+    const key = CHEF_MENU_GROUPS.find((group) => group.paths.some((path) => normalizedPathname === `/espace-chef-agence/${path}`))?.key;
+    if (key) setOpenMenuGroups((current) => (current[key] === false ? { ...current, [key]: true } : current));
+  }, [normalizedPathname]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!isAuthenticated) return;
     if (!normalizedPathname.startsWith('/espace-chef-agence')) return;
@@ -754,6 +801,13 @@ const EspaceChefAgencePage = () => {
   if (!isAuthenticated) {
     return <LoginPageChef onLogin={handleLogin} />;
   }
+
+  // Menu groupé ; un onglet hors groupe (nouvel onglet non classé) suit les groupes.
+  const groupedMenu = CHEF_MENU_GROUPS
+    .map((group) => ({ ...group, items: group.paths.map((path) => menuItems.find((item) => item.path === path)).filter(Boolean) }))
+    .filter((group) => group.items.length);
+  const groupedPaths = new Set(CHEF_MENU_GROUPS.flatMap((group) => group.paths));
+  const toMenuEntry = (item) => ({ key: item.path, label: item.label, icon: item.icon, active: isMenuItemActive(item.path), to: `/espace-chef-agence/${item.path}` });
 
   const navigationItems = menuItems.map((item) => ({
     key: item.path,
@@ -788,6 +842,24 @@ const EspaceChefAgencePage = () => {
       menuOpen={isMobileMenuOpen}
       onMenuOpenChange={setIsMobileMenuOpen}
       menuItems={navigationItems}
+      navigation={(
+        <>
+          {groupedMenu.map((group) => (
+            <SpaceMenuGroup
+              key={group.key}
+              label={group.label}
+              icon={group.icon}
+              items={group.items.map(toMenuEntry)}
+              open={openMenuGroups[group.key] !== false}
+              onToggle={() => setOpenMenuGroups((current) => ({ ...current, [group.key]: current[group.key] === false }))}
+            />
+          ))}
+          {menuItems.filter((item) => !groupedPaths.has(item.path)).map((item) => {
+            const { key, ...entry } = toMenuEntry(item);
+            return <SpaceMenuItem key={key} {...entry} />;
+          })}
+        </>
+      )}
       reader={notifReader}
       onProfile={() => setIsProfileDialogOpen(true)}
       onLogout={handleLogout}
@@ -807,6 +879,7 @@ const EspaceChefAgencePage = () => {
           open={isProfileDialogOpen}
           onOpenChange={setIsProfileDialogOpen}
           table="chefs_agence"
+          spaceKey="espace-chef-agence"
           recordId={chefDetails?.id || chefAgenceInfo?.id}
           withPhoto
           photoPrefix="photos_chefs"

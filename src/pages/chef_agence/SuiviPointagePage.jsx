@@ -3,7 +3,14 @@ import { describeError } from '@/lib/errors';
 import { useOutletContext } from 'react-router-dom';
 import { usePageState } from '@/hooks/usePageState';
 import { motion } from 'framer-motion';
-import { BarChart3, ClipboardCheck, Clock3, Search, Users } from 'lucide-react';
+import { BarChart3, Check, ClipboardCheck, Clock3, ScanFace, Search, Users, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ConfirmDialogProvider';
+import { useFeature } from '@/hooks/useFeatureFlags';
+import { createPointageVisageRepository } from '@/features/pointageVisage/visageRepository';
+import {
+  VISAGE_FEATURE_KEY, VISAGE_RESULTAT_LABELS, VISAGE_STATUTS, isPointageAVerifier, isPointageRefused, visageStatutMeta,
+} from '@/features/pointageVisage/visageModel';
 import StatusBadge from '@/components/ui/status-badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -52,6 +59,12 @@ const SuiviPointagePage = () => {
   const [guichetieresById, setGuichetieresById] = useState({});
   const [planningEntries, setPlanningEntries] = useState([]);
   const [pointages, setPointages] = useState([]);
+  // Pointages dont le visage n'a pas été reconnu, en attente de la décision du chef d'agence.
+  const [aVerifier, setAVerifier] = useState([]);
+  const [decidingId, setDecidingId] = useState(null);
+  const visageEnabled = useFeature(VISAGE_FEATURE_KEY);
+  const { confirm } = useConfirm();
+  const visageRepository = useMemo(() => createPointageVisageRepository(supabase), []);
   const [creneauxCount, setCreneauxCount] = useState(2);
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().slice(0, 10));
   const [selectedDetailGuichetiereId, setSelectedDetailGuichetiereId] = useState(null);
@@ -164,8 +177,12 @@ const SuiviPointagePage = () => {
         toast({ title: 'Erreur chargement pointages', description: describeError(pointagesError, 'SuiviPointagePage'), variant: 'destructive' });
       }
       setPointages([]);
+      setAVerifier([]);
     } else {
-      setPointages(pointagesData || []);
+      // Un pointage refusé (hors zone ou visage) ne compte plus.
+      const rows = (pointagesData || []).filter((pointage) => !isPointageRefused(pointage));
+      setPointages(rows);
+      setAVerifier(rows.filter(isPointageAVerifier));
     }
 
     if (!settingsError && settingsData?.value?.creneauxPointage?.length) {
@@ -283,6 +300,32 @@ const SuiviPointagePage = () => {
     [creneauxCount, planningEntries, pointages, selectedDate, trendGranularity]
   );
 
+  const chefNom = [chefDetails?.prenom, chefDetails?.nom].filter(Boolean).join(' ') || 'Chef d’agence';
+  const guichetiereOf = (pointage) => Object.values(guichetieresById).find((item) => String(item.matricule) === String(pointage.guichetiereMatricule));
+  const decide = async (pointage, decision) => {
+    const guichetiere = guichetiereOf(pointage);
+    const name = guichetiere ? `${guichetiere.prenom} ${guichetiere.nom}` : pointage.guichetiereMatricule;
+    if (decision === VISAGE_STATUTS.REFUSE) {
+      const ok = await confirm({
+        title: 'Refuser ce pointage ?',
+        description: `Le pointage de ${name} ne comptera plus (créneau à nouveau manquant).`,
+        confirmLabel: 'Refuser',
+        destructive: true,
+      });
+      if (!ok) return;
+    }
+    setDecidingId(pointage.id);
+    try {
+      await visageRepository.decide(pointage.id, decision, [chefNom, chefDetails?.matricule].filter(Boolean).join(' · '));
+      toast({ title: decision === VISAGE_STATUTS.ACCEPTE ? 'Pointage accepté' : 'Pointage refusé', description: name });
+      await loadData();
+    } catch (error) {
+      toast({ title: 'Décision non enregistrée', description: describeError(error, 'SuiviPointagePage'), variant: 'destructive' });
+    } finally {
+      setDecidingId(null);
+    }
+  };
+
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
       <Card variant="accent">
@@ -386,6 +429,40 @@ const SuiviPointagePage = () => {
         </CardContent>
       </Card>
 
+      {visageEnabled && aVerifier.length ? (
+        <Card data-pointages-a-verifier>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-primary"><ScanFace className="h-5 w-5" /> Pointages à vérifier</CardTitle>
+            <CardDescription>Visage non reconnu au pointage : acceptez si c’était bien la guichetière, sinon refusez (le pointage ne comptera plus).</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+              {aVerifier.map((pointage) => {
+                const guichetiere = guichetiereOf(pointage);
+                return (
+                  <li key={pointage.id} className="flex flex-wrap items-center justify-between gap-2 bg-card px-3 py-2 text-sm" data-pointage-a-verifier={pointage.id}>
+                    <span className="min-w-0">
+                      <span className="block font-medium text-foreground">{guichetiere ? `${guichetiere.prenom} ${guichetiere.nom}` : pointage.guichetiereMatricule}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {formatPointageDateTime(pointage.time)} · {`Créneau ${(pointage.creneauIndex ?? 0) + 1}`} · {VISAGE_RESULTAT_LABELS[pointage.visage_resultat] || 'Visage non reconnu'}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 gap-2">
+                      <Button size="sm" variant="outline" onClick={() => decide(pointage, VISAGE_STATUTS.ACCEPTE)} disabled={decidingId === pointage.id}>
+                        <Check className="mr-1 h-4 w-4" /> Accepter
+                      </Button>
+                      <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => decide(pointage, VISAGE_STATUTS.REFUSE)} disabled={decidingId === pointage.id}>
+                        <X className="mr-1 h-4 w-4" /> Refuser
+                      </Button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
+
       <Card>
         <CardHeader className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
@@ -487,12 +564,13 @@ const SuiviPointagePage = () => {
                     <th className="px-4 py-3 text-left font-medium text-muted-foreground">Heure</th>
                     <th className="px-4 py-3 text-left font-medium text-muted-foreground">Type</th>
                     <th className="px-4 py-3 text-left font-medium text-muted-foreground">Créneau</th>
+                    {visageEnabled ? <th className="px-4 py-3 text-left font-medium text-muted-foreground">Visage</th> : null}
                   </tr>
                 </thead>
                 <tbody>
                   {selectedGuichetiereRow.pointages.length === 0 ? (
                     <tr className="border-t bg-card">
-                      <td colSpan={3} className="p-2"><EmptyState compact plain title="Aucun pointage enregistré sur cette date" /></td>
+                      <td colSpan={visageEnabled ? 4 : 3} className="p-2"><EmptyState compact plain title="Aucun pointage enregistré sur cette date" /></td>
                     </tr>
                   ) : (
                     selectedGuichetiereRow.pointages.map((pointage) => (
@@ -500,6 +578,13 @@ const SuiviPointagePage = () => {
                         <td className="px-4 py-3">{formatPointageDateTime(pointage.time)}</td>
                         <td className="px-4 py-3">{pointage.type || 'Présence'}</td>
                         <td className="px-4 py-3">Créneau {(pointage.creneauIndex ?? 0) + 1}</td>
+                        {visageEnabled ? (
+                          <td className="px-4 py-3">
+                            {visageStatutMeta(pointage.visage_statut)
+                              ? <StatusBadge tone={visageStatutMeta(pointage.visage_statut).tone}>{visageStatutMeta(pointage.visage_statut).label}</StatusBadge>
+                              : <span className="text-muted-foreground">—</span>}
+                          </td>
+                        ) : null}
                       </tr>
                     ))
                   )}

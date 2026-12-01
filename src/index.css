@@ -492,10 +492,46 @@ aside,
   box-shadow: 0 1px 0 rgb(226 232 240 / 0.8);
 }
 
+/* ── Étiquettes dans les tables ─────────────────────────────────────────────
+   Dans une cellule, badges de statut et étiquettes arrondies (espace, action, type…) n'ont ni
+   fond ni cadre : texte coloré seul (la pastille de couleur des statuts reste). Ne visent que
+   les étiquettes de texte (arrondies, avec marge intérieure) : avatars, points de couleur et
+   barres de progression gardent leur fond. Une étiquette à fond plein (texte clair) prend la
+   couleur de son fond. */
+table td [data-ui-badge],
+table td :is(span, div, a, p)[class*="bg-"][class*="px-"]:is([class~="rounded-pill"], [class~="rounded"], [class~="rounded-md"], [class~="rounded-sm"]) {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  padding-inline: 0;
+}
+
+table td [data-ui-badge]:is([data-ui-badge-variant="default"]),
+table td :is(span, div, a, p)[class*="bg-"][class*="px-"][class~="text-primary-foreground"] {
+  color: hsl(var(--primary));
+}
+table td [data-ui-badge][data-ui-badge-variant="destructive"],
+table td :is(span, div, a, p)[class*="bg-"][class*="px-"][class~="text-destructive-foreground"] {
+  color: hsl(var(--destructive));
+}
+table td [data-ui-badge][data-ui-badge-variant="secondary"],
+table td :is(span, div, a, p)[class*="bg-"][class*="px-"][class~="text-secondary-foreground"] {
+  color: hsl(var(--foreground));
+}
+table td :is(span, div, a, p)[class*="bg-"][class*="px-"][class~="text-success-foreground"] {
+  color: hsl(var(--success-muted-foreground));
+}
+table td :is(span, div, a, p)[class*="bg-"][class*="px-"][class~="text-warning-foreground"] {
+  color: hsl(var(--warning-muted-foreground));
+}
+table td :is(span, div, a, p)[class*="bg-"][class*="px-"][class~="text-info-foreground"] {
+  color: hsl(var(--info-muted-foreground));
+}
+
 /* ── Actions des tables ────────────────────────────────────────────────────
    Les tables déclarant un en-tête "Actions" partagent une colonne stable et
-   une barre compacte pour leurs commandes d'icône. Les boutons textuels
-   conservent leur rendu normal. */
+   des commandes d'icône sans fond ni cadre (icônes seules ; au survol, l'icône
+   s'atténue). Les boutons textuels conservent leur rendu normal. */
 table:has(th[data-table-actions]) th[data-table-actions],
 table:has(th[data-table-actions]) tbody td:last-child:not([colspan]) {
   width: 9.25rem;
@@ -513,11 +549,9 @@ table:has(th[data-table-actions]) tbody td:last-child:not([colspan]) > :is(.flex
   justify-content: center;
   gap: 0.25rem;
   padding: 0.0625rem;
-  overflow: hidden;
-  border: 1px solid hsl(var(--primary) / 0.22);
-  border-radius: var(--radius);
-  background: hsl(var(--primary) / 0.08);
-  box-shadow: 0 1px 2px hsl(var(--primary) / 0.08);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 table:has(th[data-table-actions]) tbody td:last-child:not([colspan]) button[data-ui-button-size="icon"] {
@@ -532,20 +566,37 @@ table:has(th[data-table-actions]) tbody td:last-child:not([colspan]) button[data
   height: 0.875rem;
 }
 
-table:has(th[data-table-actions]) tbody td:last-child:not([colspan]) > button[data-ui-button-size="icon"] {
-  border: 1px solid hsl(var(--primary) / 0.22);
-  border-radius: var(--radius);
-  background: hsl(var(--primary) / 0.08);
-  box-shadow: 0 1px 2px hsl(var(--primary) / 0.08);
+table:has(th[data-table-actions]) tbody td:last-child:not([colspan]) button[data-ui-button-size="icon"] {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
 }
 
 table:has(th[data-table-actions]) tbody td:last-child:not([colspan]) button[data-ui-button-size="icon"]:hover {
-  background: hsl(var(--primary) / 0.1);
+  background: transparent;
+  opacity: 0.7;
+}
+
+/* Boutons pleins (fond coloré, icône claire) : sans fond, l'icône prend la couleur du fond. */
+table:has(th[data-table-actions]) tbody td:last-child:not([colspan]) button[data-ui-button-size="icon"]:is(:not([data-ui-button-variant]), [data-ui-button-variant="default"]) {
+  color: hsl(var(--primary));
+}
+table:has(th[data-table-actions]) tbody td:last-child:not([colspan]) button[data-ui-button-size="icon"][data-ui-button-variant="destructive"] {
+  color: hsl(var(--destructive));
+}
+table:has(th[data-table-actions]) tbody td:last-child:not([colspan]) button[data-ui-button-size="icon"][data-ui-button-variant="success"] {
+  color: hsl(var(--success-muted-foreground));
+}
+table:has(th[data-table-actions]) tbody td:last-child:not([colspan]) button[data-ui-button-size="icon"][data-ui-button-variant="warning"] {
+  color: hsl(var(--warning-muted-foreground));
+}
+table:has(th[data-table-actions]) tbody td:last-child:not([colspan]) button[data-ui-button-size="icon"][data-ui-button-variant="secondary"] {
+  color: hsl(var(--foreground));
 }
 
 table:has(th[data-table-actions]) tbody td:last-child:not([colspan]) button[data-ui-button-size="icon"]:is(.text-red-400, .text-red-500, .text-red-600, .text-destructive):hover,
 table:has(th[data-table-actions]) tbody td:last-child:not([colspan]) button[data-ui-button-variant="destructive"]:hover {
-  background: hsl(var(--destructive) / 0.1);
+  background: transparent;
   color: hsl(var(--destructive));
 }
 

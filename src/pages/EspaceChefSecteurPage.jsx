@@ -97,8 +97,14 @@ const LoginPage = ({ onLogin }) => {
       setIsLoading(false);
       return;
     }
+    await finishLogin(authData, identifier);
+  };
+
+  /** Suite commune au mot de passe et à l'empreinte / au visage : fiche, statut, entrée dans l'espace. */
+  const finishLogin = async (authData, loginIdentifier) => {
+    setIsLoading(true);
     const { data: profile, error: profileErr } = await fetchOrLinkAuthProfile({
-      table: 'chefs_secteur', authUserId: authData.user.id, identifier, authEmail: authData.user.email,
+      table: 'chefs_secteur', authUserId: authData.user.id, identifier: loginIdentifier, authEmail: authData.user.email,
       statusCol: 'is_current', activeValue: true,
     });
     if (profileErr || !profile) {
@@ -136,6 +142,7 @@ const LoginPage = ({ onLogin }) => {
         isLoading={isLoading}
         onSubmit={handleSubmit}
         onForgotPassword={() => setIsForgotOpen(true)}
+        passkey={{ spaceKey: SPACE_KEY, onSignedIn: (data) => finishLogin(data, data.user.email) }}
       />
       <ForgotPasswordDialog open={isForgotOpen} onOpenChange={setIsForgotOpen} defaultEmail={identifier.includes('@') ? identifier : ''} />
     </motion.div>
@@ -391,6 +398,7 @@ const EspaceChefSecteurPage = () => {
           open={isProfileDialogOpen}
           onOpenChange={setIsProfileDialogOpen}
           table="chefs_secteur"
+          spaceKey={SPACE_KEY}
           recordId={chef?.id}
           withPhoto
           photoPrefix="photos_chefs_secteur"

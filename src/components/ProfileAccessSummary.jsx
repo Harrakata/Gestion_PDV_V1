@@ -1,6 +1,5 @@
 import { useId, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import StatusBadge from '@/components/ui/status-badge';
 import { getExploitationAccessLabel } from '@/lib/exploitationProfiles';
 
@@ -10,9 +9,9 @@ export default function ProfileAccessSummary({ accessCount, accessibleTabs, perm
   const Icon = expanded ? ChevronUp : ChevronDown;
 
   return <div className="min-w-[11rem] max-w-md space-y-2 whitespace-normal">
-    <div className="flex flex-wrap gap-2">
-      <Badge variant="info">Lecture : {accessCount.readCount}</Badge>
-      <Badge variant="success">Écriture : {accessCount.writeCount}</Badge>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold">
+      <span className="text-info-muted-foreground">Lecture : {accessCount.readCount}</span>
+      <span className="text-success-muted-foreground">Écriture : {accessCount.writeCount}</span>
     </div>
     {accessibleTabs.length === 0 ? <p className="text-xs text-muted-foreground">Aucun onglet autorisé.</p> : <>
       <button type="button" aria-expanded={expanded} aria-controls={detailsId} onClick={() => setExpanded((value) => !value)}

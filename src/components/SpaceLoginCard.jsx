@@ -5,8 +5,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
+import PasskeyLoginOption from '@/components/passkeys/PasskeyLoginOption';
 
-/** Formulaire d’accès commun à tous les espaces applicatifs. */
+/**
+ * Formulaire d’accès commun à tous les espaces applicatifs.
+ * @param passkey { spaceKey, onSignedIn } : propose aussi l’empreinte / le visage si la personne l’a activé sur cet appareil.
+ */
 export default function SpaceLoginCard({
   title,
   description,
@@ -21,6 +25,7 @@ export default function SpaceLoginCard({
   isLoading = false,
   onSubmit,
   onForgotPassword,
+  passkey = null,
 }) {
   return (
     <Card variant="elevated" className="w-full max-w-md border-border">
@@ -32,6 +37,7 @@ export default function SpaceLoginCard({
         <CardDescription className="max-w-sm">{description}</CardDescription>
       </CardHeader>
       <CardContent>
+        {passkey ? <PasskeyLoginOption spaceKey={passkey.spaceKey} onSignedIn={passkey.onSignedIn} disabled={isLoading} className="mb-5" /> : null}
         <form onSubmit={onSubmit} className="space-y-5" aria-busy={isLoading}>
           <FormField label={identifierLabel} required>
             <Input
