@@ -117,13 +117,17 @@ test.describe('Connexion par empreinte ou visage (base simulée)', () => {
     await expect(section.locator('[data-passkey]'), 'cet appareil n’est pas listé parmi les autres').toHaveCount(0);
     expect(server.calls).toEqual(expect.arrayContaining(['POST /registration/options', 'POST /registration/verify', 'PATCH /pk-1']));
     const device = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) || 'null'), DEVICE_KEY);
-    expect(device).toMatchObject({ passkeyId: 'pk-1', userId: account.id });
+    expect(device).toMatchObject({ passkeyId: 'pk-1', userId: account.id, email: account.email });
     await closeDialog(page);
     await signOut(page);
 
-    // Connexion : les deux méthodes au choix ; l'empreinte ouvre l'espace sans mot de passe.
+    // Connexion : la connexion rapide d'abord (compte reconnu, e-mail masqué), le mot de passe à un geste.
     await page.goto('/espace-technicien');
+    await expect(page.locator('[data-passkey-account]')).toHaveText('te•••@exemple.test');
+    await expect(page.getByLabel(/^Mot de passe/)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Utiliser le mot de passe' }).click();
     await expect(page.getByLabel(/^Mot de passe/).first()).toBeVisible();
+    await page.getByRole('button', { name: "Utiliser l'empreinte ou le visage" }).click();
     await page.getByRole('button', { name: PASSKEY_BUTTON }).click();
     await expect(menuOf(page)).toBeVisible();
     expect(server.calls).toEqual(expect.arrayContaining(['POST /authentication/options', 'POST /authentication/verify']));
@@ -175,8 +179,9 @@ test.describe('Connexion par empreinte ou visage (base simulée)', () => {
     const button = page.getByRole('button', { name: PASSKEY_BUTTON });
     await expect(button).toBeVisible();
     await button.click();
-    // Refus du serveur : message lisible, on reste sur l'écran de connexion avec le mot de passe disponible.
+    // Refus du serveur : message lisible, on reste sur l'écran de connexion ; le mot de passe reste possible.
     await expect(page.getByText(/Connexion par empreinte ou visage impossible/).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Utiliser le mot de passe' }).click();
     await expect(page.getByRole('textbox', { name: /^(Email|Identifiant)/ })).toBeVisible();
     expect(backend.signIns).toEqual([]);
     expect(backend.errors).toEqual([]);

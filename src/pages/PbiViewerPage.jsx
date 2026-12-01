@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { useFeature, useClient } from '@/hooks/useFeatureFlags';
 import { t } from '@/i18n/translate';
+import { createPowerBiReportsRepository } from '@/features/powerbi/powerBiReportsRepository';
+import { isPowerBiUrl } from '@/features/powerbi/powerBiReportsModel';
 
 const DEFAULT_URL = 'https://app.powerbi.com/view?r=eyJrIjoiMTMzN2MxNGQtYjcxMy00NWM0LWE3ZGUtMzMxYjA1YWJkMGU0IiwidCI6IjZmNTc4MTczLTJlNGUtNGQ4Ni1hZTU1LWQ2MmFmYTcwYzkyMCIsImMiOjh9';
 
@@ -16,17 +18,14 @@ const PbiViewerPage = () => {
       return;
     }
     document.title = t(`Rapport BI ${client.displayName}`);
-    supabase.from('app_settings').select('value').eq('key', 'powerbi_ccope_url').maybeSingle()
-      .then(({ data }) => {
-        let target = DEFAULT_URL;
-        if (data?.value?.url) {
-          const raw = data.value.url;
-          const clean = raw.trim().startsWith('<')
-            ? (raw.match(/src=["']([^"']+)["']/) || [])[1] || raw
-            : raw;
-          if (clean && clean.includes('powerbi.com')) target = clean;
-        }
-        window.location.replace(target);
+    // ?rapport=<id> : ce rapport ; sinon le premier déclaré (Paramètres → Rapports Power BI).
+    const requested = new URLSearchParams(window.location.search).get('rapport');
+    createPowerBiReportsRepository(supabase).load()
+      .catch(() => [])
+      .then((reports) => {
+        const report = reports.find((item) => item.id === requested) || reports[0];
+        const link = report?.webUrl || report?.iframeUrl;
+        window.location.replace(link && isPowerBiUrl(link) ? link : DEFAULT_URL);
       });
   }, [powerBiEnabled, client.displayName]);
 

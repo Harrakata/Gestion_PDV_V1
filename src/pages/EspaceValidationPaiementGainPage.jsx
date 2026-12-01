@@ -1045,7 +1045,7 @@ const EspaceValidationPaiementGainPage = ({ spaceMode = 'regional' }) => {
           "Cette vue est réservée aux directeurs régionaux disposant d’une région assignée."
         );
       }
-      return <CcopePage fixedRegion={regionalFixedRegion} />;
+      return <CcopePage fixedRegion={regionalFixedRegion} powerBiAudience={spaceMode === 'regional' ? 'directeur-regional' : 'directeur-general'} />;
     }
 
     return renderPaymentSection();

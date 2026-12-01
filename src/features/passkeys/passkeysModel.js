@@ -42,6 +42,13 @@ export function isMobileDevice(nav) {
   return /Macintosh/i.test(ua) && Number(nav?.maxTouchPoints) > 1;
 }
 
+/** E-mail partiellement masqué pour l'écran de connexion (« ab•••@gmail.com »). */
+export function maskEmail(email) {
+  const [local, domain] = String(email || '').split('@');
+  if (!local || !domain) return '';
+  return `${local.slice(0, 2)}•••@${domain}`;
+}
+
 /** Nom lisible de l'appareil (« Windows · Chrome »), proposé à l'enregistrement. */
 export function deviceLabel(userAgent = '') {
   const ua = String(userAgent);

@@ -29,6 +29,7 @@ const PasskeySettingsSection = ({ spaceKey }) => {
   const [available, setAvailable] = useState(null);
   const [passkeys, setPasskeys] = useState([]);
   const [userId, setUserId] = useState(null);
+  const [userEmail, setUserEmail] = useState(null);
   const [busy, setBusy] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
   const [device, setDevice] = useState(() => readDevicePasskey(typeof localStorage !== 'undefined' ? localStorage : null, spaceKey));
@@ -37,6 +38,7 @@ const PasskeySettingsSection = ({ spaceKey }) => {
     try {
       const { data } = await supabase.auth.getUser();
       setUserId(data?.user?.id || null);
+      setUserEmail(data?.user?.email || null);
       setPasskeys(await repository.list());
     } catch (error) {
       reportError(error, { where: 'PasskeySettingsSection' });
@@ -61,7 +63,8 @@ const PasskeySettingsSection = ({ spaceKey }) => {
       const created = await repository.register();
       const label = deviceLabel(navigator.userAgent);
       if (created?.id) await repository.rename(created.id, label).catch(() => {});
-      const value = { passkeyId: created?.id || null, userId, label };
+      // L'e-mail sert à reconnaître le compte sur l'écran de connexion (affiché masqué).
+      const value = { passkeyId: created?.id || null, userId, email: userEmail, label };
       writeDevicePasskey(localStorage, spaceKey, value);
       setDevice(value);
       toast({ title: 'Connexion par empreinte ou visage activée', description: 'À la prochaine connexion, vous pourrez choisir cette méthode sur cet appareil.', className: 'bg-success text-success-foreground' });

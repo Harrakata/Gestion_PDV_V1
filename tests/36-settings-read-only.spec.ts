@@ -99,7 +99,7 @@ test.describe('Profil en écriture', () => {
   test('toutes les actions restent présentes et actives', async ({ page }) => {
     const backend = await open(page, EXPLOITATION_ACCESS_LEVELS.WRITE);
     await openAll(page);
-    for (const name of ['Enregistrer les paramètres de pointage', 'Valider la formule Salaire', 'Valider la formule Rélicat', 'Valider la formule Prime', 'Valider la Pénalité', 'Valider la formule Prélèvements', 'Valider Transport', 'Enregistrer les liens', 'Ajouter un créneau', 'Ajouter Formule', 'Supprimer la formule Transport']) {
+    for (const name of ['Enregistrer les paramètres de pointage', 'Valider la formule Salaire', 'Valider la formule Rélicat', 'Valider la formule Prime', 'Valider la Pénalité', 'Valider la formule Prélèvements', 'Valider Transport', 'Enregistrer les rapports', 'Ajouter un créneau', 'Ajouter Formule', 'Supprimer la formule Transport']) {
       await expect(main(page).getByRole('button', { name, exact: true }), name).toBeEnabled();
     }
     for (const name of ['Enregistrer la langue', 'Enregistrer le mode', 'Importer', 'Valeurs par défaut']) expect(await main(page).getByRole('button', { name }).count(), name).toBeGreaterThanOrEqual(name === 'Enregistrer le mode' ? 0 : 1);

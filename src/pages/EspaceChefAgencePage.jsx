@@ -67,7 +67,7 @@ import {
   normalizeAppSpaceUserProfiles,
 } from '@/lib/exploitationProfiles';
 import { fetchAuthLinkedProfile } from '@/lib/smartAuth';
-import PasskeyLoginOption from '@/components/passkeys/PasskeyLoginOption';
+import { PasskeyBackLink, PasskeyQuickLogin, usePasskeyLogin } from '@/components/passkeys/PasskeyLoginOption';
 
 const loadSpaceUserProfilesSettings = async () => {
   const { data, error } = await readAppSetting(APP_SPACE_USER_PROFILES_SETTINGS_KEY);
@@ -284,6 +284,11 @@ const LoginPageChef = ({ onLogin }) => {
     setIsLoading(false);
   };
 
+  // Connexion rapide (empreinte ou visage) proposée d'abord si activée sur ce téléphone.
+  const quick = usePasskeyLogin('espace-chef-agence', connecterParEmpreinte);
+  const [usePasswordInstead, setUsePasswordInstead] = useState(false);
+  const quickMode = quick.available && !usePasswordInstead && authStep === 'matricule';
+
   const retourMatricule = () => {
     setAuthStep('matricule');
     setChefTrouve(null);
@@ -300,25 +305,30 @@ const LoginPageChef = ({ onLogin }) => {
     >
       <Card variant="elevated" className="w-full max-w-md border-border">
         <CardHeader className="items-center text-center">
-          <div className="mb-1 flex h-12 items-center justify-center text-primary">
-            <ShieldCheck className="h-7 w-7" aria-hidden="true" />
-          </div>
+          {/* Connexion rapide : l'empreinte tient lieu d'illustration, sans étapes. */}
+          {quickMode ? null : (
+            <div className="mb-1 flex h-12 items-center justify-center text-primary">
+              <ShieldCheck className="h-7 w-7" aria-hidden="true" />
+            </div>
+          )}
           <CardTitle className="text-2xl text-primary sm:text-3xl">Accès Espace Chef d'Agence</CardTitle>
           <CardDescription className="text-center">
-            {authStep === 'matricule' ? 'Entrez votre matricule pour commencer' : 'Entrez votre mot de passe'}
+            {quickMode ? 'Connectez-vous avec l’empreinte ou le visage de ce téléphone' : authStep === 'matricule' ? 'Entrez votre matricule pour commencer' : 'Entrez votre mot de passe'}
           </CardDescription>
+          {quickMode ? null : (
           <div className="flex items-center gap-1.5 pt-1" role="progressbar" aria-label="Progression de la connexion" aria-valuemin={1} aria-valuemax={2} aria-valuenow={authStepNumber}>
             {[1, 2].map((step) => (
               <span key={step} className={`h-1.5 w-10 rounded-full ${step <= authStepNumber ? 'bg-primary' : 'bg-muted'}`} />
             ))}
           </div>
+          )}
         </CardHeader>
         <CardContent>
-          {authStep === 'matricule' ? <PasskeyLoginOption spaceKey="espace-chef-agence" onSignedIn={connecterParEmpreinte} disabled={isLoading} className="mb-6" /> : null}
+          {quickMode ? <PasskeyQuickLogin quick={quick} disabled={isLoading} onUsePassword={() => setUsePasswordInstead(true)} /> : null}
           {/* ÉTAPE 1: SAISIE DU MATRICULE */}
-          {authStep === 'matricule' && (
+          {authStep === 'matricule' && !quickMode && (
             <form onSubmit={verifierMatricule} className="space-y-6">
-            <FormField id="matricule-chef" label="Identifiant" required>
+            <FormField id="matricule-chef" label="Identifiant" required inline>
               <Input
                 type="text"
                 placeholder="Matricule ou email"
@@ -331,13 +341,13 @@ const LoginPageChef = ({ onLogin }) => {
             </FormField>
               <Button
                 type="submit"
-                size="touch"
-                className="w-full"
+                className="mx-auto flex w-fit min-w-40 px-8"
                 disabled={isLoading}
               >
                 {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                 {isLoading ? 'Vérification...' : 'Continuer'}
               </Button>
+              {quick.available ? <PasskeyBackLink onClick={() => setUsePasswordInstead(false)} /> : null}
             </form>
           )}
 
@@ -354,7 +364,7 @@ const LoginPageChef = ({ onLogin }) => {
                   </AvatarFallback>
                 </Avatar>
               </div>
-            <FormField id="password-chef" label="Mot de passe" required>
+            <FormField id="password-chef" label="Mot de passe" required inline>
               <PasswordInput
                 placeholder="Votre mot de passe"
                 value={password}
@@ -375,10 +385,9 @@ const LoginPageChef = ({ onLogin }) => {
                 </Button>
                 <Button
                   type="submit"
-                  size="touch"
                   disabled={isLoading}
                 >
-                  {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-5 w-5" />}
+                  {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
               {isLoading ? 'Connexion...' : 'Se connecter'}
             </Button>
               </FormActions>
