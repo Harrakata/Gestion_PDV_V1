@@ -52,7 +52,7 @@ test.describe('Accueil & navigation publique', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByRole('button', { name: /navigation rapide|rechercher dans la navigation|recherche globale/i })).toHaveCount(0);
     await page.getByRole('button', { name: 'Ouvrir le menu', exact: true }).click();
-    await expect(page.getByRole('menuitem', { name: 'Espace Exploitation', exact: true })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Exploitation', exact: true })).toBeVisible();
     await assertNoCrash(page);
   });
 

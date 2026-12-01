@@ -188,7 +188,7 @@ const LoginPageGuichetiere = ({ onLogin }) => {
     >
       <SpaceLoginCard
         title="Accès Espace Guichetière"
-        description="Connectez-vous avec votre email ou votre matricule."
+        description="Email ou matricule."
         icon={<ShieldCheck />}
         identifier={identifier}
         onIdentifierChange={setIdentifier}

@@ -40,7 +40,7 @@ const openPointage = async (page: Page, mode: string, face: { resultat: string |
   const backend = await simulateBackend(page, { accounts: [chefAccount], tables: baseTables(mode, enabled) });
   await page.goto('/pointage');
   await page.locator('#matricule').fill('G1');
-  await page.getByRole('button', { name: /Vérifier Matricule/ }).click();
+  await page.getByRole('button', { name: /^Vérifier/ }).click();
   return backend;
 };
 const step = (page: Page) => page.locator('[data-face-step]');
@@ -119,7 +119,7 @@ test.describe('Vérification du visage au pointage', () => {
     await page.addInitScript((auth) => localStorage.setItem('pmuChefAuth', auth), JSON.stringify({ isAuthenticated: true, chefInfo: { nomAgence: 'Gombe', nomChef: 'Issa Traoré', matricule: 'C1', id: 12 } }));
     await page.goto('/pointage');
     await page.locator('#matricule').fill('G1');
-    await page.getByRole('button', { name: /Vérifier Matricule/ }).click();
+    await page.getByRole('button', { name: /^Vérifier/ }).click();
     await expect(step(page).locator('[data-face-result="indisponible"]')).toContainText('photo de profil');
     await expect(step(page).getByRole('button', { name: /Lancer la vérification/ })).toHaveCount(0);
     await step(page).getByRole('button', { name: /Continuer \(pointage à vérifier\)/ }).click();

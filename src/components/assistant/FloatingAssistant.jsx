@@ -53,11 +53,15 @@ export default function FloatingAssistant() {
   }, [identity]);
 
   const request = useCallback((body, signal) => requestAssistant(client, body, signal), [client]);
+  // Seulement dans un espace, pour une personne connectée qui ne l'a pas masqué (Profil →
+  // Préférences) : jamais sur l'accueil, les écrans de connexion ni les pages publiques.
   if (
     import.meta.env.VITE_ASSISTANT_ENABLED === 'false'
     || isHomePage
+    || !space
     || !authResolved
-    || (identity && !visible)
+    || !identity
+    || !visible
   ) return null;
   return <AssistantPanel key={`${space || 'public'}:${identity || 'guest'}`} space={space}
     currentTab={location.pathname.split('/')[2] || ''} authenticated={Boolean(identity)} identity={identity}

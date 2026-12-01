@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { describeError } from '@/lib/errors';
 import { isMobileDevice, maskEmail, passkeyErrorMessage, readDevicePasskey } from '@/features/passkeys/passkeysModel';
 import { createPasskeysRepository, isPasskeyAvailable } from '@/features/passkeys/passkeysRepository';
+import { LOGIN_BUTTON_CLASS } from '@/lib/loginStyles';
 
 /**
  * Connexion par empreinte ou visage sur l'écran de connexion d'un espace : disponible si la
@@ -48,46 +49,33 @@ export function usePasskeyLogin(spaceKey, onSignedIn) {
   return { available: Boolean(enabled && device && deviceReady), busy, email: device?.email || null, signIn };
 }
 
-/** Bloc « Connexion rapide » : la méthode activée sur ce téléphone, le mot de passe à un geste. */
+/**
+ * Connexion rapide : « Se connecter » (empreinte ou visage) et, en dessous, l'alternative du mot de
+ * passe, au même gabarit. Le compte reconnu (e-mail masqué) est rappelé s'il est connu.
+ */
 export function PasskeyQuickLogin({ quick, disabled = false, onUsePassword }) {
   const busy = quick.busy;
   return (
-    <div className="space-y-4 text-center" data-passkey-login>
-      <button
-        type="button"
-        onClick={quick.signIn}
-        disabled={disabled || busy}
-        // Doublon visuel du bouton principal : ignoré au clavier et par les lecteurs d'écran.
-        tabIndex={-1}
-        aria-hidden="true"
-        className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border-2 border-primary/30 text-primary transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-      >
-        {busy ? <Loader2 className="h-7 w-7 animate-spin" aria-hidden="true" /> : <Fingerprint className="h-8 w-8" aria-hidden="true" />}
-      </button>
-      <div className="space-y-0.5">
-        <p className="font-semibold text-foreground">Connexion rapide</p>
-        <p className="text-sm text-muted-foreground" translate="no" data-passkey-account>{quick.email ? maskEmail(quick.email) : null}</p>
-      </div>
-      <Button type="button" className="mx-auto flex w-fit min-w-40 px-8" onClick={quick.signIn} disabled={disabled || busy} aria-label="Se connecter avec l'empreinte ou le visage">
-        <Fingerprint className="h-4 w-4" aria-hidden="true" />
+    <div className="space-y-3 text-center" data-passkey-login>
+      {quick.email ? <p className="text-sm text-muted-foreground" translate="no" data-passkey-account>{maskEmail(quick.email)}</p> : null}
+      <Button type="button" className={LOGIN_BUTTON_CLASS} onClick={quick.signIn} disabled={disabled || busy} aria-label="Se connecter avec l'empreinte ou le visage">
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Fingerprint className="h-4 w-4" aria-hidden="true" />}
         Se connecter
       </Button>
-      <button type="button" onClick={onUsePassword} className="inline-flex items-center gap-1.5 rounded text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <Button type="button" variant="outline" className={LOGIN_BUTTON_CLASS} onClick={onUsePassword} disabled={busy}>
         <KeyRound className="h-4 w-4" aria-hidden="true" />
         Utiliser le mot de passe
-      </button>
+      </Button>
     </div>
   );
 }
 
-/** Lien de retour vers la connexion rapide, sous le formulaire du mot de passe. */
+/** Retour à la connexion rapide, sous le bouton du formulaire, au même gabarit. */
 export function PasskeyBackLink({ onClick }) {
   return (
-    <div className="pt-1 text-center">
-      <button type="button" onClick={onClick} className="inline-flex items-center gap-1.5 rounded text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <Fingerprint className="h-4 w-4" aria-hidden="true" />
-        Utiliser l'empreinte ou le visage
-      </button>
-    </div>
+    <Button type="button" variant="outline" className={LOGIN_BUTTON_CLASS} onClick={onClick}>
+      <Fingerprint className="h-4 w-4" aria-hidden="true" />
+      Utiliser l'empreinte ou le visage
+    </Button>
   );
 }

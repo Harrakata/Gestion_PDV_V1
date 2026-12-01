@@ -133,7 +133,7 @@ const LoginPage = ({ onLogin }) => {
     <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="flex items-center justify-center min-h-[calc(100vh-200px)]">
       <SpaceLoginCard
         title="Espace Chef de secteur"
-        description="Connectez-vous avec votre email ou votre matricule."
+        description="Email ou matricule."
         icon={<ListTree />}
         identifier={identifier}
         onIdentifierChange={setIdentifier}

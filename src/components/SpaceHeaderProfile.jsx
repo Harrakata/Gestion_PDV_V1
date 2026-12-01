@@ -11,11 +11,11 @@ export default function SpaceHeaderProfile({ photoUrl, initials, name, role, act
           <img
             src={photoUrl}
             alt=""
-            className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-primary/20"
+            className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-primary ring-offset-2 ring-offset-card"
           />
         ) : (
           <span
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-bold text-primary"
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-bold text-primary ring-2 ring-primary ring-offset-2 ring-offset-card"
             aria-hidden="true"
           >
             {(initials || '?').slice(0, 2).toUpperCase()}

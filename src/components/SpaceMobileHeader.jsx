@@ -19,10 +19,10 @@ export default function SpaceMobileHeader({ photoUrl, initials, name, role, acti
     <div className="app-space-mobile-header md:hidden">
       <div className="space-mobile-header-bar flex items-center gap-2.5">
         {photoUrl ? (
-          <img src={photoUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover ring-1 ring-primary/20" />
+          <img src={photoUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover ring-2 ring-primary ring-offset-2 ring-offset-card" />
         ) : (
           <span
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary ring-2 ring-primary ring-offset-2 ring-offset-card"
             aria-hidden="true"
           >
             {(initials || '?').slice(0, 2).toUpperCase()}
@@ -49,7 +49,7 @@ export default function SpaceMobileHeader({ photoUrl, initials, name, role, acti
             aria-label={menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
             aria-expanded={menuOpen}
             aria-controls={menuId}
-            className="app-space-header-toggle inline-flex items-center justify-center"
+            className="app-space-header-toggle app-menu-toggle inline-flex items-center justify-center"
           >
             {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>

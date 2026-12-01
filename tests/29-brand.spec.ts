@@ -119,7 +119,7 @@ test('tiroir du téléphone : logo et nom du client en tête, entiers, et retour
   await expect(brand).toBeHidden();
   await page.locator('.mobile-tabbar').getByRole('button', { name: /Ouvrir le menu/ }).click();
   await expect(brand).toBeVisible();
-  for (const text of ['SONAL', 'Espace Guichetière']) {
+  for (const text of ['SONAL', 'Guichetière']) {
     const line = brand.getByText(text, { exact: true });
     await expect(line).toBeVisible();
     expect(await line.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);

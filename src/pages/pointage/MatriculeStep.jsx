@@ -1,38 +1,35 @@
-
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { FormField } from '@/components/ui/form-field';
 import { CardTitle } from '@/components/ui/card';
 import { UserCheck } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { LOGIN_BUTTON_CLASS, LOGIN_FIELD_CLASS, LOGIN_INPUT_CLASS } from '@/lib/loginStyles';
 
+// Même gabarit que les écrans de connexion : champ compact, bouton centré (cf. lib/loginStyles).
 const MatriculeStep = ({ matricule, setMatricule, onSubmit, isLoading }) => {
   return (
-    <motion.div 
-      initial={{ opacity: 0, x: -50 }} 
-      animate={{ opacity: 1, x: 0 }} 
-      exit={{ opacity: 0, x: 50 }} 
-      className="space-y-6"
+    <motion.div
+      initial={{ opacity: 0, x: -50 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: 50 }}
+      className="space-y-4"
     >
-      <CardTitle className="text-2xl font-semibold text-center text-primary">Étape 1: Identification</CardTitle>
-      <div>
-        <Label htmlFor="matricule" className="text-lg">Matricule de la Guichetière</Label>
-        <Input 
-          id="matricule" 
-          type="text" 
-          value={matricule} 
-          onChange={(e) => setMatricule(e.target.value)} 
-          placeholder="Entrez votre matricule" 
-          className="mt-2 text-lg p-4" 
+      <CardTitle className="text-center text-primary">Étape 1 : Identification</CardTitle>
+      <FormField id="matricule" label="Matricule de la guichetière" inline className={LOGIN_FIELD_CLASS}>
+        <Input
+          type="text"
+          className={LOGIN_INPUT_CLASS}
+          value={matricule}
+          onChange={(e) => setMatricule(e.target.value)}
+          onKeyDown={(event) => { if (event.key === 'Enter' && !isLoading) onSubmit(); }}
           disabled={isLoading}
+          autoComplete="off"
         />
-      </div>
-      <Button 
-        onClick={onSubmit} 
-        className="w-full text-lg py-6 bg-primary hover:bg-primary/90 text-primary-foreground"
-        disabled={isLoading}
-      >
-        {isLoading ? 'Vérification...' : 'Vérifier Matricule'} <UserCheck className="ml-2 h-5 w-5" />
+      </FormField>
+      <Button onClick={onSubmit} className={LOGIN_BUTTON_CLASS} disabled={isLoading}>
+        <UserCheck className="h-4 w-4" aria-hidden="true" />
+        {isLoading ? 'Vérification…' : 'Vérifier'}
       </Button>
     </motion.div>
   );

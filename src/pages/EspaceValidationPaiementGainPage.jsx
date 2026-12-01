@@ -77,7 +77,7 @@ const SPACE_CONFIGS = {
   regional: {
     storageKey: 'pmuValidationGainAuth',
     spaceTitle: 'Espace Directeur régional',
-    loginDescription: 'Connectez-vous avec le profil directeur régional créé dans l’espace Exploitation.',
+    loginDescription: 'Identifiez-vous pour continuer.',
     expectedFunction: VALIDATOR_FUNCTIONS.REGIONAL,
     fallbackInitials: 'DR',
     roleLabel: 'Directeur régional',
@@ -85,7 +85,7 @@ const SPACE_CONFIGS = {
   general: {
     storageKey: 'pmuDirecteurGeneralAuth',
     spaceTitle: 'Espace Directeur général',
-    loginDescription: 'Connectez-vous avec le profil directeur général créé dans l’espace Exploitation.',
+    loginDescription: 'Identifiez-vous pour continuer.',
     expectedFunction: VALIDATOR_FUNCTIONS.GENERAL,
     fallbackInitials: 'DG',
     roleLabel: 'Directeur général',

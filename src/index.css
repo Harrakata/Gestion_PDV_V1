@@ -492,6 +492,30 @@ aside,
   box-shadow: 0 1px 0 rgb(226 232 240 / 0.8);
 }
 
+/* ── Écrans de connexion ───────────────────────────────────────────────────
+   Carte de connexion (data-login-card, cf. src/lib/loginStyles.js) : champs et boutons compacts,
+   y compris sur téléphone (hauteur minimale des contrôles abaissée dans cette carte seulement). */
+/* Champ du mot de passe seulement : 32 px de haut, y compris sur téléphone. */
+[data-login-card] .password-field {
+  --mobile-control-h: 2rem;
+  --field-h: 2rem; /* calculée à la racine : à redonner ici aussi */
+}
+
+/* Texte à 16 px sur téléphone (pas de zoom à la saisie) : marges réduites pour tenir en 32 px. */
+[data-login-card] .password-field input {
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+}
+
+/* ── Bouton du menu (téléphone) : fond de la couleur principale du thème, icône claire. ── */
+.app-top-header button.app-menu-toggle,
+.app-space-mobile-header .space-header-actions button.app-menu-toggle,
+button.app-menu-toggle {
+  border-color: transparent !important;
+  background: hsl(var(--primary)) !important;
+  color: hsl(var(--primary-foreground)) !important;
+}
+
 /* ── Étiquettes dans les tables ─────────────────────────────────────────────
    Dans une cellule, badges de statut et étiquettes arrondies (espace, action, type…) n'ont ni
    fond ni cadre : texte coloré seul (la pastille de couleur des statuts reste). Ne visent que
@@ -1940,13 +1964,13 @@ html {
   }
 
   /* En-tête de page : garde une taille de titre supérieure. */
-  #main-content .text-card-foreground:first-child:not(.text-card-foreground *):not([role="tabpanel"] *) :is(h1, h2, h3):not(.text-card-foreground .text-card-foreground *) {
+  #main-content .text-card-foreground:first-child:not(.text-card-foreground *):not([role="tabpanel"] *):not([data-login-card]) :is(h1, h2, h3):not(.text-card-foreground .text-card-foreground *) {
     font-size: 1rem !important;
     line-height: 1.35rem !important;
     font-weight: 700 !important;
   }
 
-  #main-content .text-card-foreground:first-child:not(.text-card-foreground *):not([role="tabpanel"] *) :is(h1, h2, h3):not(.text-card-foreground .text-card-foreground *) > svg {
+  #main-content .text-card-foreground:first-child:not(.text-card-foreground *):not([role="tabpanel"] *):not([data-login-card]) :is(h1, h2, h3):not(.text-card-foreground .text-card-foreground *) > svg {
     width: 1.125rem !important;
     height: 1.125rem !important;
   }
@@ -2238,12 +2262,12 @@ html {
     height: 1.25rem !important;
   }
 
-  #main-content .text-card-foreground:first-child:not(.text-card-foreground *):not([role="tabpanel"] *) :is(h1, h2, h3):not(.text-card-foreground .text-card-foreground *) {
+  #main-content .text-card-foreground:first-child:not(.text-card-foreground *):not([role="tabpanel"] *):not([data-login-card]) :is(h1, h2, h3):not(.text-card-foreground .text-card-foreground *) {
     font-size: 1.5rem !important;
     line-height: 2rem !important;
   }
 
-  #main-content .text-card-foreground:first-child:not(.text-card-foreground *):not([role="tabpanel"] *) :is(h1, h2, h3):not(.text-card-foreground .text-card-foreground *) > svg {
+  #main-content .text-card-foreground:first-child:not(.text-card-foreground *):not([role="tabpanel"] *):not([data-login-card]) :is(h1, h2, h3):not(.text-card-foreground .text-card-foreground *) > svg {
     width: 1.5rem !important;
     height: 1.5rem !important;
   }

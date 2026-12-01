@@ -142,7 +142,9 @@ const PointagePage = () => {
 
 
   return (
-    <div className="space-y-6">
+    // Marge latérale qui grandit avec l'écran (3 % de la largeur, entre 0 et 2,5 rem) et largeur
+    // maximale : les cartes ne collent pas aux bords sur téléphone ni ne s'étirent sur grand écran.
+    <div className="mx-auto w-full max-w-6xl space-y-6 px-[clamp(0rem,3vw,2.5rem)]">
       {isSessionExpired && isChefAgenceLoggedIn && (
         <motion.div
           initial={{ opacity: 0, y: -20 }}

@@ -130,13 +130,13 @@ const Layout = () => {
   ];
 
   const dropdownLinks = [
-      { to: '/espace-exploitation', label: 'Espace Exploitation', icon: <Briefcase className="mr-2 h-4 w-4" /> },
-      { to: '/espace-chef-agence', label: "Espace Chef d'agence", icon: <Users className="mr-2 h-4 w-4" />, featureKey: 'espace-chef-agence' },
-      { to: '/espace-chef-secteur', label: 'Espace Chef de secteur', icon: <Users className="mr-2 h-4 w-4" />, featureKey: 'espace-chef-secteur', requiresSecteur: true },
-      { to: '/espace-guichetiere', label: 'Espace Guichetière', icon: <User className="mr-2 h-4 w-4" />, featureKey: 'espace-guichetiere' },
-      { to: '/espace-validation-paiement-gain', label: 'Espace Directeur régional', icon: <ShieldCheck className="mr-2 h-4 w-4" />, featureKey: 'espace-directeur-regional' },
-      { to: '/espace-directeur-general', label: 'Espace Directeur général', icon: <ShieldCheck className="mr-2 h-4 w-4" />, featureKey: 'espace-directeur-general' },
-      { to: '/espace-technicien', label: 'Espace Technicien', icon: <Wrench className="mr-2 h-4 w-4" />, featureKey: 'espace-technicien' },
+      { to: '/espace-exploitation', label: 'Exploitation', icon: <Briefcase className="mr-2 h-4 w-4" /> },
+      { to: '/espace-chef-agence', label: "Chef d'agence", icon: <Users className="mr-2 h-4 w-4" />, featureKey: 'espace-chef-agence' },
+      { to: '/espace-chef-secteur', label: 'Chef de secteur', icon: <Users className="mr-2 h-4 w-4" />, featureKey: 'espace-chef-secteur', requiresSecteur: true },
+      { to: '/espace-guichetiere', label: 'Guichetière', icon: <User className="mr-2 h-4 w-4" />, featureKey: 'espace-guichetiere' },
+      { to: '/espace-validation-paiement-gain', label: 'Directeur régional', icon: <ShieldCheck className="mr-2 h-4 w-4" />, featureKey: 'espace-directeur-regional' },
+      { to: '/espace-directeur-general', label: 'Directeur général', icon: <ShieldCheck className="mr-2 h-4 w-4" />, featureKey: 'espace-directeur-general' },
+      { to: '/espace-technicien', label: 'Technicien', icon: <Wrench className="mr-2 h-4 w-4" />, featureKey: 'espace-technicien' },
   ];
 
   const availableDropdownLinks = dropdownLinks.filter(
@@ -319,7 +319,7 @@ const Layout = () => {
             <OfflineSyncIndicator enabled={spaceFunctionalities.offline_mode === true} />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button aria-label="Ouvrir le menu" className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                <button aria-label="Ouvrir le menu" className="app-menu-toggle inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
                   <Menu className="h-4 w-4" />
                 </button>
               </DropdownMenuTrigger>

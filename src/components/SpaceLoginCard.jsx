@@ -6,6 +6,9 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { PasskeyBackLink, PasskeyQuickLogin, usePasskeyLogin } from '@/components/passkeys/PasskeyLoginOption';
+import {
+  LOGIN_BUTTON_CLASS, LOGIN_CARD_CLASS, LOGIN_CONTENT_CLASS, LOGIN_FIELD_CLASS, LOGIN_HEADER_CLASS, LOGIN_PASSWORD_FIELD_CLASS, LOGIN_INPUT_CLASS, LOGIN_TITLE_ROW_CLASS,
+} from '@/lib/loginStyles';
 
 /**
  * Formulaire d’accès commun à tous les espaces applicatifs.
@@ -32,24 +35,22 @@ export default function SpaceLoginCard({
   const [usePasswordInstead, setUsePasswordInstead] = useState(false);
   const quickMode = quick.available && !usePasswordInstead;
   return (
-    <Card variant="elevated" className="w-full max-w-md border-border">
-      <CardHeader className="items-center text-center">
-        {/* Connexion rapide : l'empreinte tient lieu d'illustration. */}
-        {quickMode ? null : (
-          <div className="mb-1 flex h-12 items-center justify-center text-primary">
-            {React.isValidElement(icon) ? React.cloneElement(icon, { className: 'h-7 w-7', 'aria-hidden': true }) : <LogIn className="h-7 w-7" />}
-          </div>
-        )}
-        <CardTitle className="text-2xl text-primary sm:text-3xl">{title}</CardTitle>
-        <CardDescription className="max-w-sm">{description}</CardDescription>
+    <Card variant="elevated" className={LOGIN_CARD_CLASS} data-login-card>
+      <CardHeader className={LOGIN_HEADER_CLASS}>
+        <div className={LOGIN_TITLE_ROW_CLASS}>
+          {React.isValidElement(icon) ? React.cloneElement(icon, { className: 'h-6 w-6 shrink-0', 'aria-hidden': true }) : <LogIn className="h-6 w-6 shrink-0" />}
+          <CardTitle className="text-primary">{title}</CardTitle>
+        </div>
+        <CardDescription>{description}</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className={LOGIN_CONTENT_CLASS}>
         {quickMode ? (
           <PasskeyQuickLogin quick={quick} disabled={isLoading} onUsePassword={() => setUsePasswordInstead(true)} />
         ) : (
-        <form onSubmit={onSubmit} className="space-y-5" aria-busy={isLoading}>
-          <FormField label={identifierLabel} required inline>
-            <Input
+        <form onSubmit={onSubmit} className="space-y-3" aria-busy={isLoading}>
+          {/* Champs centrés et resserrés, comme les boutons. */}
+          <FormField label={identifierLabel} required inline className={LOGIN_FIELD_CLASS}>
+            <Input className={LOGIN_INPUT_CLASS}
               type={identifierType}
               value={identifier}
               onChange={(event) => onIdentifierChange(event.target.value)}
@@ -60,8 +61,8 @@ export default function SpaceLoginCard({
               spellCheck={false}
             />
           </FormField>
-          <FormField label="Mot de passe" required inline>
-            <PasswordInput
+          <FormField label="Mot de passe" required inline className={LOGIN_PASSWORD_FIELD_CLASS}>
+            <PasswordInput className={LOGIN_INPUT_CLASS}
               value={password}
               onChange={(event) => onPasswordChange(event.target.value)}
               placeholder="••••••••"
@@ -69,10 +70,13 @@ export default function SpaceLoginCard({
               autoComplete="current-password"
             />
           </FormField>
-          <Button type="submit" className="mx-auto flex w-fit min-w-40 px-8" disabled={isLoading}>
-            {isLoading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <LogIn className="h-4 w-4" aria-hidden="true" />}
-            {isLoading ? 'Connexion…' : 'Se connecter'}
-          </Button>
+          <div className="space-y-3">
+            <Button type="submit" className={LOGIN_BUTTON_CLASS} disabled={isLoading}>
+              {isLoading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <LogIn className="h-4 w-4" aria-hidden="true" />}
+              {isLoading ? 'Connexion…' : 'Se connecter'}
+            </Button>
+            {quick.available ? <PasskeyBackLink onClick={() => setUsePasswordInstead(false)} /> : null}
+          </div>
           {onForgotPassword ? (
             <div className="text-center">
               <button type="button" onClick={onForgotPassword} className="rounded text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -80,7 +84,6 @@ export default function SpaceLoginCard({
               </button>
             </div>
           ) : null}
-          {quick.available ? <PasskeyBackLink onClick={() => setUsePasswordInstead(false)} /> : null}
         </form>
         )}
       </CardContent>

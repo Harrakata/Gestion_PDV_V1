@@ -36,7 +36,6 @@ const CHEF_AGENCE_TAB_LABELS = {
 import { motion } from 'framer-motion';
 import { Input } from '@/components/ui/input';
 import { FormField } from '@/components/ui/form-field';
-import { FormActions } from '@/components/ui/form-actions';
 import { PasswordInput } from '@/components/ui/password-input';
 import { useToast } from '@/components/ui/use-toast';
 import { publicSupabase, supabase } from '@/lib/supabaseClient';
@@ -68,6 +67,9 @@ import {
 } from '@/lib/exploitationProfiles';
 import { fetchAuthLinkedProfile } from '@/lib/smartAuth';
 import { PasskeyBackLink, PasskeyQuickLogin, usePasskeyLogin } from '@/components/passkeys/PasskeyLoginOption';
+import {
+  LOGIN_BUTTON_CLASS, LOGIN_CARD_CLASS, LOGIN_CONTENT_CLASS, LOGIN_FIELD_CLASS, LOGIN_HEADER_CLASS, LOGIN_PASSWORD_FIELD_CLASS, LOGIN_INPUT_CLASS, LOGIN_TITLE_ROW_CLASS,
+} from '@/lib/loginStyles';
 
 const loadSpaceUserProfilesSettings = async () => {
   const { data, error } = await readAppSetting(APP_SPACE_USER_PROFILES_SETTINGS_KEY);
@@ -303,17 +305,14 @@ const LoginPageChef = ({ onLogin }) => {
       animate={{ opacity: 1, scale: 1 }}
       className="flex items-center justify-center min-h-[calc(100vh-200px)]"
     >
-      <Card variant="elevated" className="w-full max-w-md border-border">
-        <CardHeader className="items-center text-center">
-          {/* Connexion rapide : l'empreinte tient lieu d'illustration, sans étapes. */}
-          {quickMode ? null : (
-            <div className="mb-1 flex h-12 items-center justify-center text-primary">
-              <ShieldCheck className="h-7 w-7" aria-hidden="true" />
-            </div>
-          )}
-          <CardTitle className="text-2xl text-primary sm:text-3xl">Accès Espace Chef d'Agence</CardTitle>
+      <Card variant="elevated" className={LOGIN_CARD_CLASS} data-login-card>
+        <CardHeader className={LOGIN_HEADER_CLASS}>
+          <div className={LOGIN_TITLE_ROW_CLASS}>
+            <ShieldCheck className="h-6 w-6 shrink-0" aria-hidden="true" />
+            <CardTitle className="text-primary">Accès Espace Chef d'Agence</CardTitle>
+          </div>
           <CardDescription className="text-center">
-            {quickMode ? 'Connectez-vous avec l’empreinte ou le visage de ce téléphone' : authStep === 'matricule' ? 'Entrez votre matricule pour commencer' : 'Entrez votre mot de passe'}
+            {quickMode ? 'Empreinte ou visage.' : authStep === 'matricule' ? 'Votre matricule.' : 'Votre mot de passe.'}
           </CardDescription>
           {quickMode ? null : (
           <div className="flex items-center gap-1.5 pt-1" role="progressbar" aria-label="Progression de la connexion" aria-valuemin={1} aria-valuemax={2} aria-valuenow={authStepNumber}>
@@ -323,13 +322,13 @@ const LoginPageChef = ({ onLogin }) => {
           </div>
           )}
         </CardHeader>
-        <CardContent>
+        <CardContent className={LOGIN_CONTENT_CLASS}>
           {quickMode ? <PasskeyQuickLogin quick={quick} disabled={isLoading} onUsePassword={() => setUsePasswordInstead(true)} /> : null}
           {/* ÉTAPE 1: SAISIE DU MATRICULE */}
           {authStep === 'matricule' && !quickMode && (
-            <form onSubmit={verifierMatricule} className="space-y-6">
-            <FormField id="matricule-chef" label="Identifiant" required inline>
-              <Input
+            <form onSubmit={verifierMatricule} className="space-y-3">
+            <FormField id="matricule-chef" label="Identifiant" required inline className={LOGIN_FIELD_CLASS}>
+              <Input className={LOGIN_INPUT_CLASS}
                 type="text"
                 placeholder="Matricule ou email"
                 value={matricule}
@@ -339,23 +338,25 @@ const LoginPageChef = ({ onLogin }) => {
                 autoComplete="username"
               />
             </FormField>
-              <Button
-                type="submit"
-                className="mx-auto flex w-fit min-w-40 px-8"
-                disabled={isLoading}
-              >
-                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                {isLoading ? 'Vérification...' : 'Continuer'}
-              </Button>
-              {quick.available ? <PasskeyBackLink onClick={() => setUsePasswordInstead(false)} /> : null}
+              <div className="space-y-3">
+                <Button
+                  type="submit"
+                  className={LOGIN_BUTTON_CLASS}
+                  disabled={isLoading}
+                >
+                  {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                  {isLoading ? 'Vérification...' : 'Continuer'}
+                </Button>
+                {quick.available ? <PasskeyBackLink onClick={() => setUsePasswordInstead(false)} /> : null}
+              </div>
             </form>
           )}
 
           {/* ÉTAPE 2: MOT DE PASSE */}
           {authStep === 'password' && chefTrouve && (
-            <form onSubmit={authentifierParMotDePasse} className="space-y-6">
-              <div className="flex items-center justify-center mb-4">
-                <Avatar className="h-16 w-16 border-2 border-primary">
+            <form onSubmit={authentifierParMotDePasse} className="space-y-3">
+              <div className="flex items-center justify-center">
+                <Avatar className="h-12 w-12 border-2 border-primary">
                   {chefTrouve.photo_url ? (
                     <AvatarImage src={chefTrouve.photo_url} alt={`${chefTrouve.prenom} ${chefTrouve.nom}`} />
                   ) : null}
@@ -364,8 +365,8 @@ const LoginPageChef = ({ onLogin }) => {
                   </AvatarFallback>
                 </Avatar>
               </div>
-            <FormField id="password-chef" label="Mot de passe" required inline>
-              <PasswordInput
+            <FormField id="password-chef" label="Mot de passe" required inline className={LOGIN_PASSWORD_FIELD_CLASS}>
+              <PasswordInput className={LOGIN_INPUT_CLASS}
                 placeholder="Votre mot de passe"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -374,23 +375,16 @@ const LoginPageChef = ({ onLogin }) => {
                 autoFocus
               />
             </FormField>
-              <FormActions>
-                <Button
-                  type="button"
-                  onClick={retourMatricule}
-                  variant="outline"
-                  disabled={isLoading}
-                >
+              {/* Même gabarit que les autres écrans de connexion : principal plein, retour en contour. */}
+              <div className="space-y-3">
+                <Button type="submit" className={LOGIN_BUTTON_CLASS} disabled={isLoading}>
+                  {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
+                  {isLoading ? 'Connexion...' : 'Se connecter'}
+                </Button>
+                <Button type="button" onClick={retourMatricule} variant="outline" className={LOGIN_BUTTON_CLASS} disabled={isLoading}>
                   Retour
                 </Button>
-                <Button
-                  type="submit"
-                  disabled={isLoading}
-                >
-                  {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
-              {isLoading ? 'Connexion...' : 'Se connecter'}
-            </Button>
-              </FormActions>
+              </div>
               <div className="text-center">
                 <button type="button" onClick={() => setIsForgotOpen(true)} className="text-sm font-medium text-primary hover:underline">
                   Mot de passe oublié ?

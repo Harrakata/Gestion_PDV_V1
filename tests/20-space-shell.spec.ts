@@ -16,7 +16,7 @@ test('le bureau aligne la marque et le menu dans une seule carte', async ({ page
   const topBar = page.locator('.app-top-header > div');
   await expect(page.getByRole('heading', { name: 'Mon planning', level: 1 })).toBeVisible();
   await expect(sidebar).toHaveCount(1);
-  await expect(sidebar.getByText('Espace Guichetière')).toBeVisible();
+  await expect(sidebar.getByText('Guichetière', { exact: true })).toBeVisible();
   await expect(sidebar.getByRole('button', { name: 'Profil' })).toBeVisible();
   await expect(page.getByRole('main')).toHaveCount(1);
   const cardRect = (await sidebar.boundingBox())!;
@@ -32,7 +32,7 @@ test('la recherche masque les destinations désactivées et le menu reste actif 
   await search.fill('rapports');
   await search.press('Enter');
   await expect(page.getByRole('heading', { name: 'Une erreur est survenue' })).toBeVisible();
-  const menu = page.getByRole('navigation', { name: /Menu · Espace Guichetière/ });
+  const menu = page.getByRole('navigation', { name: /Menu · Guichetière/ });
   await expect(menu.getByRole('button', { name: 'Mes rapports' })).toHaveAttribute('aria-current', 'page');
   await menu.getByRole('button', { name: 'Mon planning' }).click();
   await expect(page.getByRole('heading', { name: 'Mon planning', level: 1 })).toBeVisible();
@@ -45,7 +45,7 @@ test('la recherche masque les destinations désactivées et le menu reste actif 
 test('le tiroir mobile ouvre le même menu et se referme après une sélection', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const toggle = page.getByRole('button', { name: 'Ouvrir le menu de l’espace' });
-  const menu = page.getByRole('navigation', { name: /Menu · Espace Guichetière/ });
+  const menu = page.getByRole('navigation', { name: /Menu · Guichetière/ });
   await expect(menu).toBeHidden();
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');

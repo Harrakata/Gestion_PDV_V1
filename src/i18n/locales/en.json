@@ -6044,7 +6044,15 @@
   "Garder le rapport dans l'application": "Keep the report in the app",
   "Masque le lien « Microsoft Power BI » et le partage de la barre Power BI ; le rapport ne s'ouvre pas ailleurs. La navigation entre les pages reste possible.": "Hides the “Microsoft Power BI” link and sharing in the Power BI bar; the report cannot be opened elsewhere. Page navigation remains available.",
   "Indisponible tant que le rapport reste dans l’application.": "Unavailable while the report is kept in the app.",
-  "Plein écran": "Full screen"
+  "Plein écran": "Full screen",
+  "Identifiez-vous pour continuer.": "Sign in to continue.",
+  "Email ou matricule.": "Email or staff ID.",
+  "Empreinte ou visage.": "Fingerprint or face.",
+  "Votre matricule.": "Your staff ID.",
+  "Votre mot de passe.": "Your password.",
+  "Étape 1 : Identification": "Step 1: Identification",
+  "Matricule de la guichetière": "Cashier staff ID",
+  "Vérifier": "Check"
  },
  "patterns": {
   "— zone {}": "— zone {0}",

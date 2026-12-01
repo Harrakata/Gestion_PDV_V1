@@ -109,7 +109,6 @@ export default function SpaceHeaderSearch({ items, enableDataSearch = false, aut
           aria-activedescendant={open && highlightedIndex >= 0 ? `${listId}-${highlightedIndex}` : undefined}
           className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
         />
-        <kbd className="hidden shrink-0 rounded-md border border-border px-1.5 py-0.5 text-xs font-semibold text-muted-foreground lg:inline">Ctrl K</kbd>
       </label>
 
       {open && (
