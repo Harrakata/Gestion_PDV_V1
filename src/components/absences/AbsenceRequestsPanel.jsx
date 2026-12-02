@@ -21,6 +21,9 @@ import {
   getAbsenceTypeLabel, getAbsenceCreneauLabel, getAbsenceStatusTone, absenceDaysCount,
 } from '@/lib/absences';
 
+// Filtres : grille à parts égales (au plus ~150 px chacun), à côté de la vue tant qu'ils tiennent.
+const ABSENCE_FILTER_CLASS = 'h-9 min-w-0 whitespace-nowrap px-2.5 text-sm [&>span]:truncate';
+
 const ALL = '__all__';
 
 /**
@@ -129,8 +132,9 @@ const AbsenceRequestsPanel = ({ demandeur }) => {
 
       {/* Outils + contenu */}
       <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex rounded-md border p-0.5 self-start">
+        {/* Compact : vue puis filtres sur une seule ligne (filtres ensemble sous la vue si la place manque). */}
+        <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0">
+          <div className="flex shrink-0 rounded-md border p-0.5">
             <Button variant={view === 'liste' ? 'secondary' : 'ghost'} size="sm" className="h-7 px-2" onClick={() => setView('liste')} title="Liste">
               <List className="h-4 w-4" />
             </Button>
@@ -139,16 +143,16 @@ const AbsenceRequestsPanel = ({ demandeur }) => {
             </Button>
           </div>
           {view !== 'calendrier' && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid min-w-0 max-w-[19.5rem] flex-[1_1_13rem] grid-cols-2 gap-2">
               <Select value={statutFilter} onValueChange={setStatutFilter}>
-                <SelectTrigger className="w-[150px] h-9"><SelectValue placeholder="Statut" /></SelectTrigger>
+                <SelectTrigger className={ABSENCE_FILTER_CLASS} aria-label="Statut"><SelectValue placeholder="Statut" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={ALL}>Tous statuts</SelectItem>
                   {Object.values(ABSENCE_STATUSES).map((s) => (<SelectItem key={s} value={s}>{s}</SelectItem>))}
                 </SelectContent>
               </Select>
               <Select value={typeFilter} onValueChange={setTypeFilter}>
-                <SelectTrigger className="w-[140px] h-9"><SelectValue placeholder="Type" /></SelectTrigger>
+                <SelectTrigger className={ABSENCE_FILTER_CLASS} aria-label="Type"><SelectValue placeholder="Type" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={ALL}>Tous types</SelectItem>
                   {ABSENCE_TYPE_OPTIONS.map((o) => (<SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>))}

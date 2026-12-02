@@ -144,7 +144,7 @@ const PointagePage = () => {
   return (
     // Marge latérale qui grandit avec l'écran (3 % de la largeur, entre 0 et 2,5 rem) et largeur
     // maximale : les cartes ne collent pas aux bords sur téléphone ni ne s'étirent sur grand écran.
-    <div className="mx-auto w-full max-w-6xl space-y-6 px-[clamp(0rem,3vw,2.5rem)]">
+    <div className="mx-auto w-full max-w-screen-2xl space-y-6 px-[clamp(0rem,1.5vw,1.5rem)]">
       {isSessionExpired && isChefAgenceLoggedIn && (
         <motion.div
           initial={{ opacity: 0, y: -20 }}
@@ -226,7 +226,7 @@ const PointagePage = () => {
             <div className="flex justify-between items-center">
               <CardTitle className="text-lg sm:text-xl font-semibold text-primary flex items-center">
                 <Clock className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
-                <span className="hidden xs:inline">Chronologie des</span> Pointages
+                <span><span className="hidden xs:inline">Chronologie des </span>Pointages</span>
               </CardTitle>
               <Button
                 variant="ghost"

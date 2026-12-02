@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { describeError } from '@/lib/errors';
 import { isMobileDevice, maskEmail, passkeyErrorMessage, readDevicePasskey } from '@/features/passkeys/passkeysModel';
 import { createPasskeysRepository, isPasskeyAvailable } from '@/features/passkeys/passkeysRepository';
-import { LOGIN_BUTTON_CLASS } from '@/lib/loginStyles';
+import { LOGIN_WIDE_BUTTON_CLASS } from '@/lib/loginStyles';
 
 /**
  * Connexion par empreinte ou visage sur l'écran de connexion d'un espace : disponible si la
@@ -58,24 +58,14 @@ export function PasskeyQuickLogin({ quick, disabled = false, onUsePassword }) {
   return (
     <div className="space-y-3 text-center" data-passkey-login>
       {quick.email ? <p className="text-sm text-muted-foreground" translate="no" data-passkey-account>{maskEmail(quick.email)}</p> : null}
-      <Button type="button" className={LOGIN_BUTTON_CLASS} onClick={quick.signIn} disabled={disabled || busy} aria-label="Se connecter avec l'empreinte ou le visage">
+      <Button type="button" className={LOGIN_WIDE_BUTTON_CLASS} onClick={quick.signIn} disabled={disabled || busy} aria-label="Se connecter avec l'empreinte ou le visage">
         {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Fingerprint className="h-4 w-4" aria-hidden="true" />}
         Se connecter
       </Button>
-      <Button type="button" variant="outline" className={LOGIN_BUTTON_CLASS} onClick={onUsePassword} disabled={busy}>
+      <Button type="button" variant="outline" className={LOGIN_WIDE_BUTTON_CLASS} onClick={onUsePassword} disabled={busy}>
         <KeyRound className="h-4 w-4" aria-hidden="true" />
         Utiliser le mot de passe
       </Button>
     </div>
-  );
-}
-
-/** Retour à la connexion rapide, sous le bouton du formulaire, au même gabarit. */
-export function PasskeyBackLink({ onClick }) {
-  return (
-    <Button type="button" variant="outline" className={LOGIN_BUTTON_CLASS} onClick={onClick}>
-      <Fingerprint className="h-4 w-4" aria-hidden="true" />
-      Utiliser l'empreinte ou le visage
-    </Button>
   );
 }

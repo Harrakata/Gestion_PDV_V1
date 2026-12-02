@@ -7,21 +7,32 @@ import { Button } from '@/components/ui/button';
  * Zone de signature : la signature est envoyée (image PNG) dès que le trait est terminé.
  * @param {string}   value     signature actuelle (data:image/png…) ou null
  * @param {Function} onChange  (dataUrl | null) => void
+ * @param {boolean}  bottomActions  libellé masqué, aide et « Effacer » sous la zone (présentation de la fiche 20XX)
  */
-const SignaturePad = ({ value, onChange, label = 'Signature', disabled = false }) => {
+const SignaturePad = ({ value, onChange, label = 'Signature', disabled = false, bottomActions = false }) => {
   const ref = useRef(null);
   const clear = () => {
     ref.current?.clear();
     onChange(null);
   };
+  const clearButton = (
+    <Button type="button" variant={bottomActions ? 'outline' : 'ghost'} size="sm" onClick={clear} disabled={disabled}>
+      <Eraser className="mr-1.5 h-4 w-4" /> Effacer
+    </Button>
+  );
+  const help = (
+    <p className={`text-xs ${value ? 'text-success' : 'text-muted-foreground'}`}>
+      {value ? 'Signature enregistrée.' : 'Signez dans le cadre blanc.'}
+    </p>
+  );
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-medium text-foreground">{label}</p>
-        <Button type="button" variant="ghost" size="sm" onClick={clear} disabled={disabled}>
-          <Eraser className="mr-1.5 h-4 w-4" /> Effacer
-        </Button>
-      </div>
+      {bottomActions ? null : (
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-medium text-foreground">{label}</p>
+          {clearButton}
+        </div>
+      )}
       <div className="rounded-xl border border-border bg-muted/50 p-2" data-signature-pad>
         <SignatureCanvas
           ref={ref}
@@ -37,9 +48,9 @@ const SignaturePad = ({ value, onChange, label = 'Signature', disabled = false }
           }}
         />
       </div>
-      <p className={`text-xs ${value ? 'text-success' : 'text-muted-foreground'}`}>
-        {value ? 'Signature enregistrée.' : 'Signez dans le cadre blanc.'}
-      </p>
+      {bottomActions ? (
+        <div className="flex items-center justify-between gap-2">{help}{clearButton}</div>
+      ) : help}
     </div>
   );
 };

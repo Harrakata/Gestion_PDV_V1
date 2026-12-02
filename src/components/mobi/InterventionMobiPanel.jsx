@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CalendarClock, ClipboardCheck, Loader2, PenLine, PlayCircle, Repeat, Smartphone, Wrench } from 'lucide-react';
+import { AlertTriangle, CalendarClock, ClipboardCheck, Loader2, MapPin, PlayCircle, Repeat, Smartphone, Wrench } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import PageHeader from '@/components/ui/page-header';
 import { usePageState } from '@/hooks/usePageState';
@@ -7,6 +7,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import PlanificationMobi from '@/components/mobi/PlanificationMobi';
 import { useSpaceTabEnabled } from '@/hooks/useSpaceTabEnabled';
 import { Button } from '@/components/ui/button';
+import ChoiceButtons from '@/components/ui/choice-buttons';
+import FormField from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -48,24 +50,21 @@ const formatDay = (value) => {
   return y ? new Date(y, m - 1, d).toLocaleDateString(appLocale(), { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
 };
 
-// Choix exclusif sous forme de boutons (type d'intervention, signataire).
-const Choice = ({ value, options, onChange, disabled, label }) => (
-  <div role="radiogroup" aria-label={label} className="grid grid-cols-2 gap-2">
-    {options.map((option) => (
-      <Button
-        key={option.value}
-        type="button"
-        role="radio"
-        aria-checked={value === option.value}
-        variant={value === option.value ? 'default' : 'outline'}
-        onClick={() => onChange(option.value)}
-        disabled={disabled}
-      >
-        {option.label}
-      </Button>
-    ))}
+// En-tête d'une signature, comme la fiche 20XX : titre et signataire, statut à droite (même ligne).
+const SignatureHeader = ({ title, name, signed }) => (
+  <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
+    <div className="min-w-0">
+      <h4 className="font-medium text-primary">{title}</h4>
+      <p className="truncate text-sm text-muted-foreground" translate="no">{name}</p>
+    </div>
+    <span className={`inline-flex w-fit shrink-0 rounded-pill px-2.5 py-0.5 text-xs font-medium ${signed ? 'bg-success-muted text-success-muted-foreground' : 'bg-warning-muted text-warning-muted-foreground'}`}>
+      {signed ? 'Signée' : 'En attente'}
+    </span>
   </div>
 );
+
+// Choix exclusif sous forme de boutons (type d'intervention, signataire) : composant partagé.
+const Choice = ChoiceButtons;
 
 /**
  * Espace Technicien → Terminaux MOBI : intervention préventive ou curative sur un point de vente
@@ -87,6 +86,9 @@ const InterventionMobiPanel = ({ technicien }) => {
   const [saving, setSaving] = useState(false);
   const [padKey, setPadKey] = useState(0);
   const [planning, setPlanning] = useState([]);
+  // Filtres de la sélection du point de vente (comme la sélection du terminal 20XX).
+  const [regionFilter, setRegionFilter] = useState('');
+  const [agenceFilter, setAgenceFilter] = useState('');
   const set = (patch) => setDraft((current) => ({ ...current, ...patch }));
   const myName = [technicien?.prenom, technicien?.nom].filter(Boolean).join(' ') || technicien?.matricule || 'Technicien';
 
@@ -136,24 +138,41 @@ const InterventionMobiPanel = ({ technicien }) => {
   const pannes = useMemo(() => activeCodes(data.codes, CODE_TYPES.PANNE), [data.codes]);
   const stock = useMemo(() => availableMobiTerminals(data.terminals, data.points), [data.terminals, data.points]);
 
-  // Signataire prérempli : la guichetière du point de vente, ou le chef de son agence.
+  // Signataire prérempli automatiquement d'après le point de vente : sa guichetière (nom de la fiche, sinon
+  // d'après son matricule) ou le chef de son agence (par nom d'agence, sinon par code PDV). Reste modifiable.
+  const [signataireLookup, setSignataireLookup] = useState('idle'); // idle | loading | found | missing
   useEffect(() => {
-    if (!point) return undefined;
-    if (draft.signataireRole === SIGNATAIRES.GUICHETIERE) {
-      set({ signataireNom: point.guichetiereNom || '' });
-      return undefined;
-    }
+    if (!point) { setSignataireLookup('idle'); return undefined; }
     let active = true;
+    const apply = (nom) => {
+      if (!active) return;
+      set({ signataireNom: nom || '' });
+      setSignataireLookup(nom ? 'found' : 'missing');
+    };
+    if (draft.signataireRole === SIGNATAIRES.GUICHETIERE && point.guichetiereNom) {
+      apply(point.guichetiereNom);
+      return () => { active = false; };
+    }
     set({ signataireNom: '' });
-    repository.chefOfAgence(point.agenceNom).then((nom) => { if (active && nom) set({ signataireNom: nom }); }).catch(() => {});
+    setSignataireLookup('loading');
+    const lookup = draft.signataireRole === SIGNATAIRES.GUICHETIERE
+      ? repository.guichetiereByMatricule(point.guichetiereMatricule)
+      : repository.chefOfAgence(point.agenceNom, point.agenceCodePDV);
+    lookup.then(apply).catch((lookupError) => { reportError(lookupError, { where: 'InterventionMobiPanel.signataire' }); apply(null); });
     return () => { active = false; };
   }, [point?.pointVenteUid, draft.signataireRole]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const planned = draft.planningId ? planning.find((row) => row.id === draft.planningId) : null;
-  const pointOptions = points.map((row) => ({
-    value: row.pointVenteUid,
-    label: `${row.codePointVente} · ${row.agenceNom} · ${row.terminalReference}${row.guichetiereNom ? ` · ${row.guichetiereNom}` : ''}`,
-  }));
+  const uniqueSorted = (values) => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+  const regionOptions = uniqueSorted(points.map((row) => row.region)).map((value) => ({ value, label: value }));
+  const agenceOptions = uniqueSorted(points.filter((row) => !regionFilter || row.region === regionFilter).map((row) => row.agenceNom))
+    .map((value) => ({ value, label: value }));
+  const pointOptions = points
+    .filter((row) => (!regionFilter || row.region === regionFilter) && (!agenceFilter || row.agenceNom === agenceFilter))
+    .map((row) => ({
+      value: row.pointVenteUid,
+      label: `${row.codePointVente} · ${row.agenceNom} · ${row.terminalReference}${row.guichetiereNom ? ` · ${row.guichetiereNom}` : ''}`,
+    }));
   const pointDraft = { ...draft, point };
   const error = interventionError(pointDraft, { availableReferences: stock.map((terminal) => terminal.reference) });
 
@@ -250,7 +269,7 @@ const InterventionMobiPanel = ({ technicien }) => {
 
       <Card id="mobi-intervention-form">
         <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2"><Wrench className="h-5 w-5 text-primary" /> Nouvelle intervention</CardTitle>
+          <CardTitle className="flex items-center gap-2"><Wrench className="h-5 w-5 text-primary" /> Fiche d'intervention</CardTitle>
           <CardDescription>Choisissez le point de vente, décrivez l'intervention puis faites signer.</CardDescription>
           {planned ? (
             <p className="mt-2 rounded-lg border border-info/30 bg-info-muted px-3 py-2 text-sm text-info-muted-foreground">
@@ -263,27 +282,59 @@ const InterventionMobiPanel = ({ technicien }) => {
             <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
           ) : (
             <>
-              <div className="space-y-1.5">
-                <Label htmlFor="mobi-point">Point de vente</Label>
-                <Combobox
-                  id="mobi-point"
-                  options={pointOptions}
-                  value={draft.pointUid}
-                  onSelect={(value) => set({ pointUid: value, planningId: null, remplacer: false, nouveauTerminal: '' })}
-                  placeholder="Choisir un point de vente"
-                  searchPlaceholder="Code, agence, terminal ou guichetière..."
-                  emptyText="Aucun point de vente actif."
-                  disabled={saving}
-                />
-              </div>
-
-              {point ? (
-                <div className="grid gap-2 rounded-xl border border-border bg-muted/40 p-3 text-sm sm:grid-cols-3">
-                  <p><span className="text-muted-foreground">Agence</span><br /><span className="font-medium" translate="no">{point.agenceNom}</span></p>
-                  <p><span className="text-muted-foreground">Terminal en place</span><br /><span className="font-medium" translate="no">{point.terminalReference}</span></p>
-                  <p><span className="text-muted-foreground">Guichetière</span><br /><span className="font-medium" translate="no">{point.guichetiereNom || point.guichetiereMatricule}</span></p>
+              {/* Même présentation que « Sélection du Terminal » (onglet 20XX) : panneau avec titre et aide. */}
+              <section className="space-y-3 rounded-xl border border-border bg-muted/20 p-3 sm:p-4" aria-labelledby="mobi-selection-point">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><MapPin className="h-4 w-4" aria-hidden="true" /></span>
+                  <div className="min-w-0">
+                    <h3 id="mobi-selection-point" className="text-base font-semibold text-primary">Sélection du point de vente</h3>
+                    <p className="text-xs text-muted-foreground">Choisissez le point de vente concerné par l'intervention.</p>
+                  </div>
                 </div>
-              ) : null}
+                {/* Filtres : région et agence côte à côte, puis le point de vente (liste filtrée, avec recherche). */}
+                <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] max-sm:[&_.combobox-value-prefix]:hidden">
+                  <FormField inline label="Région" id="mobi-region">
+                    <Combobox
+                      options={[{ value: '', label: 'Toutes' }, ...regionOptions]}
+                      value={regionFilter}
+                      onSelect={(value) => { setRegionFilter(value); setAgenceFilter(''); }}
+                      searchPlaceholder="Rechercher une région..."
+                      emptyText="Aucune région."
+                      disabled={saving}
+                    />
+                  </FormField>
+                  <FormField inline label="Agence" id="mobi-agence">
+                    <Combobox
+                      options={[{ value: '', label: 'Toutes' }, ...agenceOptions]}
+                      value={agenceFilter}
+                      onSelect={setAgenceFilter}
+                      searchPlaceholder="Rechercher une agence..."
+                      emptyText="Aucune agence."
+                      disabled={saving}
+                    />
+                  </FormField>
+                <div className="col-span-2 min-w-0 space-y-1.5 lg:col-span-1">
+                  <Label htmlFor="mobi-point">Point de vente</Label>
+                  <Combobox
+                    id="mobi-point"
+                    options={pointOptions}
+                    value={draft.pointUid}
+                    onSelect={(value) => set({ pointUid: value, planningId: null, remplacer: false, nouveauTerminal: '' })}
+                    placeholder="Choisir un point de vente"
+                    searchPlaceholder="Code, agence, terminal ou guichetière..."
+                    emptyText="Aucun point de vente actif."
+                    disabled={saving}
+                  />
+                </div>
+                </div>
+                {point ? (
+                  <div className="grid grid-cols-3 gap-2 text-xs sm:text-sm">
+                    <p className="min-w-0"><span className="text-muted-foreground">Agence</span><br /><span className="block truncate font-medium" translate="no">{point.agenceNom}</span></p>
+                    <p className="min-w-0"><span className="text-muted-foreground">Terminal en place</span><br /><span className="block truncate font-medium" translate="no">{point.terminalReference}</span></p>
+                    <p className="min-w-0"><span className="text-muted-foreground">Guichetière</span><br /><span className="block truncate font-medium" translate="no">{point.guichetiereNom || point.guichetiereMatricule}</span></p>
+                  </div>
+                ) : null}
+              </section>
 
               <div className="space-y-1.5">
                 <p className="text-sm font-medium text-foreground">Type d'intervention</p>
@@ -347,14 +398,14 @@ const InterventionMobiPanel = ({ technicien }) => {
                 ) : null}
               </div>
 
-              <div className="space-y-3 rounded-xl border border-border p-3" data-signature="technicien">
-                <p className="flex items-center gap-2 text-sm font-medium text-foreground"><PenLine className="h-4 w-4 text-primary" /> Signature du technicien</p>
-                <p className="text-sm text-muted-foreground" translate="no">{myName}</p>
-                <SignaturePad key={`tech-${padKey}`} value={draft.signatureTechnicien} onChange={(signatureTechnicien) => set({ signatureTechnicien })} label="Signature : technicien" disabled={saving} />
+              {/* Même présentation que la fiche 20XX : titre et signataire, statut à droite, zone puis aide et « Effacer ». */}
+              <div className="space-y-3 rounded-2xl border bg-card p-4 shadow-sm sm:p-5" data-signature="technicien">
+                <SignatureHeader title="Signature du technicien" name={myName} signed={Boolean(draft.signatureTechnicien)} />
+                <SignaturePad key={`tech-${padKey}`} value={draft.signatureTechnicien} onChange={(signatureTechnicien) => set({ signatureTechnicien })} label="Signature : technicien" disabled={saving} bottomActions />
               </div>
 
-              <div className="space-y-3 rounded-xl border border-border p-3" data-signature="agence">
-                <p className="flex items-center gap-2 text-sm font-medium text-foreground"><PenLine className="h-4 w-4 text-primary" /> Signature de l'agence</p>
+              <div className="space-y-3 rounded-2xl border bg-card p-4 shadow-sm sm:p-5" data-signature="agence">
+                <SignatureHeader title="Signature de l'agence" name={draft.signataireNom || SIGNATAIRE_LABELS[draft.signataireRole]} signed={Boolean(draft.signature)} />
                 <Choice
                   label="Signataire"
                   value={draft.signataireRole}
@@ -362,11 +413,20 @@ const InterventionMobiPanel = ({ technicien }) => {
                   options={Object.values(SIGNATAIRES).map((value) => ({ value, label: SIGNATAIRE_LABELS[value] }))}
                   disabled={saving}
                 />
-                <div className="space-y-1.5">
+                <div className="space-y-1">
                   <Label htmlFor="mobi-signataire">Nom du signataire</Label>
-                  <Input id="mobi-signataire" value={draft.signataireNom} onChange={(event) => set({ signataireNom: event.target.value })} disabled={saving} />
+                  <Input id="mobi-signataire" value={draft.signataireNom} onChange={(event) => set({ signataireNom: event.target.value })} disabled={saving || !point} />
+                  <p className="px-1 text-xs text-muted-foreground" data-signataire-aide>
+                    {!point
+                      ? 'Choisissez d’abord le point de vente : le nom se remplit automatiquement.'
+                      : signataireLookup === 'loading'
+                        ? 'Recherche du signataire…'
+                        : signataireLookup === 'missing'
+                          ? (draft.signataireRole === SIGNATAIRES.GUICHETIERE ? 'Guichetière introuvable : saisissez son nom.' : 'Chef d’agence introuvable : saisissez son nom.')
+                          : 'Rempli d’après le point de vente ; modifiable si besoin.'}
+                  </p>
                 </div>
-                <SignaturePad key={padKey} value={draft.signature} onChange={(signature) => set({ signature })} label={`Signature : ${SIGNATAIRE_LABELS[draft.signataireRole]}`} disabled={saving} />
+                <SignaturePad key={padKey} value={draft.signature} onChange={(signature) => set({ signature })} label={`Signature : ${SIGNATAIRE_LABELS[draft.signataireRole]}`} disabled={saving} bottomActions />
               </div>
 
               <div className="flex flex-wrap items-center justify-end gap-3">

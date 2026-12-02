@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BellRing, HardHat, Loader2, MapPinned, Send } from 'lucide-react';
+import { HardHat, Loader2, MapPinned, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import EmptyState from '@/components/ui/empty-state';
@@ -99,7 +99,7 @@ const ZoneTechnicienButton = ({ agenceNom, sender = {}, className = '' }) => {
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><MapPinned className="h-5 w-5 text-primary" /> Zone {zone.nom}</DialogTitle>
-            <DialogDescription>Technicien en charge de la maintenance de votre agence. Envoyez-lui une notification : il la reçoit dans son espace et sur son téléphone.</DialogDescription>
+            <DialogDescription>Technicien de votre agence : il reçoit vos notifications sur son téléphone.</DialogDescription>
           </DialogHeader>
           {loading && !technicien && !responsable ? (
             <div className="flex justify-center py-6"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
@@ -107,9 +107,12 @@ const ZoneTechnicienButton = ({ agenceNom, sender = {}, className = '' }) => {
             <div className="space-y-3">
               <TechnicienContact technicien={technicien} fallbackName={responsable.technicien_nom} subtitle={subtitle} onNotify={composing ? null : () => setComposing(true)} actions={false} />
               {composing ? (
-                <div className="space-y-2 rounded-xl border border-border p-3">
-                  <Label htmlFor="zone-notification" className="flex items-center gap-1.5"><BellRing className="h-4 w-4 text-primary" /> Message au technicien</Label>
-                  <Textarea id="zone-notification" rows={4} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Ex. : le terminal ne s'allume plus, merci de passer dès que possible." disabled={sending} autoFocus />
+                <div className="space-y-2">
+                  {/* Libellé directement suivi du champ : affiché dans le champ (convention de l'app, cf. index.css). */}
+                  <div>
+                    <Label htmlFor="zone-notification">Message au technicien</Label>
+                    <Textarea id="zone-notification" rows={3} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Ex. : le terminal ne s'allume plus, merci de passer dès que possible." disabled={sending} autoFocus />
+                  </div>
                   <div className="flex justify-end gap-2">
                     <Button type="button" variant="outline" size="sm" onClick={() => { setComposing(false); setMessage(''); }} disabled={sending}>Annuler</Button>
                     <Button type="button" size="sm" onClick={send} disabled={sending || !message.trim()}>

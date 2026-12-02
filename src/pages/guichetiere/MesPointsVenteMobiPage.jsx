@@ -3,7 +3,9 @@ import { describeError } from '@/lib/errors';
 import { useOutletContext } from 'react-router-dom';
 import { isMobiPointCurrent, mobiPointDisplayStatus, mobiToday } from '@/lib/mobiPointValidity';
 import { motion } from 'framer-motion';
-import { History, MapPin, Send } from 'lucide-react';
+import { ArrowRight, History, Loader2, MapPin, Send } from 'lucide-react';
+import MobileDetailsList from '@/components/ui/mobile-details-list';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import StatusBadge from '@/components/ui/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,7 +18,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Combobox } from '@/components/ui/Combobox';
+import FormField from '@/components/ui/form-field';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/use-toast';
@@ -32,7 +35,10 @@ import {
   isSupabaseAuthError,
   normalizeText,
 } from '@/lib/guichetiereSpace';
-import { buildRegionOptions, fetchRegions } from '@/lib/regions';
+import { buildRegionOptions, fetchRegions, resolveRegionName } from '@/lib/regions';
+import { availableMobiTerminals } from '@/lib/mobiParc';
+import { createMobiMaintenanceRepository } from '@/features/mobi/mobiMaintenanceRepository';
+import { reportError } from '@/lib/errors';
 import { fetchAllMobiTerminals } from '@/lib/terminauxMobi';
 
 const defaultRequestForm = {
@@ -45,6 +51,7 @@ const defaultRequestForm = {
 const MesPointsVenteMobiPage = () => {
   const { guichetiereInfo } = useOutletContext();
   const { toast } = useToast();
+  const isPhone = useIsPhone();
   const [pointsVente, setPointsVente] = useState([]);
   const [regions, setRegions] = useState([]);
   const [agences, setAgences] = useState([]);
@@ -55,6 +62,9 @@ const MesPointsVenteMobiPage = () => {
   const [selectedPointVente, setSelectedPointVente] = useState(null);
   const [historyDialogUid, setHistoryDialogUid] = useState(null);
   const [requestForm, setRequestForm] = useState(defaultRequestForm);
+  // Terminaux affectables (règle du parc : disponibles), lus à l'ouverture de la demande ; null = non chargés.
+  const [availableTerminals, setAvailableTerminals] = useState(null);
+  const [isLoadingTerminals, setIsLoadingTerminals] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!guichetiereInfo?.matricule) return;
@@ -161,26 +171,46 @@ const MesPointsVenteMobiPage = () => {
     [agences, requestForm.requested_region]
   );
 
-  const terminalOptions = useMemo(
-    () =>
-      terminaux
-        .filter((terminal) => terminal.statut === 'Actif')
-        .map((terminal) => ({
-          value: terminal.reference,
-          label: `${terminal.reference}${terminal.modele ? ` • ${terminal.modele}` : ''}`,
-        })),
-    [terminaux]
-  );
+  const terminalOptions = useMemo(() => {
+    const current = selectedPointVente?.terminalReference || '';
+    const source = availableTerminals ?? terminaux.filter((terminal) => terminal.statut === 'Actif');
+    const options = source
+      .filter((terminal) => normalizeText(terminal.reference) !== normalizeText(current))
+      .map((terminal) => ({
+        value: terminal.reference,
+        label: `${terminal.reference}${terminal.modele ? ` • ${terminal.modele}` : ''}`,
+      }));
+    return current ? [{ value: current, label: `${current} (actuel)` }, ...options] : options;
+  }, [availableTerminals, selectedPointVente?.terminalReference, terminaux]);
+
+  // Changements demandés par rapport à l'affectation actuelle.
+  const requestedChanges = useMemo(() => {
+    if (!selectedPointVente) return [];
+    return [
+      ['Région', selectedPointVente.region, requestForm.requested_region],
+      ['Agence', selectedPointVente.agenceNom, requestForm.requested_agence_nom],
+      ['Terminal', selectedPointVente.terminalReference, requestForm.requested_terminal_reference],
+    ].filter(([, current, requested]) => normalizeText(current) !== normalizeText(requested)).map(([label]) => label);
+  }, [requestForm, selectedPointVente]);
 
   const openDialog = (pointVente) => {
     setSelectedPointVente(pointVente);
+    const agence = agences.find((item) => normalizeText(item.nom) === normalizeText(pointVente.agenceNom));
     setRequestForm({
-      requested_region: pointVente.region || '',
-      requested_agence_nom: pointVente.agenceNom || '',
+      requested_region: resolveRegionName(regions, pointVente.region) || pointVente.region || '',
+      requested_agence_nom: agence?.nom || pointVente.agenceNom || '',
       requested_terminal_reference: pointVente.terminalReference || '',
       commentaire: '',
     });
     setIsDialogOpen(true);
+    if (availableTerminals === null && !isLoadingTerminals) {
+      setIsLoadingTerminals(true);
+      const repository = createMobiMaintenanceRepository(supabase);
+      Promise.all([repository.listTerminals(), repository.listActivePoints()])
+        .then(([allTerminals, activeMobiPoints]) => setAvailableTerminals(availableMobiTerminals(allTerminals, activeMobiPoints)))
+        .catch((error) => reportError(error, { where: 'MesPointsVenteMobiPage.availableTerminals' }))
+        .finally(() => setIsLoadingTerminals(false));
+    }
   };
 
   const handleSubmitRequest = async () => {
@@ -356,6 +386,25 @@ const MesPointsVenteMobiPage = () => {
           <CardTitle className="text-2xl text-primary">Mes demandes de modification</CardTitle>
         </CardHeader>
         <CardContent>
+          {isPhone ? (
+            // Téléphone : une ligne par demande (point de vente, statut, date), détails à déplier.
+            <MobileDetailsList
+              data-demandes-mobile
+              items={requests}
+              getKey={(request) => request.id}
+              title={(request) => request.code_point_vente}
+              status={(request) => ({ label: request.statut, tone: getRequestStatusTone(request.statut) })}
+              date={(request) => formatDisplayDate(request.date_traitement || request.created_at)}
+              details={(request) => [
+                ['Agence', request.requested_agence_nom || 'Aucune'],
+                ['Terminal', request.requested_terminal_reference || 'Aucun'],
+                ['Demande', request.commentaire],
+                ['Traitement', request.commentaire_traitement || 'En attente de traitement', request.date_traitement ? formatDisplayDateTime(request.date_traitement) : null],
+              ]}
+              empty="Aucune demande envoyée."
+              count={`${requests.length} demande(s) enregistrée(s).`}
+            />
+          ) : (
           <Table>
             <TableCaption>
               {requests.length === 0 ? 'Aucune demande envoyée.' : `${requests.length} demande(s) enregistrée(s).`}
@@ -386,6 +435,7 @@ const MesPointsVenteMobiPage = () => {
               ))}
             </TableBody>
           </Table>
+          )}
         </CardContent>
       </Card>
 
@@ -469,96 +519,72 @@ const MesPointsVenteMobiPage = () => {
                 : 'Demande de modification'}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4 py-2 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label>Région souhaitée</Label>
-              <Select
+          {selectedPointVente ? (
+            <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground" data-affectation-actuelle>
+              <span className="font-semibold text-foreground">Actuel : </span>
+              {[selectedPointVente.region, selectedPointVente.agenceNom, selectedPointVente.terminalReference].filter(Boolean).join(' · ') || '—'}
+            </div>
+          ) : null}
+          {/* Compact : région et agence côte à côte, listes avec recherche ; sur téléphone, valeur sans son libellé. */}
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 max-sm:[&_.combobox-value-prefix]:hidden">
+            <FormField inline label="Région souhaitée" id="demande-region">
+              <Combobox
+                options={regionOptions}
                 value={requestForm.requested_region}
-                onValueChange={(value) =>
-                  setRequestForm((prev) => ({
-                    ...prev,
-                    requested_region: value,
-                    requested_agence_nom: '',
-                  }))
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Sélectionner une région" />
-                </SelectTrigger>
-                <SelectContent>
-                  {regionOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Agence souhaitée</Label>
-              <Select
+                onSelect={(value) => setRequestForm((prev) => ({ ...prev, requested_region: value, requested_agence_nom: '' }))}
+                searchPlaceholder="Rechercher une région..."
+                emptyText="Aucune région trouvée."
+              />
+            </FormField>
+            <FormField inline label="Agence souhaitée" id="demande-agence">
+              <Combobox
+                options={agenceOptions}
                 value={requestForm.requested_agence_nom}
-                onValueChange={(value) =>
-                  setRequestForm((prev) => ({
-                    ...prev,
-                    requested_agence_nom: value,
-                  }))
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Sélectionner une agence" />
-                </SelectTrigger>
-                <SelectContent>
-                  {agenceOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                onSelect={(value) => setRequestForm((prev) => ({ ...prev, requested_agence_nom: value }))}
+                searchPlaceholder="Nom ou code de l'agence..."
+                emptyText="Aucune agence pour cette région."
+              />
+            </FormField>
+            <div className="col-span-2 space-y-1">
+              <FormField inline label="Terminal souhaité" id="demande-terminal">
+                <Combobox
+                  options={terminalOptions}
+                  value={requestForm.requested_terminal_reference}
+                  onSelect={(value) => setRequestForm((prev) => ({ ...prev, requested_terminal_reference: value }))}
+                  searchPlaceholder="Référence ou modèle..."
+                  emptyText="Aucun terminal disponible."
+                />
+              </FormField>
+              <p className="flex items-center gap-1 px-1 text-xs text-muted-foreground">
+                {isLoadingTerminals ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : null}
+                Seuls les terminaux disponibles (sans point de vente) sont proposés.
+              </p>
             </div>
-            <div className="space-y-2 md:col-span-2">
-              <Label>Terminal mobi souhaité</Label>
-              <Select
-                value={requestForm.requested_terminal_reference}
-                onValueChange={(value) =>
-                  setRequestForm((prev) => ({
-                    ...prev,
-                    requested_terminal_reference: value,
-                  }))
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Sélectionner un terminal" />
-                </SelectTrigger>
-                <SelectContent>
-                  {terminalOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2 md:col-span-2">
+            <div className="col-span-2">
               <Label htmlFor="commentaire-point-vente">Commentaire</Label>
               <Textarea
                 id="commentaire-point-vente"
-                rows={4}
+                rows={3}
+                className="min-h-[4.5rem]"
                 value={requestForm.commentaire}
-                onChange={(event) =>
-                  setRequestForm((prev) => ({ ...prev, commentaire: event.target.value }))
-                }
+                onChange={(event) => setRequestForm((prev) => ({ ...prev, commentaire: event.target.value }))}
                 placeholder="Précisez la raison de cette demande..."
               />
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={isLoading}>
+          <p className="flex flex-wrap items-center gap-1 text-xs" data-changements>
+            <ArrowRight className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            {requestedChanges.length
+              ? <span><span className="font-semibold text-foreground">Changements : </span><span className="text-muted-foreground">{requestedChanges.join(', ')}</span></span>
+              : <span className="text-muted-foreground">Modifiez au moins une information.</span>}
+          </p>
+          <DialogFooter className="flex-row gap-2">
+            <Button variant="outline" size="sm" className="h-9 flex-1 sm:flex-none" onClick={() => setIsDialogOpen(false)} disabled={isLoading}>
               Annuler
             </Button>
-            <Button onClick={handleSubmitRequest} disabled={isLoading}>
-              {isLoading ? 'Envoi...' : 'Envoyer la demande'}
+            <Button size="sm" className="h-9 flex-1 sm:flex-none" onClick={handleSubmitRequest} disabled={isLoading || requestedChanges.length === 0}>
+              <Send className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              {isLoading ? 'Envoi...' : 'Envoyer'}
             </Button>
           </DialogFooter>
         </DialogContent>

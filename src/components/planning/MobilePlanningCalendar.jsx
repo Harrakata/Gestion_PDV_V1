@@ -188,7 +188,7 @@ export default function MobilePlanningCalendar({
             {format(selected.day, 'EEEE d MMMM', { locale: fr })}
           </p>
           {onAdd && canAdd(selected.day) ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => onAdd(selected.day)}>
+            <Button type="button" size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => onAdd(selected.day)}>
               <Plus className="h-4 w-4" aria-hidden="true" /> {addLabel}
             </Button>
           ) : null}

@@ -5,6 +5,7 @@ import { ClipboardCheck, Clock3, Search, Users } from 'lucide-react';
 import StatusBadge from '@/components/ui/status-badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/components/ui/use-toast';
@@ -381,11 +382,12 @@ const RegionalPointageSection = ({ regionName = '', allowAllRegions = false, hid
               Répartition des écarts de pointage et évolution des non-conformités sur la période observée.
             </CardDescription>
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <p className="text-sm font-medium">Répartition par</p>
+          {/* Compact : deux champs côte à côte, titre dans le champ (libellé + champ, cf. index.css). */}
+          <div className="grid grid-cols-2 gap-2 md:gap-4">
+            <div className="min-w-0">
+              <Label htmlFor="regional-pointage-repartition">Répartition par</Label>
               <Select value={distributionDimension} onValueChange={setDistributionDimension}>
-                <SelectTrigger>
+                <SelectTrigger id="regional-pointage-repartition">
                   <SelectValue placeholder="Choisir une vue" />
                 </SelectTrigger>
                 <SelectContent>
@@ -397,10 +399,10 @@ const RegionalPointageSection = ({ regionName = '', allowAllRegions = false, hid
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
-              <p className="text-sm font-medium">Granularité de la courbe</p>
+            <div className="min-w-0">
+              <Label htmlFor="regional-pointage-granularite">Granularité</Label>
               <Select value={trendGranularity} onValueChange={setTrendGranularity}>
-                <SelectTrigger>
+                <SelectTrigger id="regional-pointage-granularite">
                   <SelectValue placeholder="Choisir une granularité" />
                 </SelectTrigger>
                 <SelectContent>

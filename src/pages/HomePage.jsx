@@ -68,17 +68,17 @@ const HomePage = () => {
               Optimisez la gestion de vos agences avec une solution moderne, intuitive et performante.
             </p>
             {(isPointageEnabled || isPaiementGrosGainEnabled) && (
-              // Deux liens au même format que « Espaces » sur l'accueil : sans fond, contour ni ombre.
+              // Deux boutons d'action : fond de la couleur foncée du thème, texte clair.
               <div className={`mt-5 grid w-full max-w-[12.5rem] grid-cols-1 gap-2 sm:gap-3 ${isPointageEnabled && isPaiementGrosGainEnabled ? 'sm:max-w-md sm:grid-cols-2' : 'sm:max-w-[14rem]'}`}>
                 {isPointageEnabled && (
-                  <Button asChild size="sm" variant="ghost" className="home-cta w-full gap-1.5 text-foreground shadow-none hover:bg-transparent hover:text-primary [&_svg]:text-primary">
+                  <Button asChild size="sm" className="home-cta w-full gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 [&_svg]:text-primary-foreground">
                     <Link to="/pointage">
-                      <LogIn className="h-3.5 w-3.5" /> Commencer vos pointages
+                      <LogIn className="h-3.5 w-3.5" /> Pointage
                     </Link>
                   </Button>
                 )}
                 {isPaiementGrosGainEnabled && (
-                  <Button asChild size="sm" variant="ghost" className="home-cta w-full gap-1.5 text-foreground shadow-none hover:bg-transparent hover:text-primary [&_svg]:text-primary">
+                  <Button asChild size="sm" className="home-cta w-full gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 [&_svg]:text-primary-foreground">
                     <Link to="/paiement-gros-gain">
                       <Wallet className="h-3.5 w-3.5" /> Demande de paiement
                     </Link>

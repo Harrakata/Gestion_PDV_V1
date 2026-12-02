@@ -211,11 +211,15 @@ const MonPlanningTechnicien = ({ technicien = null, agence = null, perimetre = n
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-primary" /> {agence ? 'Calendrier des interventions de l’agence' : perimetre ? 'Calendrier des interventions du périmètre' : 'Calendrier de mes interventions'}</CardTitle>
           <CardDescription>
-            {perimetre
-              ? "Liseré de couleur : intervention d'une campagne. Filtrez par terminaux (20XX, MOBI ou un point de vente), campagne, agence ou technicien."
-              : agence
-              ? "Liseré de couleur : intervention d'une campagne. Filtrez par terminaux (20XX, MOBI ou un point de vente), campagne ou technicien."
-              : "Liseré de couleur : intervention d'une campagne. Filtrez par terminaux (20XX, MOBI ou un point de vente), zone, campagne, région ou agence."}
+            {/* Téléphone : la légende seule ; le bouton Filtres montre déjà les filtres disponibles. */}
+            <span className="sm:hidden">Liseré de couleur : intervention d'une campagne.</span>
+            <span className="hidden sm:inline">
+              {perimetre
+                ? "Liseré de couleur : intervention d'une campagne. Filtrez par terminaux (20XX, MOBI ou un point de vente), campagne, agence ou technicien."
+                : agence
+                ? "Liseré de couleur : intervention d'une campagne. Filtrez par terminaux (20XX, MOBI ou un point de vente), campagne ou technicien."
+                : "Liseré de couleur : intervention d'une campagne. Filtrez par terminaux (20XX, MOBI ou un point de vente), zone, campagne, région ou agence."}
+            </span>
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">

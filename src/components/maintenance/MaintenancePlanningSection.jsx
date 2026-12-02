@@ -24,7 +24,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import FormField from '@/components/ui/form-field';
 import { Combobox } from '@/components/ui/Combobox';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/use-toast';
@@ -47,7 +47,7 @@ import {
   getMaintenanceShiftFromDateTime,
   MAINTENANCE_SHIFT_OPTIONS,
 } from '@/lib/maintenancePlanning';
-import { translateHtml } from '@/i18n/translate';
+import { t, translateHtml } from '@/i18n/translate';
 import { WEEKDAYS_SHORT } from '@/i18n/language';
 
 const ALL_FILTER_VALUE = '__all__';
@@ -91,6 +91,7 @@ const buildDefaultFormData = ({
 const MaintenancePlanningSection = ({
   title,
   description,
+  shortDescription = null, // texte court affiché sur téléphone à la place de la description
   hideMap = false, // espace Chef d'agence : pas de carte
   canManage = false,
   lockedAgenceId = null,
@@ -630,6 +631,33 @@ const MaintenancePlanningSection = ({
     setIsDialogOpen(true);
   };
 
+  // Disponibilités en direct, même règle que l'enregistrement (checkMaintenancePlanningConflicts) :
+  // un technicien déjà programmé ailleurs sur ce créneau est signalé dans la liste.
+  const technicienDialogOptions = useMemo(() => {
+    const busy = (technicienId) => Boolean(formData.date_planification && formData.creneau) && checkMaintenancePlanningConflicts(
+      planningEntries,
+      { date_planification: formData.date_planification, creneau: formData.creneau, agence_id: '__aucune__', technicien_id: technicienId },
+      currentPlanning?.id,
+    ) === 'Ce technicien est déjà programmé ailleurs sur ce créneau.';
+    return techniciens
+      .map((technicien) => {
+        const occupied = busy(technicien.id);
+        const name = `${technicien.prenom || ''} ${technicien.nom || ''}`.trim();
+        return { occupied, value: String(technicien.id), label: `${name}${technicien.matricule ? ` • ${technicien.matricule}` : ''}${occupied ? ` · ${t('déjà planifié')}` : ''}` };
+      })
+      .sort((a, b) => Number(a.occupied) - Number(b.occupied))
+      .map(({ value, label }) => ({ value, label }));
+  }, [currentPlanning?.id, formData.creneau, formData.date_planification, planningEntries, techniciens]);
+  const dialogConflict = useMemo(() => {
+    if (!formData.date_planification || !formData.creneau || (!formData.agenceId && !formData.technicienId)) return null;
+    return checkMaintenancePlanningConflicts(planningEntries, {
+      date_planification: formData.date_planification,
+      creneau: formData.creneau,
+      agence_id: formData.agenceId || '__aucune__',
+      technicien_id: formData.technicienId || '__aucun__',
+    }, currentPlanning?.id);
+  }, [currentPlanning?.id, formData.agenceId, formData.creneau, formData.date_planification, formData.technicienId, planningEntries]);
+
   const handleSubmit = async () => {
     if (!canManage) {
       toast({ title: 'Lecture seule', description: 'La planification est en lecture seule sur cet écran.', variant: 'destructive' });
@@ -944,7 +972,14 @@ const MaintenancePlanningSection = ({
               <ClipboardList className="mr-3 h-7 w-7" />
               {title}
             </CardTitle>
-            <CardDescription>{description}</CardDescription>
+            <CardDescription>
+              {shortDescription ? (
+                <>
+                  <span className="sm:hidden">{shortDescription}</span>
+                  <span className="hidden sm:inline">{description}</span>
+                </>
+              ) : description}
+            </CardDescription>
           </div>
 
           {!canManage && readOnlyMessage && (
@@ -984,15 +1019,17 @@ const MaintenancePlanningSection = ({
             />
           </div>
 
-          <div className="flex flex-col gap-1.5 lg:flex-row lg:items-center lg:justify-between">
+          {/* Même barre compacte que le planning partagé (PlanningBoard) : une ligne dès que la place le permet,
+              le champ date rétrécit, le cadre des actions s'ajuste à ses boutons. */}
+          <div className="flex flex-wrap items-center gap-1.5 lg:flex-nowrap lg:justify-between" data-board-toolbar>
             {/* Cluster calendrier : vue (Mois/Semaine) + navigation période */}
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex min-w-0 flex-[1_1_14rem] flex-wrap items-center gap-1.5 md:flex-auto lg:flex-nowrap">
               {/* Sélecteur de vue — segmenté */}
-              <div className="inline-flex items-center divide-x divide-border overflow-hidden rounded-lg border border-border">
+              <div className="inline-flex shrink-0 items-center divide-x divide-border overflow-hidden rounded-lg border border-border">
                 <Button
                   size="sm"
                   variant="ghost"
-                  className={`h-8 rounded-none px-3 text-xs ${viewMode === 'month' ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : ''}`}
+                  className={`h-8 rounded-none px-2 text-xs sm:px-3 ${viewMode === 'month' ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : ''}`}
                   onClick={() => setViewMode('month')}
                   disabled={isLoading}
                 >
@@ -1001,7 +1038,7 @@ const MaintenancePlanningSection = ({
                 <Button
                   size="sm"
                   variant="ghost"
-                  className={`h-8 rounded-none px-3 text-xs ${viewMode === 'week' ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : ''}`}
+                  className={`h-8 rounded-none px-2 text-xs sm:px-3 ${viewMode === 'week' ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : ''}`}
                   onClick={() => setViewMode('week')}
                   disabled={isLoading}
                 >
@@ -1010,11 +1047,11 @@ const MaintenancePlanningSection = ({
               </div>
 
               {/* Navigation période — barre intégrée */}
-              <div className="flex items-center gap-0.5 md:flex-1 md:rounded-lg md:border md:border-border md:bg-muted/20 md:px-1 md:py-0.5">
+              <div className="flex min-w-0 flex-1 items-center gap-0.5 md:rounded-lg md:border md:border-border md:bg-muted/20 md:px-1 md:py-0.5">
                 <Button aria-label="Période précédente" variant="ghost" size="icon" className="hidden h-7 w-7 shrink-0 md:inline-flex" onClick={handlePrev} disabled={isLoading}>
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
-                <p className="hidden flex-1 px-1 text-center text-sm font-semibold capitalize text-foreground whitespace-nowrap md:block" aria-live="polite">
+                <p className="hidden min-w-0 flex-1 truncate px-1 text-center text-sm font-semibold capitalize text-foreground whitespace-nowrap md:block" aria-live="polite">
                   {format(currentCalendarDate, viewMode === 'month' ? 'MMMM yyyy' : "'Semaine du' dd MMMM", { locale: fr })}
                 </p>
                 <Button aria-label="Période suivante" variant="ghost" size="icon" className="hidden h-7 w-7 shrink-0 md:inline-flex" onClick={handleNext} disabled={isLoading}>
@@ -1024,7 +1061,7 @@ const MaintenancePlanningSection = ({
                   type="date"
                   value={planningMapDate}
                   onChange={(event) => { if (event.target.value) goToDay(parseISO(event.target.value)); }}
-                  className="h-7 w-[8.75rem] shrink-0 text-xs sm:w-[150px]"
+                  className="h-7 w-[8.75rem] min-w-[6.75rem] shrink text-xs sm:w-[150px]"
                   disabled={isLoading}
                   title="Aller à une date (calendrier et carte)"
                   aria-label="Aller à une date"
@@ -1033,7 +1070,7 @@ const MaintenancePlanningSection = ({
             </div>
 
             {/* Actions — barre intégrée */}
-            <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-muted/20 px-1 py-0.5">
+            <div className="flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-muted/20 px-0.5 py-0.5 sm:px-1">
               <div className="inline-flex items-center divide-x divide-border overflow-hidden rounded-md border border-input">
                 {hideMap ? null : (
                   <Button
@@ -1306,7 +1343,7 @@ const MaintenancePlanningSection = ({
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="text-2xl text-primary">
+            <DialogTitle className="text-xl text-primary">
               {currentPlanning ? 'Modifier le planning maintenance' : 'Nouvelle planification maintenance'}
             </DialogTitle>
             <DialogDescription>
@@ -1314,8 +1351,9 @@ const MaintenancePlanningSection = ({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-4 py-4 md:grid-cols-2">
-            <div className="space-y-2">
+          {/* Compact : date et créneau sur une ligne, agence et technicien côte à côte ; disponibilités en direct. */}
+          <div className="grid grid-cols-2 gap-2 py-1 sm:gap-3 max-sm:[&_.combobox-value-prefix]:hidden">
+            <div className="min-w-0">
               <Label htmlFor="planning-date">Date</Label>
               <Input
                 id="planning-date"
@@ -1326,137 +1364,120 @@ const MaintenancePlanningSection = ({
               />
             </div>
 
-            <div className="space-y-2">
-              <Label>Créneau</Label>
-              <Select
-                value={formData.creneau}
-                onValueChange={(value) => setFormData((previousState) => ({ ...previousState, creneau: value }))}
-                disabled={isLoading}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Sélectionner un créneau" />
-                </SelectTrigger>
-                <SelectContent>
-                  {MAINTENANCE_SHIFT_OPTIONS.map((shift) => (
-                    <SelectItem key={shift.value} value={shift.value}>
+            <div className="min-w-0">
+              <div role="radiogroup" aria-label="Créneau" className="grid h-full min-h-9 grid-cols-2 overflow-hidden rounded-lg border border-input">
+                {MAINTENANCE_SHIFT_OPTIONS.map((shift) => {
+                  const selected = formData.creneau === shift.value;
+                  return (
+                    <button
+                      key={shift.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setFormData((previousState) => ({ ...previousState, creneau: shift.value }))}
+                      disabled={isLoading}
+                      className={`h-full truncate px-2 text-xs font-medium transition-colors sm:text-sm ${selected ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-muted'}`}
+                    >
                       {shift.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {!resolvedLockedAgency && !lockedRegion && (
-              <div className="space-y-2">
-                <Label>Région</Label>
-                <Select
-                  value={formData.region}
-                  onValueChange={(value) =>
-                    setFormData((previousState) => ({
-                      ...previousState,
-                      region: value,
-                      agenceId: '',
-                    }))
-                  }
-                  disabled={isLoading}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Sélectionner une région" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {buildRegionOptions(regions).map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="col-span-2 min-w-0">
+                <FormField inline label="Région" id="planning-region">
+                  <Combobox
+                    options={buildRegionOptions(regions)}
+                    value={formData.region}
+                    onSelect={(value) => setFormData((previousState) => ({ ...previousState, region: value, agenceId: '' }))}
+                    searchPlaceholder="Rechercher une région..."
+                    emptyText="Aucune région trouvée."
+                    disabled={isLoading}
+                  />
+                </FormField>
               </div>
             )}
 
-            <div className="space-y-2">
-              <Label>Agence</Label>
-              <Select
-                value={formData.agenceId}
-                onValueChange={(value) =>
-                  setFormData((previousState) => ({
+            <div className="min-w-0">
+              <FormField inline required label="Agence" id="planning-agence">
+                <Combobox
+                  options={filteredAgencesForDialog.map((agence) => ({ value: String(agence.id), label: agence.nom }))}
+                  value={formData.agenceId}
+                  onSelect={(value) => setFormData((previousState) => ({
                     ...previousState,
                     agenceId: value,
                     region: agencesById[String(value)]?.region || previousState.region,
-                  }))
-                }
-                disabled={isLoading || Boolean(resolvedLockedAgency)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Sélectionner une agence" />
-                </SelectTrigger>
-                <SelectContent>
-                  {filteredAgencesForDialog.map((agence) => (
-                    <SelectItem key={agence.id} value={String(agence.id)}>
-                      {agence.nom}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                  }))}
+                  searchPlaceholder="Rechercher une agence..."
+                  emptyText="Aucune agence trouvée."
+                  disabled={isLoading || Boolean(resolvedLockedAgency)}
+                />
+              </FormField>
             </div>
 
-            <div className="space-y-2 md:col-span-2">
-              <Label>Technicien</Label>
-              <Select
-                value={formData.technicienId}
-                onValueChange={(value) => setFormData((previousState) => ({ ...previousState, technicienId: value }))}
-                disabled={isLoading || Boolean(lockedTechnicienId)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Sélectionner un technicien" />
-                </SelectTrigger>
-                <SelectContent>
-                  {techniciens.map((technicien) => (
-                    <SelectItem key={technicien.id} value={String(technicien.id)}>
-                      {technicien.prenom} {technicien.nom}
-                      {technicien.matricule ? ` • ${technicien.matricule}` : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="min-w-0">
+              <FormField inline required label="Technicien" id="planning-technicien">
+                <Combobox
+                  options={technicienDialogOptions}
+                  value={formData.technicienId}
+                  onSelect={(value) => setFormData((previousState) => ({ ...previousState, technicienId: value }))}
+                  searchPlaceholder="Nom ou matricule..."
+                  emptyText="Aucun technicien trouvé."
+                  disabled={isLoading || Boolean(lockedTechnicienId)}
+                />
+              </FormField>
             </div>
 
-            <div className="space-y-2 md:col-span-2">
+            <div className="col-span-2">
               <Label htmlFor="planning-notes">Notes</Label>
               <Textarea
                 id="planning-notes"
+                rows={2}
+                className="min-h-[3.5rem]"
                 value={formData.notes}
                 onChange={(event) => setFormData((previousState) => ({ ...previousState, notes: event.target.value }))}
                 placeholder="Consignes, objectif de la visite, terminaux à prioriser..."
                 disabled={isLoading}
               />
             </div>
+
+            {dialogConflict ? (
+              <p role="alert" className="col-span-2 flex items-start gap-1.5 rounded-lg border border-warning/40 bg-warning-muted px-3 py-2 text-xs text-warning-muted-foreground" data-planning-conflit>
+                <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {dialogConflict}
+              </p>
+            ) : null}
           </div>
 
-          <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-between">
+          <DialogFooter className="flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               {canManage && currentPlanning && currentPlanning.executionStatus !== 'annulee' && (
                 <Button
                   type="button"
-                  variant="destructive"
+                  variant="ghost"
+                  size="sm"
+                  className="h-9 w-full text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto"
                   onClick={() => handleCancelPlanning(currentPlanning.id)}
                   disabled={isLoading}
                 >
-                  <ShieldAlert className="mr-2 h-4 w-4" />
+                  <ShieldAlert className="mr-1.5 h-4 w-4" />
                   Annuler le créneau
                 </Button>
               )}
             </div>
             <div className="flex gap-2">
               <DialogClose asChild>
-                <Button variant="outline" onClick={() => resetDialogState()} disabled={isLoading}>
+                <Button variant="outline" size="sm" className="h-9 flex-1 sm:flex-none" onClick={() => resetDialogState()} disabled={isLoading}>
                   Annuler
                 </Button>
               </DialogClose>
               <Button
                 type="button"
+                size="sm"
                 onClick={handleSubmit}
-                className="bg-primary hover:bg-primary/90"
+                className="h-9 flex-1 bg-primary hover:bg-primary/90 sm:flex-none"
                 disabled={isLoading}
               >
                 {isLoading ? 'Enregistrement...' : currentPlanning ? 'Sauvegarder' : 'Planifier'}

@@ -25,7 +25,8 @@ const initialsOf = (name) => String(name || '').split(' ').filter(Boolean).map((
 export const TechnicienContact = ({ technicien, fallbackName, subtitle, actions = true, onNotify = null }) => {
   const name = technicienName(technicien) || fallbackName || 'Technicien';
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    // Avec le bouton de notification : technicien et bouton sur une même ligne, même sur téléphone.
+    <div className={onNotify ? 'flex items-center justify-between gap-3' : 'flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'}>
       <div className="flex min-w-0 items-center gap-3">
         <Avatar className="h-11 w-11">
           {technicien?.photo_url ? <AvatarImage src={technicien.photo_url} alt={name} /> : null}
@@ -38,7 +39,12 @@ export const TechnicienContact = ({ technicien, fallbackName, subtitle, actions 
         </div>
       </div>
       {onNotify ? (
-        <Button type="button" size="sm" onClick={onNotify}><BellRing className="mr-1.5 h-4 w-4" /> Envoyer une notification</Button>
+        // Bouton compact ; libellé court sur téléphone (« Notifier »), complet au-delà.
+        <Button type="button" size="sm" className="h-8 shrink-0 px-3 text-xs sm:text-sm" onClick={onNotify} aria-label="Envoyer une notification">
+          <BellRing className="mr-1.5 h-4 w-4" aria-hidden="true" />
+          <span className="sm:hidden">Notifier</span>
+          <span className="hidden sm:inline">Envoyer une notification</span>
+        </Button>
       ) : actions && (technicien?.telephone || technicien?.email) ? (
         <div className="flex flex-wrap gap-2">
           {technicien?.telephone ? (

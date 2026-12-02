@@ -225,9 +225,10 @@ const StockDefectueuxTab = ({ canManage = true, technicienId = null }) => {
             <KpiStatCard icon={<Wrench />} label="À tester" value={kpis.a_tester} tone="primary" helper="Réparation effectuée, test requis." />
             <KpiStatCard icon={<CheckCircle2 />} label="Réparés" value={kpis.repare} tone="emerald" helper="Disponibles pour réaffectation." />
           </div>
-          {/* Filtres multi-sélection — libellé intégré, indication active (bordure) */}
-          <div className="flex flex-wrap items-end gap-2 pt-2">
-            <div className="w-40">
+          {/* Filtres multi-sélection — libellé intégré, indication active (bordure).
+              Téléphone : les trois listes sur une ligne, recherche dessous ; sinon largeurs réduites. */}
+          <div className="grid grid-cols-3 gap-2 pt-2 sm:flex sm:flex-wrap sm:items-end">
+            <div className="min-w-0 sm:w-32">
               <Combobox
                 multi
                 options={[{ value: ALL, label: 'Type' }, ...Object.entries(SOUS_ENSEMBLE_LABELS).map(([k, v]) => ({ value: k, label: v }))]}
@@ -237,7 +238,7 @@ const StockDefectueuxTab = ({ canManage = true, technicienId = null }) => {
                 emptyText="Aucun type."
               />
             </div>
-            <div className="w-36">
+            <div className="min-w-0 sm:w-28">
               <Combobox
                 multi
                 options={[{ value: ALL, label: 'Terminal' }, { value: '2020', label: '2020' }, { value: '2031', label: '2031' }]}
@@ -247,7 +248,7 @@ const StockDefectueuxTab = ({ canManage = true, technicienId = null }) => {
                 emptyText="Aucun."
               />
             </div>
-            <div className="w-44">
+            <div className="min-w-0 sm:w-32">
               <Combobox
                 multi
                 options={[{ value: ALL, label: 'Statut' }, ...Object.entries(STATUT_CONFIG).map(([k, v]) => ({ value: k, label: v.label }))]}
@@ -257,7 +258,7 @@ const StockDefectueuxTab = ({ canManage = true, technicienId = null }) => {
                 emptyText="Aucun statut."
               />
             </div>
-            <div className="relative min-w-[180px] flex-1">
+            <div className="relative col-span-3 sm:min-w-[180px] sm:flex-1">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input className="pl-10" placeholder="Rechercher : référence, agence, technicien..." value={search} onChange={e => setSearch(e.target.value)} />
             </div>

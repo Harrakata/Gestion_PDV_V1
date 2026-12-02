@@ -403,7 +403,7 @@ const PointageTimeline = ({ currentTime, creneaux, guichetieresPlanifiees, point
         <div className="flex justify-between items-center">
           <CardTitle className="text-base sm:text-lg md:text-xl text-primary flex items-center">
             <Clock className="mr-2 h-4 w-4 sm:h-5 sm:w-5 md:h-6 md:w-6" /> 
-            <span className="hidden xs:inline">Chronologie des</span> Pointages du Jour
+            <span><span className="hidden xs:inline">Chronologie des </span>Pointages du Jour</span>
           </CardTitle>
           <div className="flex items-center gap-1">
             {!isMobile && (

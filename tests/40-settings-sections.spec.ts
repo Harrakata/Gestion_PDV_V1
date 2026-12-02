@@ -55,9 +55,9 @@ test('Profil et Fonctionnalité : onglet masqué, identité en lecture, fonction
   await page.getByRole('textbox', { name: /^(Email|Identifiant)/ }).fill(profile.email);
   await page.getByLabel(/^Mot de passe/).first().fill('motdepasse-test');
   await page.locator('main form button[type="submit"], form button[type="submit"]').first().click();
-  await expect(page.getByRole('tab', { name: 'Profils espaces' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Utilisateurs', exact: true })).toBeVisible();
   await backend.settle();
-  await expect(page.getByRole('tab', { name: 'Profils utilisateurs espaces' })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Profils Utilisateurs', exact: true })).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Fonctionnalités', exact: true }).first().click();
   // Identité client : consultable, enregistrement impossible.

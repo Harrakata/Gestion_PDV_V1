@@ -12,7 +12,7 @@ export const ASSISTANT_GUIDES = [
   {
     id: 'droits', title: 'Droits et lecture seule', keywords: 'droit permission profil lecture seule ecriture autorisation desactive acces bouton absent right rights access write read only disabled missing button',
     tabs: ['profils-exploitation'],
-    text: "Les accès sont définis par espace, onglet et sous-onglet. Aucun accès masque ou bloque la fonction ; Lecture permet de consulter ; Écriture permet les opérations proposées par la page. Les fonctionnalités globales peuvent aussi désactiver un espace ou un menu. Dans Profil et Fonctionnalité, vérifier le statut du profil, les permissions et les onglets activés. L'assistant ne modifie jamais ces droits.",
+    text: "Les accès sont définis par espace, onglet et sous-onglet. Aucun accès masque ou bloque la fonction ; Lecture permet de consulter ; Écriture permet les opérations proposées par la page. Les fonctionnalités globales peuvent aussi désactiver un espace ou un menu. Dans Profil et Fonctionnalité, l'onglet Utilisateurs règle les droits de chaque personne d'un espace et l'onglet Profils Utilisateurs les profils types à leur appliquer. Chaque ligne indique le nombre d'onglets en lecture et en écriture sur le total des onglets réglables, rapports Power BI compris ; Voir les accès en donne la liste. Un changement de droits s'applique sans reconnexion, au retour sur l'application. L'assistant ne modifie jamais ces droits.",
   },
   {
     id: 'agences', title: 'Agences et rattachements', keywords: 'agence region secteur code pdv adresse rattachement nom referentiel branch branches address attachment name',
@@ -63,11 +63,12 @@ export const ASSISTANT_GUIDES = [
   {
     id: 'paiement', title: 'Circuit des paiements de gain', feature: 'paiement-gros-gain', keywords: 'paiement gain validation autorisation directeur chef demande paye win payout payment approval authorisation director manager request paid',
     tabs: ['autorisation-paiement-gain', 'paiement-gros-gain', 'paiement', 'paiements'],
-    text: "Une demande de paiement suit le circuit de validation configuré pour le client. L'étape courante et le statut de la demande déterminent l'action attendue. Une autorisation de paiement ne signifie pas que le paiement final a été effectué : celui-ci doit être confirmé par l'acteur habilité. Vérifier le détail et l'historique de la demande. L'assistant ne valide, ne refuse et ne confirme aucun paiement.",
+    text: "Une demande de paiement suit le circuit de validation configuré pour le client. L'étape courante et le statut de la demande déterminent l'action attendue. Une autorisation de paiement ne signifie pas que le paiement final a été effectué : celui-ci doit être confirmé par l'acteur habilité. Par sécurité, la page Paiement Gros Gain de l'agence n'affiche aucune liste : une demande n'apparaît qu'après saisie de son code et du numéro du ticket gagnant, les deux devant correspondre. L'espace Chef d'agence garde les listes complètes. L'assistant ne valide, ne refuse et ne confirme aucun paiement.",
+    steps: ["Ouvrir Paiement Gros Gain, onglet Demande pour le suivi ou Autorisation pour payer.", "Saisir le code de la demande (PGG-…) et le numéro du ticket présenté par le parieur, puis Afficher la demande.", "Si l'autorisation est reçue, contrôler le montant et le gagnant, puis Confirmer le paiement final ; une demande déjà payée s'affiche en lecture.", "Choisir Fermer pour masquer la demande avant de laisser l'appareil."],
   },
   {
     id: 'connexion', title: 'Se connecter et retrouver son accès', keywords: 'connexion connecter session identifiant email mot passe oublie compte bloque sign in login session password forgotten account locked', tabs: [],
-    text: "Chaque espace possède sa connexion. Une fiche métier et un compte d'accès sont distincts ; une fiche existante ne garantit pas un accès actif. Ne communiquez jamais votre mot de passe dans l'assistant.",
+    text: "Chaque espace possède sa connexion. Une fiche métier et un compte d'accès sont distincts ; une fiche existante ne garantit pas un accès actif. Sur téléphone, la connexion par empreinte ou visage peut s'ajouter au mot de passe, qui reste toujours valable. Ne communiquez jamais votre mot de passe dans l'assistant.",
     steps: ["Ouvrir l'espace correspondant à votre fonction.", "Utiliser les identifiants de ce compte, puis vérifier le message affiché en cas de refus.", "Si un lien de réinitialisation vous a été envoyé par e-mail, l'ouvrir et choisir un nouveau mot de passe.", "Si le compte reste bloqué, demander à l'administrateur de contrôler son statut et son association à la fiche métier."],
   },
   {
@@ -143,7 +144,7 @@ export const ASSISTANT_GUIDES = [
   {
     id: 'audit', title: 'Retrouver une modification ou un import', keywords: 'audit journal historique trace auteur modification import erreur reprise log history trace author change error replay', tabs: ['activites-et-audit'],
     text: "Le journal d'audit conserve les événements pris en charge par la journalisation. L'absence d'événement n'est pas une preuve qu'aucune modification n'a eu lieu.",
-    steps: ["Ouvrir Activités et Audit avec un profil autorisé.", "Rechercher la période, l'entité ou l'opération concernée dans la vue disponible.", "Comparer le résultat et les détails avec la fiche ou le fichier d'origine.", "Avant de rejouer un import, vérifier les lignes déjà présentes pour éviter des doublons. En cas d'erreur de synchronisation, consulter Santé synchro."],
+    steps: ["Ouvrir Activités et Audit avec un profil autorisé.", "Filtrer par espace, par personne, par action ou par période, puis rechercher l'entité ou l'opération concernée.", "Comparer le résultat et les détails avec la fiche ou le fichier d'origine.", "Avant de rejouer un import, vérifier les lignes déjà présentes pour éviter des doublons. En cas d'erreur de synchronisation, consulter Santé synchro."],
   },
   {
     id: 'mobi', title: 'Distinguer point de vente et terminal Mobi', keywords: 'mobi point vente vendeur terminal affectation appareil point sale seller device assignment', tabs: ['points-vente-mobi', 'mes-points-vente-mobi'],
@@ -199,17 +200,59 @@ export const ASSISTANT_GUIDES = [
     steps: ["Ouvrir votre profil depuis le menu de l'espace.", "Choisir l'onglet Préférences.", "Sélectionner la langue sur cet appareil ; l'application se recharge.", "Utiliser Assistant d'aide flottant pour masquer ou réafficher l'assistant."],
   },
   {
+    id: 'connexion-biometrique', title: 'Se connecter par empreinte ou visage', feature: 'connexion-biometrique',
+    keywords: 'empreinte visage biometrie biometrique cle acces passkey telephone connexion rapide face id touch fingerprint face biometric passkey phone quick sign',
+    tabs: [],
+    text: "Sur téléphone ou tablette uniquement, chacun peut se connecter avec l'empreinte, le visage ou le code de son appareil. C'est facultatif et propre à chaque appareil. L'appareil vérifie lui-même l'empreinte ou le visage : l'application ne reçoit ni image ni empreinte. Une fois activée, l'écran de connexion propose les deux méthodes ; le mot de passe reste toujours valable. La fonctionnalité doit être activée par l'Exploitation.",
+    steps: ["Se connecter une première fois avec le mot de passe, sur le téléphone.", "Ouvrir le profil, onglet Sécurité, et activer Connexion par empreinte ou visage.", "À la connexion suivante, choisir Se connecter avec l'empreinte ou le visage ; Utiliser le mot de passe reste proposé.", "Téléphone perdu : se connecter avec le mot de passe sur un autre appareil, puis retirer l'ancien dans Autres appareils enregistrés."],
+  },
+  {
+    id: 'pointage-visage', title: 'Vérification du visage au pointage', feature: 'pointage-visage',
+    keywords: 'visage reconnaissance faciale camera photo profil pointage verifier refuser accepter exigence face recognition camera profile photo clock check verify reject accept',
+    tabs: ['suivi-pointage', 'parametres'],
+    text: "Au pointage, après le matricule, le visage de la guichetière est comparé à sa photo de profil, sur l'appareil. Rien ne quitte l'appareil : la base ne garde que le résultat (reconnu, non reconnu ou indisponible), sans photo ni score. Si le visage n'est pas reconnu, le réglage choisi dans Paramètres, Pointage s'applique : bloquer le pointage, l'enregistrer « à vérifier » (par défaut) ou le faire valider tout de suite par le chef d'agence avec son mot de passe. Un pointage refusé par le chef est annulé, comme un pointage hors zone. Une photo de profil récente, de face et nette limite les refus.",
+    steps: ["Guichetière : saisir son matricule puis se placer face à la caméra, bien éclairée.", "Si le visage n'est pas reconnu, reprendre la photo ou suivre l'option affichée.", "Chef d'agence : ouvrir Suivi pointage, Pointages à vérifier, puis Accepter ou Refuser chaque pointage.", "Exploitation : régler l'option et l'exigence (Souple, Normale, Stricte) dans Paramètres, Pointage."],
+  },
+  {
+    id: 'powerbi', title: 'Rapports Power BI', feature: 'ccope',
+    keywords: 'power bi powerbi rapport iframe tableau bord attribuer profil directeur report dashboard assign profile director',
+    tabs: ['chiffres-daffaires', 'parametres', 'profils-exploitation'],
+    text: "L'onglet États comptables, Rapport Power BI affiche les rapports attribués à la personne connectée ; s'il y en a plusieurs, elle choisit le rapport en haut de l'onglet. Les rapports se déclarent dans Paramètres, Rapports Power BI, avec deux cases pour les directeurs régionaux et le directeur général. Pour un profil Exploitation, chaque rapport apparaît comme un sous-onglet de Rapport Power BI dans Profil et Fonctionnalité : sans réglage, il reste invisible. Le rapport reste affiché dans l'application ; masquer un rapport ne protège pas ses données si son lien est public.",
+    steps: ["Exploitation : déclarer le rapport dans Paramètres, Rapports Power BI (nom et lien intégré).", "Cocher Directeurs régionaux ou Directeur général si besoin.", "Dans Profil et Fonctionnalité, ouvrir le profil, États comptables, puis donner Lecture au rapport voulu.", "La personne ouvre États comptables, Rapport Power BI et choisit le rapport."],
+  },
+  {
+    id: 'zones', title: 'Zones techniciens', feature: 'zones-techniciens',
+    keywords: 'zone technicien titulaire remplacant periode responsable agence perimetre notifier contacter ma zone area technician holder substitute period scope notify',
+    tabs: ['zones-techniciens', 'ma-zone'],
+    text: "Une zone regroupe des agences et des points de vente Mobi, confiée à un technicien titulaire et, au besoin, à un remplaçant pendant une période. Le responsable à un instant est le remplaçant en période, sinon le titulaire. Une agence ou un point de vente n'appartient qu'à une zone à la fois. L'Exploitation crée les zones, programme les périodes et suit les maintenances par zone ; le technicien voit sa zone dans Ma zone. Depuis son espace, l'agence voit le technicien de sa zone et peut lui envoyer une notification, reçue dans son espace et sur son téléphone.",
+    steps: ["Exploitation : Zones techniciens, Nouvelle zone, puis ajouter les agences et points de vente.", "Confier la zone à un titulaire ; programmer un remplaçant pour un congé.", "Chef d'agence : choisir Technicien de ma zone, puis Notifier pour lui écrire.", "Technicien : ouvrir Ma zone pour suivre ses agences et ses terminaux."],
+  },
+  {
+    id: 'campagnes', title: "Campagnes d'interventions", feature: 'campagnes',
+    keywords: 'campagne creer nouvelle interventions repetees preventive mensuelle echeance planifier lancer cloturer periode 20xx mobi campaign create new recurring due schedule launch close',
+    tabs: ['campagnes'],
+    text: "Une campagne organise des interventions répétées sur une liste d'agences, pour les terminaux 20XX et/ou MOBI : par exemple une préventive par mois sur une région pendant six mois. Elle commence en brouillon, modifiable. Au lancement, les interventions dues sont créées pour chaque période, agence ou point de vente Mobi. Elles se planifient par l'Exploitation ou par le technicien de chaque zone et rejoignent les plannings existants (20XX et MOBI). L'Exploitation suit la planification et l'exécution, puis clôture la campagne.",
+    steps: ["Exploitation : Campagnes, Nouvelle campagne ; choisir la période, les terminaux, le type et le nombre d'interventions par période.", "Choisir les agences (une région ou un secteur ajoute ses agences), puis enregistrer le brouillon.", "Lancer la campagne : les interventions dues apparaissent.", "Planifier chaque intervention (date, créneau, technicien) ; le technicien les retrouve dans son planning et dans Campagnes.", "Suivre l'avancement, puis clôturer la campagne."],
+  },
+  {
+    id: 'maintenance-mobi', title: 'Maintenance des terminaux MOBI', feature: 'point-de-vente-mobi',
+    keywords: 'mobi intervention remplacer terminal stock disponible defectueux signature atelier code panne planification mobi replace terminal available stock faulty signature workshop fault code',
+    tabs: ['points-vente-mobi', 'mobi'],
+    text: "L'Exploitation planifie les interventions MOBI (date, créneau, technicien). Le technicien intervient sur un point de vente actif, en préventive ou en curative (une curative demande un code panne). Il peut remplacer le terminal par un terminal disponible du stock ; le terminal retiré passe défectueux et part à l'atelier. L'intervention demande deux signatures sur l'appareil du technicien : la sienne et celle du chef d'agence ou de la guichetière. Seul un terminal disponible peut être affecté ou servir de remplacement.",
+    steps: ["Exploitation : Terminaux MOBI, Planification, puis planifier le point de vente, le jour, le créneau et le technicien.", "Technicien : ouvrir MOBI, choisir l'intervention à venir et renseigner le type.", "Pour un remplacement, choisir un terminal du stock disponible.", "Faire signer le technicien puis le chef d'agence ou la guichetière, et enregistrer.", "Exploitation : réparer les terminaux défectueux dans Atelier."],
+  },
+  {
     id: 'lexique', title: 'Lexique des principaux termes', keywords: 'lexique vocabulaire definition signifie ccope pdv prepose sla mt enr mt pay reliquat tolerance cloture glossary vocabulary meaning clerk', tabs: [],
-    text: "PDV : point de vente ; le code PDV identifie l'agence ou le point concerné.\nPréposé : identifiant métier utilisé pour rapprocher les opérations d'une guichetière.\nMT ENR : montant enregistré, à distinguer du montant annulé.\nMT PAY : gains payés au guichet, déduits du montant à verser.\nÀ verser (ou dû) : solde de caisse attendu d'après l'état du système, pas le salaire net.\nÉcart : montant versé (ou reçu) moins montant à verser ; manque si négatif, surplus si positif.\nClôture de caisse : montant remis chaque soir par la guichetière, confirmé par son chef d'agence.\nTolérance : écart accepté sans justification, réglé par l'Exploitation.\nSLA : délai cible de traitement d'un ticket.\nPréventive : entretien destiné à prévenir les incidents.\nCurative : intervention pour traiter un incident.\nRéférentiel : fiches de référence des agences, personnes ou matériels.",
+    text: "PDV : point de vente ; le code PDV identifie l'agence ou le point concerné.\nPréposé : identifiant métier utilisé pour rapprocher les opérations d'une guichetière.\nMT ENR : montant enregistré, à distinguer du montant annulé.\nMT PAY : gains payés au guichet, déduits du montant à verser.\nÀ verser (ou dû) : solde de caisse attendu d'après l'état du système, pas le salaire net.\nÉcart : montant versé (ou reçu) moins montant à verser ; manque si négatif, surplus si positif.\nClôture de caisse : montant remis chaque soir par la guichetière, confirmé par son chef d'agence.\nTolérance : écart accepté sans justification, réglé par l'Exploitation.\nSLA : délai cible de traitement d'un ticket.\nPréventive : entretien destiné à prévenir les incidents.\nCurative : intervention pour traiter un incident.\nRéférentiel : fiches de référence des agences, personnes ou matériels.\nClé d'accès : connexion par empreinte ou visage, vérifiée par le téléphone.\nZone : agences et points de vente confiés à un technicien titulaire, et parfois à un remplaçant.\nCampagne : série d'interventions répétées sur une liste d'agences.",
   },
 ];
 
 export const ASSISTANT_GUIDE_CATEGORIES = [
-  { id: 'demarrer', title: 'Premiers pas', guides: ['navigation', 'connexion', 'droits', 'recherche', 'preferences', 'lexique'] },
+  { id: 'demarrer', title: 'Premiers pas', guides: ['navigation', 'connexion', 'connexion-biometrique', 'droits', 'recherche', 'preferences', 'lexique'] },
   { id: 'reseau', title: 'Agences et personnel', guides: ['agences', 'creer-agence', 'regions', 'guichetieres', 'affectation', 'absences', 'mobi'] },
-  { id: 'materiel', title: 'Terminaux et maintenance', guides: ['terminaux', 'maintenance', 'terminal-assemble', 'diagnostic-guide', 'stocks-maintenance', 'reparation', 'prediction', 'cartographie', 'tickets'] },
-  { id: 'caisse', title: 'Caisse et objectifs', guides: ['cloture-caisse', 'cloture-caisse-chef', 'etat-comptable', 'salaire', 'prepose-inconnu', 'objectifs', 'performance', 'paiement'] },
-  { id: 'quotidien', title: 'Suivi quotidien', guides: ['planning', 'alertes-terrain', 'csv', 'rapports-export', 'offline', 'notifications', 'audit'] },
+  { id: 'materiel', title: 'Terminaux et maintenance', guides: ['terminaux', 'maintenance', 'maintenance-mobi', 'zones', 'campagnes', 'terminal-assemble', 'diagnostic-guide', 'stocks-maintenance', 'reparation', 'prediction', 'cartographie', 'tickets'] },
+  { id: 'caisse', title: 'Caisse et objectifs', guides: ['cloture-caisse', 'cloture-caisse-chef', 'etat-comptable', 'powerbi', 'salaire', 'prepose-inconnu', 'objectifs', 'performance', 'paiement'] },
+  { id: 'quotidien', title: 'Suivi quotidien', guides: ['planning', 'pointage-visage', 'alertes-terrain', 'csv', 'rapports-export', 'offline', 'notifications', 'audit'] },
 ];
 
 // Raccourcis d'accueil par espace, avant les raccourcis communs.
@@ -218,7 +261,7 @@ const SPACE_SUGGESTIONS = {
   'espace-chef-agence': ['cloture-caisse-chef', 'etat-comptable', 'absences', 'tickets', 'planning', 'paiement'],
   'espace-chef-secteur': ['cloture-caisse-chef', 'etat-comptable', 'performance', 'planning', 'rapports-export', 'tickets'],
   'espace-guichetiere': ['cloture-caisse', 'planning', 'absences', 'tickets', 'alertes-terrain', 'connexion'],
-  'espace-technicien': ['diagnostic-guide', 'reparation', 'stocks-maintenance', 'tickets', 'absences', 'offline'],
+  'espace-technicien': ['maintenance-mobi', 'zones', 'diagnostic-guide', 'reparation', 'tickets', 'absences'],
   'espace-directeur-regional': ['paiement', 'etat-comptable', 'performance', 'terminaux', 'planning', 'rapports-export'],
   'espace-directeur-general': ['paiement', 'etat-comptable', 'performance', 'terminaux', 'rapports-export', 'navigation'],
 };
@@ -280,13 +323,13 @@ export function assistantSuggestions(currentTab = '', { space = '', menus = [], 
 
 export function guideReply(query, currentTab = '', menus = [], features = null) {
   if (/^(bonjour|salut|bonsoir|merci|aide|help|hello|hi|thanks|thank you|good (morning|afternoon|evening))[ !?.]*$/.test(normalizeAssistantText(query))) {
-    return { mode: 'guide', answer: "Bonjour ! Sans IA, je peux consulter le guide métier, expliquer la page actuelle, suivre la file de synchronisation locale et vous aider sur les clôtures de caisse, l'état comptable, les agences, terminaux, diagnostics, stocks, imports, rapports, absences, pointages ou écarts de caisse. Quel sujet souhaitez-vous aborder ?", sources: [] };
+    return { mode: 'guide', answer: "Bonjour ! Sans IA, je peux consulter le guide métier, expliquer la page actuelle, suivre la file de synchronisation locale et vous aider sur les clôtures de caisse, l'état comptable, les agences, terminaux, maintenance MOBI, zones, campagnes, diagnostics, stocks, imports, rapports, absences, pointages ou écarts de caisse. Quel sujet souhaitez-vous aborder ?", sources: [] };
   }
   const guides = searchAssistantGuides(query, currentTab, 3, features);
   return {
     mode: 'guide',
     answer: guides.length ? guides.map(formatAssistantGuide).join('\n\n')
-      : "Je n'ai pas trouvé de rubrique précise. Vous pouvez préciser le menu concerné : agences, terminaux, maintenance, clôture de caisse, état comptable, salaire/caisse, absences, imports, pointage ou droits d'accès.",
+      : "Je n'ai pas trouvé de rubrique précise. Vous pouvez préciser le menu concerné : agences, terminaux, maintenance, zones, campagnes, clôture de caisse, état comptable, Power BI, salaire/caisse, absences, imports, pointage, connexion ou droits d'accès.",
     sources: guides.map((guide) => ({ id: guide.id, title: guide.title,
       path: menus.find((menu) => guide.tabs.includes(menu.key))?.path || null })),
   };

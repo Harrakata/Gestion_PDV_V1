@@ -632,39 +632,42 @@ const MonPlanningPage = () => {
 
       <Card variant="accent">
         <CardHeader className="p-3 md:p-6">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 md:gap-4">
-            <div>
-              <CardTitle className="text-xl sm:text-2xl md:text-3xl font-bold text-primary flex items-center">
-                <Calendar className="mr-2 md:mr-3 h-6 w-6 sm:h-7 sm:w-7 md:h-8 md:w-8" /> Mon Planning - {nomAgence}
-              </CardTitle>
-              <CardDescription className="text-xs sm:text-sm md:text-base">Gérez le planning des guichetières pour votre agence.</CardDescription>
-            </div>
-            <div className="planning-toolbar flex shrink-0 gap-0.5 self-start rounded-lg border border-border bg-muted/40 p-0.5 sm:self-center">
-              <Button size="sm" variant={viewMode === 'month' ? 'default' : 'ghost'} onClick={() => setViewMode('month')} disabled={isLoading}>Mois</Button>
-              <Button size="sm" variant={viewMode === 'week' ? 'default' : 'ghost'} onClick={() => setViewMode('week')} disabled={isLoading}>Semaine</Button>
-            </div>
+          <div>
+            <CardTitle className="text-xl sm:text-2xl md:text-3xl font-bold text-primary flex items-center">
+              <Calendar className="mr-2 md:mr-3 h-6 w-6 sm:h-7 sm:w-7 md:h-8 md:w-8" /> Mon Planning - {nomAgence}
+            </CardTitle>
+            <CardDescription className="text-xs sm:text-sm md:text-base">Gérez le planning des guichetières pour votre agence.</CardDescription>
           </div>
-          {/* Barre d'outils compacte : navigation (gauche) + actions (droite), repli sur 2 lignes max en mobile */}
-          <div className="planning-toolbar mt-2 flex flex-wrap items-center justify-between gap-1.5 md:mt-6 md:gap-4">
-            <div className="hidden min-w-0 items-center gap-2 md:flex">
-              <Button variant="outline" size="icon" onClick={handlePrev} disabled={isLoading} className="h-8 w-8 md:h-9 md:w-9" aria-label="Période précédente"><ChevronLeft className="h-4 w-4" /></Button>
-              <p className="min-w-0 truncate text-sm font-semibold capitalize text-foreground" aria-live="polite">
-                {format(currentMonth, viewMode === 'month' ? 'MMMM yyyy' : "'Semaine du' dd MMMM", { locale: fr })}
-              </p>
-              <Button variant="outline" size="icon" onClick={handleNext} disabled={isLoading} className="h-8 w-8 md:h-9 md:w-9" aria-label="Période suivante"><ChevronRight className="h-4 w-4" /></Button>
+          {/* Barre compacte, comme les autres plannings : vue + date (+ navigation sur ordinateur), puis copies
+              dans un cadre ajusté ; une seule ligne dès que la place le permet. */}
+          <div className="planning-toolbar mt-2 flex flex-wrap items-center gap-1.5 md:mt-4 lg:flex-nowrap lg:justify-between" data-board-toolbar>
+            <div className="flex min-w-0 flex-[1_1_14rem] flex-wrap items-center gap-1.5 md:flex-auto lg:flex-nowrap">
+              <div className="inline-flex shrink-0 items-center divide-x divide-border overflow-hidden rounded-lg border border-border">
+                <Button size="sm" variant="ghost" className={`h-8 rounded-none px-2 text-xs sm:px-3 ${viewMode === 'month' ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : ''}`} onClick={() => setViewMode('month')} disabled={isLoading}>Mois</Button>
+                <Button size="sm" variant="ghost" className={`h-8 rounded-none px-2 text-xs sm:px-3 ${viewMode === 'week' ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : ''}`} onClick={() => setViewMode('week')} disabled={isLoading}>Semaine</Button>
+              </div>
+              <div className="flex min-w-0 flex-1 items-center gap-0.5 md:rounded-lg md:border md:border-border md:bg-muted/20 md:px-1 md:py-0.5">
+                <Button variant="ghost" size="icon" onClick={handlePrev} disabled={isLoading} className="hidden h-7 w-7 shrink-0 md:inline-flex" aria-label="Période précédente"><ChevronLeft className="h-4 w-4" /></Button>
+                <p className="hidden min-w-0 flex-1 truncate px-1 text-center text-sm font-semibold capitalize text-foreground whitespace-nowrap md:block" aria-live="polite">
+                  {format(currentMonth, viewMode === 'month' ? 'MMMM yyyy' : "'Semaine du' dd MMMM", { locale: fr })}
+                </p>
+                <Button variant="ghost" size="icon" onClick={handleNext} disabled={isLoading} className="hidden h-7 w-7 shrink-0 md:inline-flex" aria-label="Période suivante"><ChevronRight className="h-4 w-4" /></Button>
+                <input
+                  type="date"
+                  disabled={isLoading}
+                  value={format(pickerDate, 'yyyy-MM-dd')}
+                  onChange={(e) => goToDate(e.target.value)}
+                  className="h-7 w-[8.75rem] min-w-[6.75rem] shrink rounded-md border border-input bg-card px-2 text-xs text-foreground shadow-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:w-[150px]"
+                  title="Aller à une date"
+                  aria-label="Aller à une date"
+                />
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-1 md:gap-2">
-              <input
-                type="date"
-                disabled={isLoading}
-                value={format(pickerDate, 'yyyy-MM-dd')}
-                onChange={(e) => goToDate(e.target.value)}
-                className="h-8 w-[7.5rem] rounded-md border border-input bg-card px-2 text-xs text-foreground shadow-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:w-auto md:text-sm"
-                title="Aller à une date"
-                aria-label="Aller à une date"
-              />
-              <Button size="sm" variant="outline" onClick={() => handleCopyPrevious('week')} disabled={isLoading} className="text-xs md:text-sm" title="Copier la semaine précédente"><Copy className="mr-1 h-3 w-3 md:mr-2 md:h-4 md:w-4" /><span className="sr-only sm:not-sr-only">Copier&nbsp;</span>Sem.</Button>
-              <Button size="sm" variant="outline" onClick={() => handleCopyPrevious('month')} disabled={isLoading} className="text-xs md:text-sm" title="Copier le mois précédent"><Copy className="mr-1 h-3 w-3 md:mr-2 md:h-4 md:w-4" /><span className="sr-only sm:not-sr-only">Copier&nbsp;</span>Mois</Button>
+            <div className="flex shrink-0 items-center rounded-lg border border-border bg-muted/20 px-0.5 py-0.5 sm:px-1">
+              <div className="inline-flex items-center divide-x divide-border overflow-hidden rounded-md border border-input">
+                <Button size="sm" variant="ghost" onClick={() => handleCopyPrevious('week')} disabled={isLoading} className="h-7 rounded-none px-2 text-xs" title="Copier la semaine précédente"><Copy className="mr-1 h-3.5 w-3.5" /><span className="sr-only sm:not-sr-only">Copier&nbsp;</span>Sem.</Button>
+                <Button size="sm" variant="ghost" onClick={() => handleCopyPrevious('month')} disabled={isLoading} className="h-7 rounded-none px-2 text-xs" title="Copier le mois précédent"><Copy className="mr-1 h-3.5 w-3.5" /><span className="sr-only sm:not-sr-only">Copier&nbsp;</span>Mois</Button>
+              </div>
             </div>
           </div>
         </CardHeader>

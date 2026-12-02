@@ -160,26 +160,27 @@ export default function ClotureCaisseSupervision({ scope, canAct = false, actor 
 
       <Card>
         <CardHeader className="gap-3">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-1.5">
+          {/* Compact : deux filtres par ligne sur téléphone, quatre dès 1024 px. */}
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+            <div className="min-w-0 space-y-1.5">
               <Label>Période</Label>
               <Select value={preset} onValueChange={setPreset}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger className="min-w-0 whitespace-nowrap [&>span]:truncate"><SelectValue /></SelectTrigger>
                 <SelectContent>{PRESETS.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label>État</Label>
               <Select value={etatFilter} onValueChange={setEtatFilter}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger className="min-w-0 whitespace-nowrap [&>span]:truncate"><SelectValue /></SelectTrigger>
                 <SelectContent>{ETAT_FILTERS.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             {showAgence && (
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <Label>Agence</Label>
                 <Select value={agenceFilter} onValueChange={setAgenceFilter}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="min-w-0 whitespace-nowrap [&>span]:truncate"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value={ALL}>Toutes les agences</SelectItem>
                     {agenceOptions.map((nom) => <SelectItem key={nom} value={nom}>{nom}</SelectItem>)}
@@ -188,7 +189,7 @@ export default function ClotureCaisseSupervision({ scope, canAct = false, actor 
               </div>
             )}
             {canAct && pendingSnapshots > 0 && (
-              <div className="flex items-end">
+              <div className="col-span-2 flex items-end sm:col-span-1">
                 <Button variant="outline" onClick={saveSnapshots} disabled={savingSnapshots} title="Enregistre l'écart des clôtures reçues, d'après l'état du système">
                   {savingSnapshots ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Repeat className="mr-2 h-4 w-4" />}
                   {`Enregistrer les écarts (${pendingSnapshots})`}

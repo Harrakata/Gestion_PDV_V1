@@ -1,130 +1,103 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { describeError } from '@/lib/errors';
+import { describeError, reportError } from '@/lib/errors';
 import { useOutletContext } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { BarChart3, CalendarCheck2, Clock3, FileText } from 'lucide-react';
-import { startOfMonth, endOfMonth, format } from 'date-fns';
+import { AlertTriangle, BarChart3, CalendarCheck2, FileText } from 'lucide-react';
+import { format } from 'date-fns';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import StatusBadge from '@/components/ui/status-badge';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/lib/supabaseClient';
+import { readAppSetting } from '@/lib/appSettings';
 import KpiStatCard from '@/components/analytics/KpiStatCard';
-import { formatDisplayDate, formatDisplayDateTime, isSupabaseAuthError } from '@/lib/guichetiereSpace';
+import { formatDisplayDate, isSupabaseAuthError } from '@/lib/guichetiereSpace';
+import { createMesPointagesRepository } from '@/features/mesPointages/mesPointagesRepository';
+import {
+  DEFAULT_PERIOD, PERIOD_PRESETS, filterPointages, presetOf, presetRange, summarizePointages, visageControle,
+} from '@/features/mesPointages/mesPointagesModel';
+
+const ALL_CRENEAUX = '__all__';
+// Heure seule (la date est dans la colonne voisine).
+const timeOf = (value) => { const date = new Date(value); return Number.isNaN(date.getTime()) ? '—' : format(date, 'HH:mm'); };
 
 const MesPointagesPage = () => {
-  const { guichetiereInfo, guichetiereDetails } = useOutletContext();
+  const { guichetiereInfo } = useOutletContext();
   const { toast } = useToast();
-  const [planningEntries, setPlanningEntries] = useState([]);
+  const repository = useMemo(() => createMesPointagesRepository(supabase), []);
+  const initialRange = useMemo(() => presetRange(DEFAULT_PERIOD), []);
+  const [range, setRange] = useState(initialRange);
+  const [creneau, setCreneau] = useState(ALL_CRENEAUX);
   const [pointages, setPointages] = useState([]);
+  const [planningDates, setPlanningDates] = useState([]);
   const [creneauxCount, setCreneauxCount] = useState(2);
+  const [latest, setLatest] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
 
-  const currentMonthStart = useMemo(() => startOfMonth(new Date()), []);
-  const currentMonthEnd = useMemo(() => endOfMonth(new Date()), []);
-  const todayDate = format(new Date(), 'yyyy-MM-dd');
+  const activePreset = presetOf(range.from, range.to);
+  const creneauIndex = creneau === ALL_CRENEAUX ? null : Number(creneau);
 
+  // Lectures bornées à la période choisie.
   const loadData = useCallback(async () => {
     if (!guichetiereInfo?.matricule || !guichetiereInfo?.id) return;
-
     setIsLoading(true);
-
-    const [
-      { data: planningData, error: planningError },
-      { data: pointagesData, error: pointagesError },
-      { data: settingsData, error: settingsError },
-    ] = await Promise.all([
-      supabase
-        .from('planning')
-        .select('id, date, agenceNom')
-        .eq('guichetiereId', guichetiereInfo.id)
-        .gte('date', format(currentMonthStart, 'yyyy-MM-dd'))
-        .lte('date', format(currentMonthEnd, 'yyyy-MM-dd')),
-      supabase
-        .from('pointages')
-        .select('*')
-        .eq('guichetiereMatricule', guichetiereInfo.matricule)
-        .not('geo_refused', 'is', true)
-        .order('date', { ascending: false })
-        .order('time', { ascending: false }),
-      supabase.from('app_settings').select('value').eq('key', 'general').single(),
-    ]);
-
-    if (planningError) {
-      if (!isSupabaseAuthError(planningError)) {
-        toast({
-          title: 'Erreur chargement planning',
-          description: describeError(planningError, 'MesPointagesPage'),
-          variant: 'destructive',
-        });
-      }
-      setPlanningEntries([]);
-    } else {
-      setPlanningEntries(planningData || []);
-    }
-
-    if (pointagesError) {
-      if (!isSupabaseAuthError(pointagesError)) {
-        toast({
-          title: 'Erreur chargement pointages',
-          description: describeError(pointagesError, 'MesPointagesPage'),
-          variant: 'destructive',
-        });
-      }
+    try {
+      const [rows, dates, settings, last] = await Promise.all([
+        repository.listPointages({ matricule: guichetiereInfo.matricule, ...range }),
+        repository.listPlanningDates({ guichetiereId: guichetiereInfo.id, ...range }),
+        readAppSetting('general'),
+        repository.latestPointage({ matricule: guichetiereInfo.matricule }),
+      ]);
+      setPointages(rows);
+      setPlanningDates(dates);
+      setLatest(last);
+      setCreneauxCount(settings?.data?.value?.creneauxPointage?.length || 2);
+    } catch (error) {
       setPointages([]);
-    } else {
-      setPointages(pointagesData || []);
+      setPlanningDates([]);
+      if (!isSupabaseAuthError(error)) {
+        toast({ title: 'Erreur chargement pointages', description: describeError(error, 'MesPointagesPage'), variant: 'destructive' });
+      }
+    } finally {
+      setIsLoading(false);
     }
-
-    if (!settingsError && settingsData?.value?.creneauxPointage?.length) {
-      setCreneauxCount(settingsData.value.creneauxPointage.length);
-    } else {
-      setCreneauxCount(2);
-    }
-
-    setIsLoading(false);
-  }, [currentMonthEnd, currentMonthStart, guichetiereInfo?.id, guichetiereInfo?.matricule, toast]);
+  }, [guichetiereInfo?.id, guichetiereInfo?.matricule, range, repository, toast]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  // Acquitte les pointages refusés (hors zone) : la notification se dissipe une fois la page vue.
+  // Acquitte les pointages refusés (hors zone, visage) : la notification se dissipe une fois la page vue.
   useEffect(() => {
     const matricule = guichetiereInfo?.matricule;
     if (!matricule) return;
-    supabase.from('pointages')
-      .update({ geo_refusal_ack: true })
-      .eq('guichetiereMatricule', matricule)
-      .eq('geo_refused', true)
-      .not('geo_refusal_ack', 'is', true)
-      .then(() => {}, () => {});
-  }, [guichetiereInfo?.matricule]);
+    repository.acknowledgeRefusals({ matricule }).catch((error) => reportError(error, { where: 'MesPointagesPage.acknowledgeRefusals' }));
+  }, [guichetiereInfo?.matricule, repository]);
 
-  const currentMonthPlanningCount = planningEntries.length;
-  const currentMonthPointages = pointages.filter((pointage) => {
-    const pointageDate = new Date(pointage.date);
-    return pointageDate >= currentMonthStart && pointageDate <= currentMonthEnd;
-  });
-  const expectedCurrentMonthPointages = currentMonthPlanningCount * creneauxCount;
-  const completionRate =
-    expectedCurrentMonthPointages === 0
-      ? 0
-      : Math.min(100, Math.round((currentMonthPointages.length / expectedCurrentMonthPointages) * 100));
-  const todayPointages = pointages.filter((pointage) => pointage.date === todayDate).length;
-  const latestPointage = pointages[0] || null;
-  const filteredPointages = useMemo(
-    () =>
-      pointages.filter((pointage) => {
-        if (dateFrom && pointage.date < dateFrom) return false;
-        if (dateTo && pointage.date > dateTo) return false;
-        return true;
-      }),
-    [dateFrom, dateTo, pointages]
+  const score = useMemo(
+    () => summarizePointages({ pointages, planningDates, creneauxCount, ...range, creneau: creneauIndex }),
+    [creneauIndex, creneauxCount, planningDates, pointages, range]
   );
+  const visiblePointages = useMemo(
+    () => filterPointages(pointages, { ...range, creneau: creneauIndex }),
+    [creneauIndex, pointages, range]
+  );
+  const periodLabel = PERIOD_PRESETS.find((preset) => preset.key === activePreset)?.label
+    || `${formatDisplayDate(range.from)} → ${formatDisplayDate(range.to)}`;
+  const latestLabel = latest && !Number.isNaN(new Date(latest.time).getTime()) ? format(new Date(latest.time), 'dd/MM HH:mm') : 'Aucun';
+  const tauxTone = score.taux === null ? 'primary' : score.taux >= 90 ? 'emerald' : score.taux >= 70 ? 'amber' : 'red';
+  const TONE_TEXT = { emerald: 'text-success', amber: 'text-warning', red: 'text-destructive', primary: 'text-primary', blue: 'text-info' };
+  // Téléphone : les cartes KPI sont masquées (index.css) ; bandeau compact des mêmes scores.
+  const mobileScores = [
+    { label: 'Assiduité', value: score.taux === null ? '—' : `${score.taux}%`, tone: tauxTone },
+    { label: 'Jours complets', value: `${score.joursComplets}/${score.joursPlanifies}`, tone: 'primary' },
+    { label: 'Manquants', value: score.manquants, tone: score.manquants > 0 ? 'red' : 'emerald' },
+    { label: 'À vérifier', value: score.aVerifier, tone: score.aVerifier > 0 ? 'amber' : 'emerald' },
+  ];
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
@@ -140,86 +113,125 @@ const MesPointagesPage = () => {
         </CardHeader>
       </Card>
 
-      <div className="grid gap-4 md:grid-cols-4">
+      {/* Scores de la période choisie (règle : jours planifiés échus × créneaux). */}
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4" data-mes-pointages-scores>
+        <KpiStatCard
+          icon={BarChart3}
+          label="Assiduité"
+          value={score.taux === null ? '—' : `${score.taux}%`}
+          helper={score.taux === null ? 'Aucun jour planifié échu sur la période.' : `${score.attendus - score.manquants} pointage(s) sur ${score.attendus} attendu(s).`}
+          tone={tauxTone}
+        />
         <KpiStatCard
           icon={CalendarCheck2}
-          label="Jours planifiés ce mois"
-          value={currentMonthPlanningCount}
-          helper="Nombre de journées programmées sur le mois en cours."
+          label="Jours complets"
+          value={`${score.joursComplets}/${score.joursPlanifies}`}
+          helper="Jours planifiés où tous les créneaux sont pointés."
           tone="primary"
         />
         <KpiStatCard
-          icon={Clock3}
-          label="Pointages aujourd’hui"
-          value={todayPointages}
-          helper="Pointages effectivement enregistrés sur la journée."
-          tone="amber"
-        />
-        <KpiStatCard
-          icon={BarChart3}
-          label="Taux de complétude"
-          value={`${completionRate}%`}
-          helper="Part des pointages réalisés par rapport aux créneaux attendus."
-          tone="blue"
+          icon={AlertTriangle}
+          label="Créneaux manquants"
+          value={score.manquants}
+          helper={score.aVerifier ? `${score.aVerifier} pointage(s) en attente de vérification.` : 'Créneaux planifiés non pointés.'}
+          tone={score.manquants > 0 ? 'red' : 'emerald'}
         />
         <KpiStatCard
           icon={FileText}
           label="Dernier pointage"
-          value={latestPointage && !Number.isNaN(new Date(latestPointage.time).getTime()) ? format(new Date(latestPointage.time), 'dd/MM  HH:mm') : 'Aucun'}
+          value={latestLabel}
           helper="Dernière trace de pointage enregistrée."
-          tone="emerald"
+          tone="blue"
         />
       </div>
 
       <Card>
-        <CardHeader>
-          <CardTitle className="text-2xl text-primary">Historique de mes pointages</CardTitle>
-          <CardDescription>
-            Retrouvez vos derniers pointages et leur créneau associé.
-          </CardDescription>
-          <div className="grid gap-4 pt-2 md:grid-cols-2">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Date de début</label>
-              <Input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
+        <CardHeader className="space-y-3">
+          <div>
+            <CardTitle className="text-2xl text-primary">Historique de mes pointages</CardTitle>
+            <CardDescription>{periodLabel} · {score.pointes} pointage(s)</CardDescription>
+          </div>
+          <div className="grid grid-cols-4 gap-1.5 md:hidden" data-mes-pointages-mobile>
+            {mobileScores.map((item) => (
+              <div key={item.label} className="rounded-lg border border-border bg-muted/30 px-1 py-1.5 text-center">
+                <p className={`text-base font-bold leading-5 ${TONE_TEXT[item.tone]}`}>{item.value}</p>
+                <p className="text-xs leading-tight text-muted-foreground">{item.label}</p>
+              </div>
+            ))}
+          </div>
+          {/* Filtres compacts : raccourcis de période, puis dates et créneau sur une ligne. */}
+          <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Raccourcis de période">
+            {PERIOD_PRESETS.map((preset) => (
+              <Button
+                key={preset.key}
+                type="button"
+                size="sm"
+                variant={activePreset === preset.key ? 'default' : 'outline'}
+                className="h-8 shrink-0 rounded-pill px-3 text-xs"
+                onClick={() => setRange(presetRange(preset.key))}
+                aria-pressed={activePreset === preset.key}
+              >
+                {preset.label}
+              </Button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+            <div className="min-w-0">
+              <Label htmlFor="mes-pointages-du">Du</Label>
+              <Input id="mes-pointages-du" type="date" value={range.from} max={range.to || undefined}
+                onChange={(event) => event.target.value && setRange((current) => ({ ...current, from: event.target.value }))} />
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Date de fin</label>
-              <Input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} />
+            <div className="min-w-0">
+              <Label htmlFor="mes-pointages-au">Au</Label>
+              <Input id="mes-pointages-au" type="date" value={range.to} min={range.from || undefined}
+                onChange={(event) => event.target.value && setRange((current) => ({ ...current, to: event.target.value }))} />
+            </div>
+            <div className="col-span-2 min-w-0 sm:col-span-1">
+              <Select value={creneau} onValueChange={setCreneau}>
+                <SelectTrigger className="min-w-0 whitespace-nowrap [&>span]:truncate" aria-label="Créneau"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_CRENEAUX}>Tous les créneaux</SelectItem>
+                  {Array.from({ length: creneauxCount }, (_, index) => (
+                    <SelectItem key={index} value={String(index)}>{`Créneau ${index + 1}`}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
         </CardHeader>
         <CardContent>
-          <Table>
+          <Table containerClassName="max-h-[520px]">
             <TableCaption>
               {isLoading
                 ? 'Chargement des pointages...'
-                : filteredPointages.length === 0
-                ? 'Aucun pointage enregistré.'
-                : `${filteredPointages.length} pointage(s) trouvé(s).`}
+                : visiblePointages.length === 0
+                  ? 'Aucun pointage sur cette période.'
+                  : `${visiblePointages.length} pointage(s) trouvé(s).`}
             </TableCaption>
-            <TableHeader>
+            <TableHeader className="sticky top-0 z-10">
               <TableRow>
                 <TableHead>Date</TableHead>
                 <TableHead>Heure</TableHead>
-                <TableHead>Agence</TableHead>
-                <TableHead>Type</TableHead>
                 <TableHead>Créneau</TableHead>
+                <TableHead>Contrôle</TableHead>
+                <TableHead>Agence</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredPointages.map((pointage) => (
-                <TableRow key={pointage.id}>
-                  <TableCell>{formatDisplayDate(pointage.date)}</TableCell>
-                  <TableCell>{formatDisplayDateTime(pointage.time)}</TableCell>
-                  <TableCell>{pointage.agence || guichetiereInfo?.nomAgence}</TableCell>
-                  <TableCell>{pointage.type || 'Présence'}</TableCell>
-                  <TableCell>
-                    <Badge variant="neutral">
-                      Créneau {(pointage.creneauIndex ?? 0) + 1}
-                    </Badge>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {visiblePointages.map((pointage) => {
+                const controle = visageControle(pointage);
+                return (
+                  <TableRow key={pointage.id}>
+                    <TableCell className="whitespace-nowrap">{formatDisplayDate(pointage.date)}</TableCell>
+                    <TableCell className="whitespace-nowrap">{timeOf(pointage.time)}</TableCell>
+                    <TableCell className="whitespace-nowrap">{`Créneau ${(pointage.creneauIndex ?? 0) + 1}`}</TableCell>
+                    <TableCell>
+                      {controle ? <StatusBadge tone={controle.tone}>{controle.label}</StatusBadge> : <span className="text-muted-foreground">—</span>}
+                    </TableCell>
+                    <TableCell>{pointage.agence || guichetiereInfo?.nomAgence}</TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </CardContent>

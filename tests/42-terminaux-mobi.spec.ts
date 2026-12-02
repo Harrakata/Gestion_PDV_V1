@@ -122,6 +122,34 @@ const sign = async (page: Page) => {
 };
 
 test.describe('Maintenance MOBI (base simulée)', () => {
+  test('signataire prérempli : chef retrouvé par code PDV, guichetière par matricule', async ({ page }) => {
+    const backend = await simulateBackend(page, {
+      accounts: [account('technicien')],
+      tables: {
+        ...tables, mobi_codes: codes, mobi_interventions: [],
+        techniciens: [person('technicien', { id: 7, nom: 'Traoré', prenom: 'Ali' })],
+        // Nom d'agence écrit autrement : retrouvé par le code PDV.
+        chefs_agence: [{ id: 12, prenom: 'Issa', nom: 'Koné', agenceEnCharge: 'GOMBE (centre)', codePDV: '001', is_current: true }],
+        guichetieres: [{ id: 'g1', prenom: 'Fanta', nom: 'Keita', matricule: 'G-1', is_current: true }],
+        // Point de vente sans nom de guichetière : retrouvé par le matricule.
+        points_vente_mobi: tables.points_vente_mobi.map((point) => ({ ...point, guichetiereNom: null })),
+      },
+    });
+    await page.goto('/espace-technicien');
+    await page.getByRole('textbox', { name: /^(Email|Identifiant)/ }).fill('technicien@exemple.test');
+    await page.getByLabel(/^Mot de passe/).first().fill('motdepasse-test');
+    await submit(page).click();
+    await menuOf(page).locator('.space-menu-item').filter({ hasText: 'Terminaux MOBI' }).first().click();
+    await backend.settle();
+    // Sans point de vente : champ verrouillé, l'aide l'explique.
+    await expect(page.getByLabel('Nom du signataire')).toBeDisabled();
+    await pick(page, 'mobi-point', 'PV-001', /PV-001/);
+    await expect(page.getByLabel('Nom du signataire')).toHaveValue('Fanta Keita');
+    await page.getByRole('radio', { name: "Chef d'agence" }).click();
+    await expect(page.getByLabel('Nom du signataire')).toHaveValue('Issa Koné');
+    expect(backend.errors).toEqual([]);
+  });
+
   test('technicien : intervention curative avec remplacement, signée par la guichetière', async ({ page }) => {
     const backend = await simulateBackend(page, {
       accounts: [account('technicien')],

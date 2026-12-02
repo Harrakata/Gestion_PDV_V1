@@ -531,39 +531,42 @@ const ReparationTerminauxTab = ({ canManage = true, assignedOnly = false, techni
                 <Package2 className="h-5 w-5" /> Sous-ensembles à traiter
               </CardTitle>
               <CardDescription>Filtre par type, terminal ou pièce détachée</CardDescription>
-              <div className="flex flex-wrap gap-2 pt-1">
+              {/* Filtres compacts : type, terminal et recherche toujours sur une seule ligne, chacun à une part fixe
+                  de la largeur (5/3/4) : les trois suivent la taille de l'écran. */}
+              <div className="grid grid-cols-[minmax(0,5fr),minmax(0,3fr),minmax(0,4fr)] gap-1.5 pt-1 sm:gap-2">
                 <Select value={filterType} onValueChange={setFilterType}>
-                  <SelectTrigger className="w-44"><SelectValue placeholder="Tous les types" /></SelectTrigger>
+                  <SelectTrigger className="h-8 whitespace-nowrap px-2 text-xs sm:px-3 [&>span]:truncate" aria-label="Type de sous-ensemble"><SelectValue placeholder="Tous les types" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__all__">Tous les types</SelectItem>
                     {Object.entries(SOUS_ENSEMBLE_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
                   </SelectContent>
                 </Select>
                 <Select value={filterTerminal} onValueChange={setFilterTerminal}>
-                  <SelectTrigger className="w-32"><SelectValue placeholder="Terminal" /></SelectTrigger>
+                  <SelectTrigger className="h-8 whitespace-nowrap px-2 text-xs sm:px-3 [&>span]:truncate" aria-label="Terminal"><SelectValue placeholder="Terminal" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__all__">Tous</SelectItem>
                     <SelectItem value="2020">2020</SelectItem>
                     <SelectItem value="2031">2031</SelectItem>
                   </SelectContent>
                 </Select>
-              </div>
-              <div className="relative pt-1">
-                <Search className="absolute left-2.5 top-[calc(0.25rem+0.5rem)] h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+              <div className="relative min-w-0">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  placeholder="Rechercher une pièce détachée..."
+                  placeholder="Pièce..."
                   value={pieceSearch}
                   onChange={e => setPieceSearch(e.target.value)}
                   className="pl-8 pr-7 h-8 text-xs"
+                  aria-label="Rechercher une pièce"
                 />
                 {pieceSearch && (
                   <button aria-label="Effacer la recherche"
-                    className="absolute right-2 top-[calc(0.25rem+0.5rem)] text-muted-foreground hover:text-foreground"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                     onClick={() => setPieceSearch('')}
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
                 )}
+              </div>
               </div>
             </CardHeader>
             <CardContent className="p-0">

@@ -37,6 +37,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/lib/supabaseClient';
 import KpiStatCard from '@/components/analytics/KpiStatCard';
+import DemandeLookupForm from '@/components/paiement_gain/DemandeLookupForm';
 import { buildRegionOptions, fetchRegions } from '@/lib/regions';
 import { cachedQuery, isOnline } from '@/lib/offlineCache';
 import { enqueueOffline, isOfflineEnabledForScreen, getCache, putCache } from '@/lib/offlineQueue';
@@ -152,12 +153,11 @@ const PaiementGrosGainPage = () => {
   const [photoPreview, setPhotoPreview] = useState(null);
   const [chefDecisionComment, setChefDecisionComment] = useState('');
   const [paymentComment, setPaymentComment] = useState('');
-  const [ownDemandesSearchTerm, setOwnDemandesSearchTerm] = usePageState('paiement-gros-gain', 'ownSearch', '');
-  const [ownDemandesStatusFilter, setOwnDemandesStatusFilter] = usePageState('paiement-gros-gain', 'ownStatus', ALL_FILTER_VALUE);
   const [agencyDemandesSearchTerm, setAgencyDemandesSearchTerm] = usePageState('paiement-gros-gain', 'agencySearch', '');
   const [agencyDemandesStatusFilter, setAgencyDemandesStatusFilter] = usePageState('paiement-gros-gain', 'agencyStatus', ALL_FILTER_VALUE);
   const [chefTab, setChefTab] = usePageState('paiement-gros-gain', 'chefTab', 'pending');
   const [userTab, setUserTab] = usePageState('paiement-gros-gain', 'userTab', 'demande');
+  // Procédure de l'agence : demande affichée seulement après saisie de son code et du n° de ticket.
   const [selectedOwnDemandeId, setSelectedOwnDemandeId] = useState(null);
   const [selectedAgencyDemandeId, setSelectedAgencyDemandeId] = useState(null);
   const [selectedChefActionDemandeId, setSelectedChefActionDemandeId] = useState(null);
@@ -451,23 +451,6 @@ const PaiementGrosGainPage = () => {
     [agencyDemandes, chefWorkspaceHistoryDemandes, isChefAgenceWorkspace]
   );
 
-  const filteredOwnDemandes = useMemo(
-    () =>
-      ownDemandes
-        .filter((demande) => ownDemandesStatusFilter === ALL_FILTER_VALUE || getEffectiveDemandeStatus(demande) === ownDemandesStatusFilter)
-        .filter((demande) =>
-          [
-            demande.codeDemande,
-            demande.nomGagnant,
-            demande.prenomGagnant,
-            demande.numeroTicketGagnant,
-            getEffectiveDemandeStatus(demande),
-            demande.agencePaiementNom,
-          ].some((value) => String(value ?? '').toLowerCase().includes(ownDemandesSearchTerm.toLowerCase()))
-        ),
-    [ownDemandes, ownDemandesSearchTerm, ownDemandesStatusFilter]
-  );
-
   const filteredAgencyDemandes = useMemo(
     () =>
       historyDemandes
@@ -488,18 +471,6 @@ const PaiementGrosGainPage = () => {
   );
 
   useEffect(() => {
-    if (!selectedOwnDemandeId && filteredOwnDemandes.length > 0) {
-      setSelectedOwnDemandeId(filteredOwnDemandes[0].id);
-      return;
-    }
-
-    const stillExists = filteredOwnDemandes.some((demande) => String(demande.id) === String(selectedOwnDemandeId));
-    if (selectedOwnDemandeId && !stillExists) {
-      setSelectedOwnDemandeId(filteredOwnDemandes[0]?.id || null);
-    }
-  }, [filteredOwnDemandes, selectedOwnDemandeId]);
-
-  useEffect(() => {
     if (!selectedChefActionDemandeId && chefActionDemandes.length > 0) {
       setSelectedChefActionDemandeId(chefActionDemandes[0].id);
       return;
@@ -510,18 +481,6 @@ const PaiementGrosGainPage = () => {
       setSelectedChefActionDemandeId(chefActionDemandes[0]?.id || null);
     }
   }, [chefActionDemandes, selectedChefActionDemandeId]);
-
-  useEffect(() => {
-    if (!selectedPaymentDemandeId && authorizedDemandes.length > 0) {
-      setSelectedPaymentDemandeId(authorizedDemandes[0].id);
-      return;
-    }
-
-    const stillExists = authorizedDemandes.some((demande) => String(demande.id) === String(selectedPaymentDemandeId));
-    if (selectedPaymentDemandeId && !stillExists) {
-      setSelectedPaymentDemandeId(authorizedDemandes[0]?.id || null);
-    }
-  }, [authorizedDemandes, selectedPaymentDemandeId]);
 
   useEffect(() => {
     if (!selectedAgencyDemandeId && filteredAgencyDemandes.length > 0) {
@@ -535,14 +494,19 @@ const PaiementGrosGainPage = () => {
     }
   }, [filteredAgencyDemandes, selectedAgencyDemandeId]);
 
+  // Demandes de l'agence (créées ici ou à payer ici) : retrouvées par code + n° de ticket.
   const selectedOwnDemande =
-    filteredOwnDemandes.find((demande) => String(demande.id) === String(selectedOwnDemandeId)) || null;
+    chefWorkspaceHistoryDemandes.find((demande) => String(demande.id) === String(selectedOwnDemandeId)) || null;
   const selectedChefActionDemande =
     chefActionDemandes.find((demande) => String(demande.id) === String(selectedChefActionDemandeId)) || null;
   const selectedAgencyDemande =
     filteredAgencyDemandes.find((demande) => String(demande.id) === String(selectedAgencyDemandeId)) || null;
   const selectedPaymentDemande =
     authorizedDemandes.find((demande) => String(demande.id) === String(selectedPaymentDemandeId)) || null;
+  // Même recherche dans l'onglet Autorisation : une demande déjà payée s'affiche en lecture.
+  const selectedPaidDemande =
+    paidDemandes.find((demande) => String(demande.id) === String(selectedPaymentDemandeId)) || null;
+  const paymentLookupPool = useMemo(() => [...authorizedDemandes, ...paidDemandes], [authorizedDemandes, paidDemandes]);
 
   const selectedOwnDemandeEvents = useMemo(
     () =>
@@ -555,9 +519,9 @@ const PaiementGrosGainPage = () => {
   const selectedPaymentDemandeEvents = useMemo(
     () =>
       events
-        .filter((event) => String(event.demandeId ?? '') === String(selectedPaymentDemande?.id ?? ''))
+        .filter((event) => String(event.demandeId ?? '') === String(selectedPaymentDemandeId ?? ''))
         .sort((firstEvent, secondEvent) => new Date(secondEvent.created_at) - new Date(firstEvent.created_at)),
-    [events, selectedPaymentDemande?.id]
+    [events, selectedPaymentDemandeId]
   );
 
   useEffect(() => {
@@ -1476,20 +1440,22 @@ const PaiementGrosGainPage = () => {
                     </CardDescription>
                   </div>
 
-                  <div className="grid gap-3 md:grid-cols-[minmax(0,1fr),220px] lg:w-[720px]">
-                    <div className="relative">
+                  {/* Compact : recherche et statut sur une même ligne, téléphone compris. */}
+                  <div className="grid grid-cols-[minmax(0,1fr),8.5rem] gap-2 md:grid-cols-[minmax(0,1fr),220px] md:gap-3 lg:w-[720px]">
+                    <div className="relative min-w-0">
                       <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
                       <Input
                         value={agencyDemandesSearchTerm}
                         onChange={(event) => setAgencyDemandesSearchTerm(event.target.value)}
-                        placeholder="Rechercher par code, gagnant, ticket ou agence..."
+                        placeholder="Code, gagnant…"
+                        aria-label="Rechercher par code, gagnant, ticket ou agence"
                         className="pl-10"
                         disabled={isLoading}
                       />
                     </div>
 
                     <Select value={agencyDemandesStatusFilter} onValueChange={setAgencyDemandesStatusFilter} disabled={isLoading}>
-                      <SelectTrigger>
+                      <SelectTrigger className="min-w-0 whitespace-nowrap [&>span]:truncate">
                         <SelectValue placeholder="Tous les statuts" />
                       </SelectTrigger>
                     <SelectContent>
@@ -1577,7 +1543,11 @@ const PaiementGrosGainPage = () => {
           </TabsContent>
         </Tabs>
       ) : (
-        <Tabs value={userTab} onValueChange={setUserTab} className="space-y-6">
+        <Tabs
+          value={userTab}
+          onValueChange={(value) => { setUserTab(value); setSelectedOwnDemandeId(null); setSelectedPaymentDemandeId(null); }}
+          className="space-y-6"
+        >
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="demande">Demande de Paiement de Gain</TabsTrigger>
           <TabsTrigger value="autorisation">Autorisation de Paiement de Gain</TabsTrigger>
@@ -1910,102 +1880,22 @@ const PaiementGrosGainPage = () => {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <CardTitle className="text-2xl text-primary">Historique de mes demandes</CardTitle>
-                  <CardDescription>
-                    Suivez l’avancement de vos demandes et leur progression dans la chaîne de validation.
-                  </CardDescription>
-                </div>
-
-                <div className="grid gap-3 md:grid-cols-[minmax(0,1fr),220px] lg:w-[720px]">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      value={ownDemandesSearchTerm}
-                      onChange={(event) => setOwnDemandesSearchTerm(event.target.value)}
-                      placeholder="Rechercher par code, gagnant, ticket ou agence..."
-                      className="pl-10"
-                      disabled={isLoading}
-                    />
-                  </div>
-
-                  <Select value={ownDemandesStatusFilter} onValueChange={setOwnDemandesStatusFilter} disabled={isLoading}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Tous les statuts" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={ALL_FILTER_VALUE}>Tous les statuts</SelectItem>
-                      <SelectItem value={DEMANDE_STATUSES.PENDING_CHEF}>{DEMANDE_STATUSES.PENDING_CHEF}</SelectItem>
-                      <SelectItem value={DEMANDE_STATUSES.PENDING_REGIONAL}>{DEMANDE_STATUSES.PENDING_REGIONAL}</SelectItem>
-                      <SelectItem value={DEMANDE_STATUSES.PENDING_GENERAL}>{DEMANDE_STATUSES.PENDING_GENERAL}</SelectItem>
-                      <SelectItem value={DEMANDE_STATUSES.PENDING_EXPLOITATION}>{DEMANDE_STATUSES.PENDING_EXPLOITATION}</SelectItem>
-                      <SelectItem value={DEMANDE_STATUSES.AUTHORIZED_FOR_PAYMENT}>{DEMANDE_STATUSES.AUTHORIZED_FOR_PAYMENT}</SelectItem>
-                      <SelectItem value={DEMANDE_STATUSES.PAID}>{DEMANDE_STATUSES.PAID}</SelectItem>
-                      <SelectItem value={DEMANDE_STATUSES.REJECTED}>{DEMANDE_STATUSES.REJECTED}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableCaption>
-                  {ownDemandes.length === 0
-                    ? 'Aucune demande de paiement n’a encore été créée.'
-                    : filteredOwnDemandes.length === 0
-                      ? 'Aucune demande ne correspond aux filtres actuels.'
-                      : `${filteredOwnDemandes.length} demande(s) affichée(s) sur ${ownDemandes.length} pour votre agence.`}
-                </TableCaption>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Code</TableHead>
-                    <TableHead>Gagnant</TableHead>
-                    <TableHead>Montant</TableHead>
-                    <TableHead>Statut</TableHead>
-                    <TableHead>Agence de paiement</TableHead>
-                    <TableHead className="text-right">Détail</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredOwnDemandes.map((demande, index) => (
-                    <motion.tr
-                      key={demande.id}
-                      {...rowEntrance(index, { y: 12, step: 0.02 })}
-                      className={`cursor-pointer transition-colors hover:bg-primary/5 ${
-                        String(selectedOwnDemandeId) === String(demande.id) ? 'bg-primary/5' : ''
-                      }`}
-                      onClick={() => setSelectedOwnDemandeId(demande.id)}
-                    >
-                      <TableCell className="font-medium">{demande.codeDemande}</TableCell>
-                      <TableCell>
-                        {demande.prenomGagnant || '-'} {demande.nomGagnant || ''}
-                      </TableCell>
-                      <TableCell>{formatCurrency(demande.montantGain)}</TableCell>
-                      <TableCell>
-                        <StatusBadge tone={getStatusTone(getEffectiveDemandeStatus(demande))}>
-                          {getEffectiveDemandeStatus(demande)}
-                        </StatusBadge>
-                      </TableCell>
-                      <TableCell>{demande.agencePaiementNom || 'En attente'}</TableCell>
-                      <TableCell className="text-right">
-                        <Button variant="ghost" size="sm" onClick={() => setSelectedOwnDemandeId(demande.id)}>
-                          Ouvrir
-                        </Button>
-                      </TableCell>
-                    </motion.tr>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+          <DemandeLookupForm
+            testId="suivi-demande-recherche"
+            title="Suivi d’une demande"
+            description="Saisissez le code de la demande et le numéro du ticket gagnant pour afficher son état et son suivi."
+            demandes={chefWorkspaceHistoryDemandes}
+            onFound={(demande) => setSelectedOwnDemandeId(demande.id)}
+            disabled={isLoading}
+          />
 
           {selectedOwnDemande && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-2xl text-primary">Suivi de la demande {selectedOwnDemande.codeDemande}</CardTitle>
+                <div className="flex items-start justify-between gap-3">
+                  <CardTitle className="text-2xl text-primary">Suivi de la demande {selectedOwnDemande.codeDemande}</CardTitle>
+                  <Button variant="outline" size="sm" onClick={() => setSelectedOwnDemandeId(null)}>Fermer</Button>
+                </div>
               </CardHeader>
               <CardContent className="space-y-6">
                 {renderDemandeDetailsSections(selectedOwnDemande)}
@@ -2066,63 +1956,24 @@ const PaiementGrosGainPage = () => {
         </TabsContent>
 
         <TabsContent value="autorisation" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-2xl text-primary">Autorisations reçues pour paiement</CardTitle>
-              <CardDescription>
-                Une fois la demande validée par les acteurs requis et autorisée par l’Exploitation, elle arrive ici pour paiement final en agence.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableCaption>
-                  {authorizedDemandes.length === 0
-                    ? 'Aucune autorisation de paiement n’est disponible pour votre agence.'
-                    : `${authorizedDemandes.length} autorisation(s) en attente de paiement.`}
-                </TableCaption>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Code</TableHead>
-                    <TableHead>Gagnant</TableHead>
-                    <TableHead>Montant</TableHead>
-                    <TableHead>Date autorisation</TableHead>
-                    <TableHead className="text-right">Détail</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {authorizedDemandes.map((demande, index) => (
-                    <motion.tr
-                      key={demande.id}
-                      {...rowEntrance(index, { y: 12, step: 0.03 })}
-                      className={`cursor-pointer transition-colors hover:bg-primary/5 ${
-                        String(selectedPaymentDemandeId) === String(demande.id) ? 'bg-primary/5' : ''
-                      }`}
-                      onClick={() => setSelectedPaymentDemandeId(demande.id)}
-                    >
-                      <TableCell className="font-medium">{demande.codeDemande}</TableCell>
-                      <TableCell>
-                        {demande.prenomGagnant || '-'} {demande.nomGagnant || ''}
-                      </TableCell>
-                      <TableCell>{formatCurrency(demande.montantGain)}</TableCell>
-                      <TableCell>{formatDisplayDateTime(demande.dateAutorisationExploitation)}</TableCell>
-                      <TableCell className="text-right">
-                        <Button variant="ghost" size="sm" onClick={() => setSelectedPaymentDemandeId(demande.id)}>
-                          Ouvrir
-                        </Button>
-                      </TableCell>
-                    </motion.tr>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+          <DemandeLookupForm
+            testId="autorisation-recherche"
+            title="Autorisations reçues pour paiement"
+            description="Saisissez le code de la demande et le numéro du ticket gagnant présenté par le parieur pour afficher l’autorisation et finaliser le paiement."
+            demandes={paymentLookupPool}
+            onFound={(demande) => setSelectedPaymentDemandeId(demande.id)}
+            disabled={isLoading}
+          />
 
           {selectedPaymentDemande && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-2xl text-primary">
-                  Finaliser le paiement {selectedPaymentDemande.codeDemande}
-                </CardTitle>
+                <div className="flex items-start justify-between gap-3">
+                  <CardTitle className="text-2xl text-primary">
+                    Finaliser le paiement {selectedPaymentDemande.codeDemande}
+                  </CardTitle>
+                  <Button variant="outline" size="sm" onClick={() => setSelectedPaymentDemandeId(null)}>Fermer</Button>
+                </div>
                 <CardDescription>
                   Cette demande a terminé le circuit de validation et attend maintenant votre confirmation de paiement.
                 </CardDescription>
@@ -2192,46 +2043,54 @@ const PaiementGrosGainPage = () => {
             </Card>
           )}
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-2xl text-primary">Historique des paiements finalisés</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableCaption>
-                  {paidDemandes.length === 0
-                    ? 'Aucun paiement finalisé dans cette agence.'
-                    : `${paidDemandes.length} paiement(s) finalisé(s).`}
-                </TableCaption>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Code</TableHead>
-                    <TableHead>Gagnant</TableHead>
-                    <TableHead>Montant</TableHead>
-                    <TableHead>Date paiement</TableHead>
-                    <TableHead>Statut</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {paidDemandes.map((demande) => (
-                    <TableRow key={demande.id}>
-                      <TableCell className="font-medium">{demande.codeDemande}</TableCell>
-                      <TableCell>
-                        {demande.prenomGagnant || '-'} {demande.nomGagnant || ''}
-                      </TableCell>
-                      <TableCell>{formatCurrency(demande.montantGain)}</TableCell>
-                      <TableCell>{formatDisplayDateTime(demande.datePaiementFinal)}</TableCell>
-                      <TableCell>
-                        <StatusBadge tone={getStatusTone(getEffectiveDemandeStatus(demande))}>
-                          {getEffectiveDemandeStatus(demande)}
-                        </StatusBadge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+          {selectedPaidDemande && (
+            <Card data-testid="paiement-finalise">
+              <CardHeader>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <CardTitle className="text-2xl text-primary">Paiement finalisé {selectedPaidDemande.codeDemande}</CardTitle>
+                    <CardDescription>Cette demande a déjà été payée : aucune action n’est possible.</CardDescription>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => setSelectedPaymentDemandeId(null)}>Fermer</Button>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                  <div className="rounded-xl border bg-background/70 p-4">
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">Montant</p>
+                    <p className="mt-1 text-lg font-semibold">{formatCurrency(selectedPaidDemande.montantGain)}</p>
+                  </div>
+                  <div className="rounded-xl border bg-background/70 p-4">
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">Gagnant</p>
+                    <p className="mt-1 font-medium">
+                      {selectedPaidDemande.prenomGagnant} {selectedPaidDemande.nomGagnant}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border bg-background/70 p-4">
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">Date paiement</p>
+                    <p className="mt-1 font-medium">{formatDisplayDateTime(selectedPaidDemande.datePaiementFinal)}</p>
+                  </div>
+                  <div className="rounded-xl border bg-background/70 p-4">
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">Statut</p>
+                    <div className="mt-1">
+                      <StatusBadge tone={getStatusTone(getEffectiveDemandeStatus(selectedPaidDemande))}>
+                        {getEffectiveDemandeStatus(selectedPaidDemande)}
+                      </StatusBadge>
+                    </div>
+                  </div>
+                </div>
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-1.5 text-lg text-primary">
+                      <History className="h-4 w-4" />
+                      Historique du workflow
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>{renderWorkflowEvents(selectedPaymentDemandeEvents)}</CardContent>
+                </Card>
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
       </Tabs>
       )}

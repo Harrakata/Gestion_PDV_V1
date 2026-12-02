@@ -127,7 +127,7 @@ test.describe('Connexion par empreinte ou visage (base simulée)', () => {
     await expect(page.getByLabel(/^Mot de passe/)).toHaveCount(0);
     await page.getByRole('button', { name: 'Utiliser le mot de passe' }).click();
     await expect(page.getByLabel(/^Mot de passe/).first()).toBeVisible();
-    await page.getByRole('button', { name: "Utiliser l'empreinte ou le visage" }).click();
+    await page.getByRole('button', { name: 'Annuler', exact: true }).click();
     await page.getByRole('button', { name: PASSKEY_BUTTON }).click();
     await expect(menuOf(page)).toBeVisible();
     expect(server.calls).toEqual(expect.arrayContaining(['POST /authentication/options', 'POST /authentication/verify']));

@@ -66,9 +66,9 @@ import {
   normalizeAppSpaceUserProfiles,
 } from '@/lib/exploitationProfiles';
 import { fetchAuthLinkedProfile } from '@/lib/smartAuth';
-import { PasskeyBackLink, PasskeyQuickLogin, usePasskeyLogin } from '@/components/passkeys/PasskeyLoginOption';
+import { PasskeyQuickLogin, usePasskeyLogin } from '@/components/passkeys/PasskeyLoginOption';
 import {
-  LOGIN_BUTTON_CLASS, LOGIN_CARD_CLASS, LOGIN_CONTENT_CLASS, LOGIN_FIELD_CLASS, LOGIN_HEADER_CLASS, LOGIN_PASSWORD_FIELD_CLASS, LOGIN_INPUT_CLASS, LOGIN_TITLE_ROW_CLASS,
+  LOGIN_ACTIONS_ROW_CLASS, LOGIN_SUBMIT_BUTTON_CLASS, LOGIN_CARD_CLASS, LOGIN_CONTENT_CLASS, LOGIN_FIELD_CLASS, LOGIN_HEADER_CLASS, LOGIN_INPUT_CLASS, LOGIN_PASSWORD_FIELD_CLASS, LOGIN_ROW_BUTTON_CLASS, LOGIN_TITLE_ROW_CLASS,
 } from '@/lib/loginStyles';
 
 const loadSpaceUserProfilesSettings = async () => {
@@ -338,17 +338,21 @@ const LoginPageChef = ({ onLogin }) => {
                 autoComplete="username"
               />
             </FormField>
-              <div className="space-y-3">
-                <Button
-                  type="submit"
-                  className={LOGIN_BUTTON_CLASS}
-                  disabled={isLoading}
-                >
+              {quick.available ? (
+                <div className={LOGIN_ACTIONS_ROW_CLASS}>
+                  <Button type="button" variant="outline" className={LOGIN_ROW_BUTTON_CLASS} onClick={() => setUsePasswordInstead(false)} disabled={isLoading}>
+                    Annuler
+                  </Button>
+                  <Button type="submit" className={LOGIN_ROW_BUTTON_CLASS} disabled={isLoading}>
+                    {isLoading ? 'Vérification…' : 'Continuer'}
+                  </Button>
+                </div>
+              ) : (
+                <Button type="submit" className={LOGIN_SUBMIT_BUTTON_CLASS} disabled={isLoading}>
                   {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                  {isLoading ? 'Vérification...' : 'Continuer'}
+                  {isLoading ? 'Vérification…' : 'Continuer'}
                 </Button>
-                {quick.available ? <PasskeyBackLink onClick={() => setUsePasswordInstead(false)} /> : null}
-              </div>
+              )}
             </form>
           )}
 
@@ -376,13 +380,12 @@ const LoginPageChef = ({ onLogin }) => {
               />
             </FormField>
               {/* Même gabarit que les autres écrans de connexion : principal plein, retour en contour. */}
-              <div className="space-y-3">
-                <Button type="submit" className={LOGIN_BUTTON_CLASS} disabled={isLoading}>
-                  {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
-                  {isLoading ? 'Connexion...' : 'Se connecter'}
-                </Button>
-                <Button type="button" onClick={retourMatricule} variant="outline" className={LOGIN_BUTTON_CLASS} disabled={isLoading}>
+              <div className={LOGIN_ACTIONS_ROW_CLASS}>
+                <Button type="button" onClick={retourMatricule} variant="outline" className={LOGIN_ROW_BUTTON_CLASS} disabled={isLoading}>
                   Retour
+                </Button>
+                <Button type="submit" className={LOGIN_ROW_BUTTON_CLASS} disabled={isLoading}>
+                  {isLoading ? 'Connexion…' : 'Se connecter'}
                 </Button>
               </div>
               <div className="text-center">

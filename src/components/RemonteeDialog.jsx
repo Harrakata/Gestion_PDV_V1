@@ -86,23 +86,24 @@ const RemonteeDialog = ({ sender = {}, iconOnly = false, className = '' }) => {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[92vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Contacter l'exploitation</DialogTitle></DialogHeader>
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="space-y-1.5 sm:col-span-2">
+          {/* Compact sur téléphone : objet et priorité côte à côte, message plus court, boutons sur une ligne. */}
+          <div className="space-y-3 sm:space-y-4">
+            <div className="grid grid-cols-[minmax(0,1fr),7.5rem] gap-2 sm:grid-cols-3 sm:gap-3">
+              <div className="min-w-0 space-y-1.5 sm:col-span-2">
                 <Label>Objet</Label>
-                <Input value={form.titre} onChange={(e) => setForm((f) => ({ ...f, titre: e.target.value }))} placeholder="Ex. Problème terminal agence X" />
+                <Input value={form.titre} onChange={(e) => setForm((f) => ({ ...f, titre: e.target.value }))} placeholder="Ex. Problème terminal" />
               </div>
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <Label>Priorité</Label>
                 <Select value={form.categorie} onValueChange={(v) => setForm((f) => ({ ...f, categorie: v }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="min-w-0 whitespace-nowrap [&>span]:truncate"><SelectValue /></SelectTrigger>
                   <SelectContent>{CATEGORIES.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
             </div>
             <div className="space-y-1.5">
               <Label>Message</Label>
-              <Textarea value={form.corps} onChange={(e) => setForm((f) => ({ ...f, corps: e.target.value }))} rows={4} placeholder="Décrivez votre demande / signalement…" />
+              <Textarea value={form.corps} onChange={(e) => setForm((f) => ({ ...f, corps: e.target.value }))} rows={3} className="min-h-[4.5rem] sm:min-h-[6rem]" placeholder="Décrivez votre demande / signalement…" />
             </div>
 
             {/* Historique des remontées de l'agent */}
@@ -120,7 +121,7 @@ const RemonteeDialog = ({ sender = {}, iconOnly = false, className = '' }) => {
                     <Loader2 className="h-3.5 w-3.5 animate-spin" /> Chargement…
                   </div>
                 ) : history.length === 0 ? (
-                  <p className="py-5 text-center text-xs text-muted-foreground">Aucune remontée envoyée pour l'instant.</p>
+                  <p className="py-2 text-center text-xs text-muted-foreground sm:py-5">Aucune remontée envoyée pour l'instant.</p>
                 ) : history.map((r) => (
                   <div key={r.id} className="rounded-md border border-border/40 bg-card p-2">
                     <div className="mb-0.5 flex flex-wrap items-center gap-1.5">
@@ -143,9 +144,9 @@ const RemonteeDialog = ({ sender = {}, iconOnly = false, className = '' }) => {
               </div>
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)} disabled={saving}>Fermer</Button>
-            <Button onClick={submit} disabled={saving}>{saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />} Envoyer</Button>
+          <DialogFooter className="flex-row gap-2">
+            <Button variant="outline" className="h-9 flex-1 sm:h-10 sm:flex-none" onClick={() => setOpen(false)} disabled={saving}>Fermer</Button>
+            <Button className="h-9 flex-1 sm:h-10 sm:flex-none" onClick={submit} disabled={saving}>{saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />} Envoyer</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

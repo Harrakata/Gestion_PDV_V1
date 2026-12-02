@@ -25,6 +25,9 @@ export default function ProfileAccessSummary({ accessCount, accessibleTabs, perm
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold">
       <span className="text-info-muted-foreground">Lecture : {accessCount.readCount}</span>
       <span className="text-success-muted-foreground">Écriture : {accessCount.writeCount}</span>
+      {typeof accessCount.totalCount === 'number' ? (
+        <span className="font-medium text-muted-foreground" data-access-total>{`sur ${accessCount.totalCount}`}</span>
+      ) : null}
     </div>
     {accessibleTabs.length === 0 ? <p className="text-xs text-muted-foreground">Aucun onglet autorisé.</p> : <>
       <button type="button" aria-expanded={expanded} aria-controls={detailsId} onClick={() => setExpanded((value) => !value)}

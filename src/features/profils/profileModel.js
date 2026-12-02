@@ -77,21 +77,26 @@ export const getManagedUserSubtitle = (spaceKey, user) => {
   return user?.matricule ? `Matricule ${user.matricule}` : 'Technicien de maintenance';
 };
 
-export const countSpaceAccessLevels = (spaceKey, permissions) => {
-  const values = Object.values(normalizeAppSpaceProfilePermissions(
-    spaceKey,
-    permissions,
-    EXPLOITATION_ACCESS_LEVELS.NONE
-  ));
+/**
+ * Droits d'un profil : écriture, lecture, autorisés, et total des onglets réglables.
+ * @param extraKeys clés hors catalogue à compter (rapports Power BI existants) : le total est le même
+ *   pour tous les profils, et une clé d'un rapport supprimé n'est plus comptée.
+ */
+export const countSpaceAccessLevels = (spaceKey, permissions, extraKeys = []) => {
+  const normalized = normalizeAppSpaceProfilePermissions(spaceKey, permissions, EXPLOITATION_ACCESS_LEVELS.NONE);
+  const keys = [...Object.keys(buildDefaultAppSpaceProfilePermissions(spaceKey, EXPLOITATION_ACCESS_LEVELS.NONE)), ...extraKeys];
+  const values = keys.map((key) => normalized[key] || EXPLOITATION_ACCESS_LEVELS.NONE);
 
   return {
     writeCount: values.filter((value) => value === EXPLOITATION_ACCESS_LEVELS.WRITE).length,
     readCount: values.filter((value) => value === EXPLOITATION_ACCESS_LEVELS.READ).length,
     allowedCount: values.filter((value) => value !== EXPLOITATION_ACCESS_LEVELS.NONE).length,
+    // Nombre total d'onglets et sous-onglets réglables pour l'espace (rapports Power BI fournis compris).
+    totalCount: values.length,
   };
 };
 
-export const countAccessLevels = (permissions) => countSpaceAccessLevels(EXPLOITATION_SPACE_KEY, permissions);
+export const countAccessLevels = (permissions, extraKeys = []) => countSpaceAccessLevels(EXPLOITATION_SPACE_KEY, permissions, extraKeys);
 export const getProfileStatusTone = (status) => status === 'Actif' ? 'success' : 'neutral';
 
 export const getTabAndDescendantKeys = (items, tabKey) =>

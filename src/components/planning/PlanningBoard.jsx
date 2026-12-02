@@ -141,25 +141,26 @@ const PlanningBoard = ({
   })).values()];
   const mapGroups = mapItems.map((item) => ({ id: item.key, agenceId: agencesByName.get(String(item.agenceNom).toLowerCase())?.id ?? item.agenceNom, agenceNom: item.agenceNom, regionNom: item.region, creneau: item.creneau }));
 
-  const segment = (active, size = 'h-8') => `${size} rounded-none px-3 text-xs ${active ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : ''}`;
+  const segment = (active, size = 'h-8') => `${size} rounded-none px-2 text-xs sm:px-3 ${active ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : ''}`;
   const pin = (item) => legendByEtat[item.etat]?.pin || 'bg-primary text-primary-foreground';
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-1.5 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="inline-flex items-center divide-x divide-border overflow-hidden rounded-lg border border-border">
+      {/* Période (mois/semaine, date) et affichage sur la même ligne ; l'affichage ne passe dessous que faute de place. */}
+      <div className="flex flex-wrap items-center gap-1.5 lg:flex-nowrap lg:justify-between" data-board-toolbar>
+        <div className="flex min-w-0 flex-[1_1_14rem] flex-wrap items-center gap-1.5 md:flex-auto lg:flex-nowrap">
+          <div className="inline-flex shrink-0 items-center divide-x divide-border overflow-hidden rounded-lg border border-border">
             <Button type="button" size="sm" variant="ghost" className={segment(view === 'month')} onClick={() => setView('month')}>Mois</Button>
             <Button type="button" size="sm" variant="ghost" className={segment(view === 'week')} onClick={() => setView('week')}>Semaine</Button>
           </div>
-          <div className="flex items-center gap-0.5 md:flex-1 md:rounded-lg md:border md:border-border md:bg-muted/20 md:px-1 md:py-0.5">
+          <div className="flex min-w-0 flex-1 items-center gap-0.5 md:rounded-lg md:border md:border-border md:bg-muted/20 md:px-1 md:py-0.5">
             <Button aria-label="Période précédente" variant="ghost" size="icon" className="hidden h-7 w-7 shrink-0 md:inline-flex" onClick={() => shift(-1)}><ChevronLeft className="h-4 w-4" /></Button>
-            <p className="hidden flex-1 px-1 text-center text-sm font-semibold capitalize text-foreground whitespace-nowrap md:block" aria-live="polite" data-periode>{periodLabel}</p>
+            <p className="hidden min-w-0 flex-1 truncate px-1 text-center text-sm font-semibold capitalize text-foreground whitespace-nowrap md:block" aria-live="polite" data-periode>{periodLabel}</p>
             <Button aria-label="Période suivante" variant="ghost" size="icon" className="hidden h-7 w-7 shrink-0 md:inline-flex" onClick={() => shift(1)}><ChevronRight className="h-4 w-4" /></Button>
-            <Input type="date" value={day} onChange={(event) => { if (event.target.value) setDay(event.target.value); }} className="h-7 w-[8.75rem] shrink-0 text-xs sm:w-[150px]" title="Aller à une date (calendrier et carte)" aria-label="Aller à une date" />
+            <Input type="date" value={day} onChange={(event) => { if (event.target.value) setDay(event.target.value); }} className="h-7 w-[8.75rem] min-w-[6.75rem] shrink text-xs sm:w-[150px]" title="Aller à une date (calendrier et carte)" aria-label="Aller à une date" />
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-muted/20 px-1 py-0.5">
+        <div className="flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-muted/20 px-0.5 py-0.5 sm:px-1">
           <div className="inline-flex items-center divide-x divide-border overflow-hidden rounded-md border border-input">
             {listView ? (
               <>

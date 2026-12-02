@@ -8,16 +8,18 @@ import { Textarea } from '@/components/ui/textarea';
 import { Combobox } from '@/components/ui/Combobox';
 import FormField from '@/components/ui/form-field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import ChoiceButtons from '@/components/ui/choice-buttons';
 import { Separator } from '@/components/ui/separator';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableCaption } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/use-toast';
 import EmptyState from '@/components/ui/empty-state';
+import StatusBadge from '@/components/ui/status-badge';
 import { supabase, publicSupabase } from '@/lib/supabaseClient';
 import { STORAGE_BUCKET } from '@/lib/clientConfig';
 import { motion } from 'framer-motion';
 import SignatureCanvas from 'react-signature-canvas';
-import { Building2, CalendarClock, Globe, Wrench, ClipboardList, PlusCircle, Trash2, AlertTriangle, FileText, CheckCircle2 } from 'lucide-react';
+import { Building2, CalendarClock, Globe, Wrench, ClipboardList, PlusCircle, Trash2, AlertTriangle, FileText, CheckCircle2, MapPin, History as HistoryIcon } from 'lucide-react';
 import KpiStatCard from '@/components/analytics/KpiStatCard';
 import { ajouterAuStockDefectueux } from '@/lib/stockDefectueux';
 import { fetchRegions, buildRegionOptions, normalizeRegionText } from '@/lib/regions';
@@ -166,13 +168,14 @@ const ValidationSignatureField = ({
   statusLabel,
   helperText,
 }) => (
-  <div className="space-y-4 rounded-2xl border bg-card p-5 shadow-sm">
-    <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-start sm:justify-between">
-      <div>
+  <div className="space-y-4 rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+    {/* Titre, signataire et statut sur la même ligne (téléphone compris). */}
+    <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
+      <div className="min-w-0">
         <h4 className="font-medium text-primary">{title}</h4>
-        <p className="text-sm text-muted-foreground">{signerName}</p>
+        <p className="truncate text-sm text-muted-foreground">{signerName}</p>
       </div>
-      <span className={`inline-flex w-fit rounded-pill px-3 py-1 text-xs font-medium ${signatureValue ? 'bg-success-muted text-success-muted-foreground' : 'bg-warning-muted text-warning-muted-foreground'}`}>
+      <span className={`inline-flex w-fit shrink-0 rounded-pill px-2.5 py-0.5 text-xs font-medium ${signatureValue ? 'bg-success-muted text-success-muted-foreground' : 'bg-warning-muted text-warning-muted-foreground'}`}>
         {statusLabel}
       </span>
     </div>
@@ -220,9 +223,9 @@ const ValidationInfoBlock = ({ label, value, tone = 'default', fullWidth = false
   }[tone];
 
   return (
-    <div className={`${fullWidth ? 'md:col-span-2' : ''} rounded-xl border p-4 ${toneClassName}`}>
+    <div className={`${fullWidth ? 'col-span-2' : ''} min-w-0 rounded-lg border px-3 py-2 ${toneClassName}`}>
       <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
-      <div className="mt-1 text-sm font-medium text-foreground">{value}</div>
+      <div className="mt-0.5 truncate text-sm font-medium text-foreground">{value}</div>
     </div>
   );
 };
@@ -2435,7 +2438,7 @@ const MaintenanceTab = ({ technicien }) => {
                 Étape {step} sur 3 - Préparez, validez et archivez l'intervention avec signatures
               </CardDescription>
             </div>
-            {step > 1 && selectedAgence && selectedTerminal && (
+            {selectedAgence && selectedTerminal && (
               <div className="flex flex-wrap gap-2 text-xs">
                 <span className="inline-flex items-center gap-1 rounded-pill border border-primary/20 bg-primary/5 px-3 py-1 font-medium text-primary">
                   <Building2 className="h-3 w-3" />
@@ -2457,105 +2460,107 @@ const MaintenanceTab = ({ technicien }) => {
       </CardHeader>
         <CardContent className="space-y-6">
         {step === 1 && (
-            <div className="space-y-4">
-              <h3 className="text-lg font-medium text-primary">Sélection du Terminal</h3>
-          <div className="mobile-inline-fields grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
-            <FormField inline label="Région" id="region">
-                  <Combobox
-                    options={regionsOptions}
-                    value={form.region}
-                    onSelect={(v) => setForm((f) => ({ ...f, region: v, secteur: '', agence: '', terminal: '' }))}
-                    searchPlaceholder="Rechercher une région..."
-                    emptyText="Aucune région trouvée."
+            <div className="space-y-5">
+              {/* 1. Emplacement : région → secteur → agence → terminal (deux par ligne sur téléphone, quatre dès 1024 px). */}
+              <section className="space-y-3 rounded-xl border border-border bg-muted/20 p-3 sm:p-4" aria-labelledby="maintenance-emplacement">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><MapPin className="h-4 w-4" aria-hidden="true" /></span>
+                  <div className="min-w-0">
+                    <h3 id="maintenance-emplacement" className="text-base font-semibold text-primary">Sélection du Terminal</h3>
+                    <p className="text-xs text-muted-foreground">Choisissez la région, puis l'agence et le terminal concernés.</p>
+                  </div>
+                </div>
+                {/* Téléphone : deux champs par ligne, la valeur choisie sans son libellé (« Région : ») pour rester lisible. */}
+                <div className="mobile-inline-fields grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4 max-sm:[&_.combobox-value-prefix]:hidden">
+                  <FormField inline label="Région" id="region">
+                    <Combobox
+                      options={regionsOptions}
+                      value={form.region}
+                      onSelect={(v) => setForm((f) => ({ ...f, region: v, secteur: '', agence: '', terminal: '' }))}
+                      searchPlaceholder="Rechercher une région..."
+                      emptyText="Aucune région trouvée."
+                      disabled={isLoading}
+                    />
+                  </FormField>
+                  <FormField inline label="Secteur" id="secteur">
+                    <Combobox
+                      options={secteurOptions}
+                      value={form.secteur}
+                      onSelect={(v) => setForm((f) => ({ ...f, secteur: v, agence: '', terminal: '' }))}
+                      searchPlaceholder="Rechercher un secteur..."
+                      emptyText="Aucun secteur pour cette région."
+                      disabled={isLoading || !form.region}
+                    />
+                  </FormField>
+                  <FormField inline required label="Agence" id="agence">
+                    <Combobox
+                      options={agencesOptions}
+                      value={form.agence}
+                      onSelect={(v) => {
+                        const a = agences.find((x) => String(x.id) === String(v));
+                        setForm((f) => ({ ...f, agence: v, region: a?.region || f.region, secteur: a?.secteur || f.secteur, terminal: '' }));
+                      }}
+                      searchPlaceholder="Rechercher une agence..."
+                      emptyText="Aucune agence trouvée."
+                      disabled={isLoading || !form.region}
+                    />
+                  </FormField>
+                  <FormField inline required label="Terminal" id="terminal">
+                    <Combobox
+                      options={terminauxOptions}
+                      value={form.terminal}
+                      onSelect={handleChange('terminal')}
+                      searchPlaceholder="Rechercher un terminal..."
+                      emptyText="Aucun terminal trouvé pour cette agence."
+                      disabled={!form.agence || isLoading}
+                    />
+                  </FormField>
+                </div>
+              </section>
+
+              {/* 2. Type d'intervention : mêmes boutons que l'intervention MOBI, puis le sous-ensemble (curatif). */}
+              <section className="space-y-3" aria-labelledby="maintenance-type">
+                <div className="space-y-1.5">
+                  <p id="maintenance-type" className="text-sm font-medium text-foreground">Type d'intervention *</p>
+                  <ChoiceButtons
+                    label="Type d'intervention"
+                    value={form.typeIntervention}
+                    onChange={handleChange('typeIntervention')}
+                    options={[{ value: 'preventive', label: 'Préventive' }, { value: 'curative', label: 'Curative' }]}
                     disabled={isLoading}
                   />
-            </FormField>
-
-            <FormField inline label="Secteur" id="secteur">
-                  <Combobox
-                    options={secteurOptions}
-                    value={form.secteur}
-                    onSelect={(v) => setForm((f) => ({ ...f, secteur: v, agence: '', terminal: '' }))}
-                    searchPlaceholder="Rechercher un secteur..."
-                    emptyText="Aucun secteur pour cette région."
-                    disabled={isLoading || !form.region}
-                  />
-            </FormField>
-
-            <FormField inline required label="Agence" id="agence">
-                  <Combobox
-                    options={agencesOptions}
-                    value={form.agence}
-                    onSelect={(v) => {
-                      const a = agences.find((x) => String(x.id) === String(v));
-                      setForm((f) => ({ ...f, agence: v, region: a?.region || f.region, secteur: a?.secteur || f.secteur, terminal: '' }));
-                    }}
-                    searchPlaceholder="Rechercher une agence..."
-                    emptyText="Aucune agence trouvée."
-                    disabled={isLoading || !form.region}
-                  />
-            </FormField>
-
-            <FormField inline required label="Terminal" id="terminal">
-                  <Combobox
-                    options={terminauxOptions}
-                    value={form.terminal}
-                    onSelect={handleChange('terminal')}
-                    searchPlaceholder="Rechercher un terminal..."
-                    emptyText="Aucun terminal trouvé pour cette agence."
-                    disabled={!form.agence || isLoading}
-                  />
-            </FormField>
-                
-          </div>
-
-              {/* Type d'intervention — détermine si l'on choisit un sous-ensemble */}
-              <div className="space-y-3">
-                <Label>Type d'intervention *</Label>
-                <RadioGroup
-                  value={form.typeIntervention}
-                  onValueChange={handleChange('typeIntervention')}
-                  className="flex flex-wrap gap-6"
-                >
-                  <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="curative" id="type-curative" />
-                    <Label htmlFor="type-curative">Curative (Réparation)</Label>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="preventive" id="type-preventive" />
-                    <Label htmlFor="type-preventive">Préventive (Maintenance)</Label>
-                  </div>
-                </RadioGroup>
-              </div>
-
-              {form.typeIntervention === 'curative' ? (
-                <div className="space-y-2">
-                  <Label htmlFor="sousEnsemble">Sous-ensemble *</Label>
-                  <Combobox
-                    options={sousEnsemblesOptions}
-                    value={form.sousEnsemble}
-                    onSelect={handleChange('sousEnsemble')}
-                    placeholder={form.terminal ? 'Sous-ensemble' : 'Sous-ensemble (terminal d’abord)'}
-                    searchPlaceholder="Rechercher un équipement..."
-                    emptyText="Aucun équipement associé à ce terminal."
-                    disabled={!form.terminal || isLoading}
-                  />
-                  <p className="text-xs text-muted-foreground">En curatif, sélectionnez le sous-ensemble concerné par la panne.</p>
                 </div>
-              ) : (
-                <div className="rounded-2xl border border-success/30 bg-success-muted/50 p-4">
-                  <p className="font-medium text-success-muted-foreground">Maintenance préventive — tous les sous-ensembles</p>
-                  <p className="text-sm text-success-muted-foreground">
-                    En préventif, l'intervention couvre automatiquement tous les sous-ensembles du terminal ; aucun sous-ensemble à sélectionner ici.
+
+                {form.typeIntervention === 'curative' ? (
+                  <div className="space-y-1">
+                    <FormField inline required label="Sous-ensemble" id="sousEnsemble">
+                      <Combobox
+                        options={sousEnsemblesOptions}
+                        value={form.sousEnsemble}
+                        onSelect={handleChange('sousEnsemble')}
+                        searchPlaceholder="Rechercher un équipement..."
+                        emptyText="Aucun équipement associé à ce terminal."
+                        disabled={!form.terminal || isLoading}
+                      />
+                    </FormField>
+                    {!form.terminal ? <p className="px-1 text-xs text-muted-foreground">Choisissez d’abord le terminal.</p> : null}
+                  </div>
+                ) : (
+                  <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden="true" />
+                    Préventive : tous les sous-ensembles du terminal sont couverts.
                   </p>
-                </div>
-              )}
+                )}
+              </section>
 
               <Separator />
 
               <div className="space-y-3">
                 <div>
-                  <h4 className="text-lg font-medium text-primary">10 dernières interventions</h4>
+                  <h4 className="flex items-center gap-2 text-base font-semibold text-primary">
+                    <HistoryIcon className="h-4 w-4" aria-hidden="true" />
+                    10 dernières interventions
+                  </h4>
                   <p className="text-sm text-muted-foreground">
                     {form.agence
                       ? `Historique filtré pour ${selectedAgence?.nom || "l'agence sélectionnée"}${selectedTerminal ? `, ${selectedTerminal.reference}` : ''}${form.sousEnsemble ? `, ${form.sousEnsemble}` : ''}.`
@@ -2899,9 +2904,9 @@ const MaintenanceTab = ({ technicien }) => {
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
                         <h5 className="text-sm font-semibold uppercase tracking-wide text-foreground/80">Contexte</h5>
-                        <span className="text-xs text-muted-foreground">Document pret a signer</span>
+                        <span className="text-xs text-muted-foreground">Document prêt à signer</span>
                       </div>
-                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      <div className="grid grid-cols-2 gap-2 sm:gap-3 2xl:grid-cols-4">
                         <ValidationInfoBlock label="Agence" value={selectedAgence?.nom || 'N/A'} tone="accent" />
                         <ValidationInfoBlock label="Terminal" value={selectedTerminal?.reference || 'N/A'} />
                         <ValidationInfoBlock label="Sous-ensembles" value={`${validationInterventionItems.length} sous-ensemble(s)`} />
@@ -2954,41 +2959,41 @@ const MaintenanceTab = ({ technicien }) => {
                 </div>
 
                 <div className="space-y-4">
-                  <div className="rounded-2xl border bg-card p-5 shadow-sm">
-                    <div className="mb-4 flex items-center justify-between">
+                  <div className="rounded-2xl border bg-card p-4 shadow-sm">
+                    <div className="mb-3 flex items-center justify-between">
                       <h4 className="text-base font-semibold text-primary">Acteurs de validation</h4>
-                      <span className={`inline-flex rounded-pill px-3 py-1 text-xs font-medium ${validationReadyCount === 2 ? 'bg-success-muted text-success-muted-foreground' : 'bg-warning-muted text-warning-muted-foreground'}`}>
-                        {validationReadyCount}/2 signes
+                      <span className={`inline-flex rounded-pill px-2.5 py-0.5 text-xs font-medium ${validationReadyCount === 2 ? 'bg-success-muted text-success-muted-foreground' : 'bg-warning-muted text-warning-muted-foreground'}`}>
+                        {validationReadyCount}/2 signés
                       </span>
                     </div>
 
-                    <div className="space-y-3">
-                      <div className="rounded-xl border bg-muted/50 p-4">
-                        <p className="text-xs uppercase tracking-wide text-muted-foreground">Technicien</p>
-                        <p className="mt-1 font-medium text-foreground">{technicien?.prenom} {technicien?.nom}</p>
-                        <p className="text-sm text-muted-foreground">{technicien?.matricule || 'Sans matricule'}</p>
-                        <p className={`mt-2 text-xs font-medium ${technicienSignature ? 'text-success-muted-foreground' : 'text-warning-muted-foreground'}`}>
-                          {technicienSignature ? 'Signature validee' : 'Signature en attente'}
-                        </p>
-                      </div>
-
-                      <div className="rounded-xl border bg-muted/50 p-4">
-                        <p className="text-xs uppercase tracking-wide text-muted-foreground">Chef d'agence</p>
-                        {chefAgence ? (
-                          <>
-                            <p className="mt-1 font-medium text-foreground">{chefAgence.prenom} {chefAgence.nom}</p>
-                            <p className="text-sm text-muted-foreground">{chefAgence.matricule || chefAgence.codePDV || 'Aucune reference'}</p>
-                            <p className={`mt-2 text-xs font-medium ${chefAgenceSignature ? 'text-success-muted-foreground' : 'text-warning-muted-foreground'}`}>
-                              {chefAgenceSignature ? 'Signature validee' : 'Signature en attente'}
-                            </p>
-                          </>
-                        ) : (
-                          <p className="mt-2 text-sm leading-6 text-destructive">
-                            Aucun chef d'agence n'est actuellement associe a l'agence selectionnee.
-                          </p>
-                        )}
-                      </div>
-                    </div>
+                    {/* Compact : une ligne par acteur (rôle, nom · matricule), statut de signature à droite. */}
+                    <ul className="divide-y divide-border rounded-xl border" data-acteurs-validation>
+                      {[
+                        { role: 'Technicien', name: `${technicien?.prenom || ''} ${technicien?.nom || ''}`.trim(), ref: technicien?.matricule || 'Sans matricule', signed: Boolean(technicienSignature) },
+                        chefAgence
+                          ? { role: "Chef d'agence", name: `${chefAgence.prenom || ''} ${chefAgence.nom || ''}`.trim(), ref: chefAgence.matricule || chefAgence.codePDV || 'Aucune référence', signed: Boolean(chefAgenceSignature) }
+                          : { role: "Chef d'agence", missing: true },
+                      ].map((actor) => (
+                        <li key={actor.role} className="flex items-center gap-3 px-3 py-2">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs uppercase tracking-wide text-muted-foreground">{actor.role}</p>
+                            {actor.missing ? (
+                              <p className="text-sm text-destructive">Aucun chef d'agence n'est actuellement associé à l'agence sélectionnée.</p>
+                            ) : (
+                              <p className="truncate text-sm font-medium text-foreground">
+                                {actor.name} <span className="font-normal text-muted-foreground">· {actor.ref}</span>
+                              </p>
+                            )}
+                          </div>
+                          {actor.missing ? null : (
+                            <StatusBadge tone={actor.signed ? 'success' : 'warning'} className="shrink-0 text-xs">
+                              {actor.signed ? 'Signée' : 'En attente'}
+                            </StatusBadge>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
                   </div>
 
                   <div className="rounded-2xl border bg-card p-5 shadow-sm">

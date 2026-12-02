@@ -31,7 +31,7 @@ const getSearchableValue = (option) => {
 // (« Type : 2020 ») quand le libellé est affiché dans le champ (FormField inline).
 const Combobox = ({ options, value, onSelect, placeholder, searchPlaceholder, emptyText, disabled, multi = false, modal = false, required, valueLabel, ...triggerProps }) => {
   const valuePrefix = valueLabel
-    ? <span className="mr-1 font-normal text-muted-foreground">{valueLabel} :</span>
+    ? <span className="combobox-value-prefix mr-1 font-normal text-muted-foreground">{valueLabel} :</span>
     : null;
   const [open, setOpen] = useState(false)
   const searchInputRef = React.useRef(null)
@@ -101,7 +101,7 @@ const Combobox = ({ options, value, onSelect, placeholder, searchPlaceholder, em
             aria-label={triggerTitle}
             title={triggerTitle}
             data-all={isAllMode ? '' : undefined}
-            className={cn("w-full justify-between gap-1", values.length > 0 && "border-primary/50 bg-primary/5 text-primary")}
+            className={cn("w-full min-w-0 justify-between gap-1", values.length > 0 && "border-primary/50 bg-primary/5 text-primary")}
             disabled={disabled}
           >
             <span className="flex min-w-0 items-center gap-1">
@@ -179,10 +179,10 @@ const Combobox = ({ options, value, onSelect, placeholder, searchPlaceholder, em
       role="combobox"
       aria-expanded={open}
       data-placeholder={selectedOption ? undefined : ''}
-      className="w-full justify-between"
+      className="w-full min-w-0 justify-between"
       disabled={disabled}
     >
-      <span className="truncate">
+      <span className="min-w-0 truncate">
         {selectedOption
           ? <>{valuePrefix}{selectedOption.label}</>
           : <span className={valueLabel ? 'text-muted-foreground' : undefined}>{placeholder}</span>}

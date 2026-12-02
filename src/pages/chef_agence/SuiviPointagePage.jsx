@@ -14,6 +14,7 @@ import {
 import StatusBadge from '@/components/ui/status-badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/components/ui/use-toast';
@@ -379,15 +380,16 @@ const SuiviPointagePage = () => {
               Répartition des écarts par guichetière et évolution des non-conformités sur la période observée.
             </CardDescription>
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <p className="text-sm font-medium">Date de suivi</p>
-              <Input type="date" value={selectedDate} onChange={(event) => setSelectedDate(event.target.value)} />
+          {/* Compact : deux champs côte à côte, titre dans le champ (libellé + champ, cf. index.css). */}
+          <div className="grid grid-cols-2 gap-2 md:gap-4">
+            <div className="min-w-0">
+              <Label htmlFor="suivi-pointage-date">Date de suivi</Label>
+              <Input id="suivi-pointage-date" type="date" value={selectedDate} onChange={(event) => setSelectedDate(event.target.value)} />
             </div>
-            <div className="space-y-2">
-              <p className="text-sm font-medium">Granularité de la courbe</p>
+            <div className="min-w-0">
+              <Label htmlFor="suivi-pointage-granularite">Granularité</Label>
               <Select value={trendGranularity} onValueChange={setTrendGranularity}>
-                <SelectTrigger>
+                <SelectTrigger id="suivi-pointage-granularite">
                   <SelectValue placeholder="Choisir une granularité" />
                 </SelectTrigger>
                 <SelectContent>

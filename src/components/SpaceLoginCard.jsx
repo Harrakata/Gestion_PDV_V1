@@ -5,9 +5,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
-import { PasskeyBackLink, PasskeyQuickLogin, usePasskeyLogin } from '@/components/passkeys/PasskeyLoginOption';
+import { PasskeyQuickLogin, usePasskeyLogin } from '@/components/passkeys/PasskeyLoginOption';
 import {
-  LOGIN_BUTTON_CLASS, LOGIN_CARD_CLASS, LOGIN_CONTENT_CLASS, LOGIN_FIELD_CLASS, LOGIN_HEADER_CLASS, LOGIN_PASSWORD_FIELD_CLASS, LOGIN_INPUT_CLASS, LOGIN_TITLE_ROW_CLASS,
+  LOGIN_ACTIONS_ROW_CLASS, LOGIN_SUBMIT_BUTTON_CLASS, LOGIN_CARD_CLASS, LOGIN_CONTENT_CLASS, LOGIN_FIELD_CLASS, LOGIN_HEADER_CLASS, LOGIN_INPUT_CLASS, LOGIN_PASSWORD_FIELD_CLASS, LOGIN_ROW_BUTTON_CLASS, LOGIN_TITLE_ROW_CLASS,
 } from '@/lib/loginStyles';
 
 /**
@@ -70,13 +70,22 @@ export default function SpaceLoginCard({
               autoComplete="current-password"
             />
           </FormField>
-          <div className="space-y-3">
-            <Button type="submit" className={LOGIN_BUTTON_CLASS} disabled={isLoading}>
+          {/* Connexion rapide possible : « Annuler » y ramène, sur la même ligne que « Se connecter ». */}
+          {quick.available ? (
+            <div className={LOGIN_ACTIONS_ROW_CLASS}>
+              <Button type="button" variant="outline" className={LOGIN_ROW_BUTTON_CLASS} onClick={() => setUsePasswordInstead(false)} disabled={isLoading}>
+                Annuler
+              </Button>
+              <Button type="submit" className={LOGIN_ROW_BUTTON_CLASS} disabled={isLoading}>
+                {isLoading ? 'Connexion…' : 'Se connecter'}
+              </Button>
+            </div>
+          ) : (
+            <Button type="submit" className={LOGIN_SUBMIT_BUTTON_CLASS} disabled={isLoading}>
               {isLoading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <LogIn className="h-4 w-4" aria-hidden="true" />}
               {isLoading ? 'Connexion…' : 'Se connecter'}
             </Button>
-            {quick.available ? <PasskeyBackLink onClick={() => setUsePasswordInstead(false)} /> : null}
-          </div>
+          )}
           {onForgotPassword ? (
             <div className="text-center">
               <button type="button" onClick={onForgotPassword} className="rounded text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

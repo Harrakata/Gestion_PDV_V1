@@ -326,8 +326,9 @@ const Layout = () => {
               <DropdownMenuContent align="end" className="w-64 overflow-hidden border-border bg-popover p-1 shadow-floating">
                 <div>
                   <div className="flex items-center gap-2.5 px-3 py-2.5">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                      <Menu className="h-4 w-4" />
+                    {/* Même fond que le bouton du menu : couleur principale du thème, icône claire. */}
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                      <Menu className="h-4 w-4" aria-hidden="true" />
                     </div>
                     <span className="text-sm font-semibold text-foreground">Menu</span>
                   </div>

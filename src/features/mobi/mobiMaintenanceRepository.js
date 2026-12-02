@@ -53,12 +53,26 @@ export function createMobiMaintenanceRepository(client) {
       return check(await query);
     },
     /** Chef d'agence en cours (nom affiché), pour préremplir le signataire. */
-    async chefOfAgence(agenceNom) {
+    /** Chef d'agence en poste : par nom d'agence, sinon par code PDV (nom écrit autrement). */
+    async chefOfAgence(agenceNom, agenceCodePDV = null) {
+      const fullName = (chef) => (chef ? [chef.prenom, chef.nom].filter(Boolean).join(' ') : null);
       const nom = String(agenceNom || '').trim();
-      if (!nom) return null;
-      const rows = check(await client.from('chefs_agence').select('prenom, nom').eq('is_current', true).eq('agenceEnCharge', nom).limit(1));
-      const chef = rows?.[0];
-      return chef ? [chef.prenom, chef.nom].filter(Boolean).join(' ') : null;
+      if (nom) {
+        const rows = check(await client.from('chefs_agence').select('prenom, nom').eq('is_current', true).eq('agenceEnCharge', nom).limit(1));
+        if (rows?.[0]) return fullName(rows[0]);
+      }
+      const code = String(agenceCodePDV || '').trim();
+      if (!code) return null;
+      const byCode = check(await client.from('chefs_agence').select('prenom, nom').eq('is_current', true).eq('codePDV', code).limit(1));
+      return fullName(byCode?.[0]);
+    },
+    /** Nom de la guichetière d'après son matricule (fiche en cours). */
+    async guichetiereByMatricule(matricule) {
+      const value = String(matricule || '').trim();
+      if (!value) return null;
+      const rows = check(await client.from('guichetieres').select('prenom, nom').eq('matricule', value).limit(1));
+      const row = rows?.[0];
+      return row ? [row.prenom, row.nom].filter(Boolean).join(' ') : null;
     },
     /** Planning entre deux dates (incluses), éventuellement d'un technicien. */
     async listPlanning({ from = null, to = null, technicienId = null, statuts = null } = {}) {

@@ -124,23 +124,26 @@ export default function ClotureCaisseGuichetiere({ person, agence }) {
           <CardDescription>Vous pouvez corriger votre déclaration tant que votre chef ne l'a pas reçue.</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,12rem)_minmax(0,1fr)_auto] sm:items-end">
-            <div className="space-y-1.5">
+          {/* Compact sur téléphone : date et montant côte à côte, puis commentaire et bouton sur une ligne. */}
+          <form onSubmit={submit} className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,10rem)_minmax(0,12rem)_minmax(0,1fr)_auto] sm:items-end sm:gap-3">
+            <div className="min-w-0 space-y-1.5">
               <Label>Date de la caisse</Label>
               <Input type="date" value={day} max={today} onChange={(event) => setDay(event.target.value)} />
             </div>
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label>Montant remis</Label>
               <Input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="Exemple : 125000" disabled={locked} />
             </div>
-            <div className="space-y-1.5">
-              <Label>Commentaire</Label>
-              <Input value={comment} onChange={(event) => setComment(event.target.value)} maxLength={500} placeholder="Facultatif" disabled={locked} />
+            <div className="col-span-2 flex items-end gap-2 sm:contents">
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <Label>Commentaire</Label>
+                <Input value={comment} onChange={(event) => setComment(event.target.value)} maxLength={500} placeholder="Facultatif" disabled={locked} />
+              </div>
+              <Button type="submit" className="h-9 shrink-0 px-3 sm:h-10 sm:px-4" disabled={saving || locked}>
+                {saving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Send className="mr-1.5 h-4 w-4" />}
+                {current && !locked ? 'Corriger' : 'Déclarer'}
+              </Button>
             </div>
-            <Button type="submit" disabled={saving || locked}>
-              {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-              {current && !locked ? 'Corriger' : 'Déclarer'}
-            </Button>
           </form>
           {locked && (
             <FeedbackPanel

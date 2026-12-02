@@ -28,6 +28,7 @@ import {
 } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import MobilePlanningCalendar from '@/components/planning/MobilePlanningCalendar';
+import MobileDetailsList from '@/components/ui/mobile-details-list';
 import { useIsPhone } from '@/hooks/useIsPhone';
 import { Button } from '@/components/ui/button';
 import StatusBadge from '@/components/ui/status-badge';
@@ -494,6 +495,25 @@ const MonPlanningGuichetierePage = () => {
           <CardDescription>Suivez le traitement de vos demandes par votre chef d’agence.</CardDescription>
         </CardHeader>
         <CardContent>
+          {isPhone ? (
+            // Téléphone : une ligne par demande (date planifiée, statut, date de traitement), détails à déplier.
+            <MobileDetailsList
+              data-demandes-planning-mobile
+              items={sortedRequests}
+              getKey={(request) => request.id}
+              title={(request) => formatDisplayDate(request.date_planning)}
+              status={(request) => ({ label: request.statut, tone: getRequestStatusTone(request.statut) })}
+              date={(request) => (request.date_traitement ? formatDisplayDate(request.date_traitement) : null)}
+              details={(request) => [
+                ['Type', getPlanningRequestTypeLabel(request.type_demande)],
+                ['Date souhaitée', request.date_souhaitee ? formatDisplayDate(request.date_souhaitee) : null],
+                ['Motif', request.motif || 'Aucun motif précisé'],
+                ['Traitement', request.commentaire_traitement || 'En attente de traitement', request.date_traitement ? formatDisplayDateTime(request.date_traitement) : null],
+              ]}
+              empty="Aucune demande de modification envoyée."
+              count={`${sortedRequests.length} demande(s) enregistrée(s).`}
+            />
+          ) : (
           <Table>
             <TableCaption>
               {sortedRequests.length === 0
@@ -530,6 +550,7 @@ const MonPlanningGuichetierePage = () => {
               ))}
             </TableBody>
           </Table>
+          )}
         </CardContent>
       </Card>
 

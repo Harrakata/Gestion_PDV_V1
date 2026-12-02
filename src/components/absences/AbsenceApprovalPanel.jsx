@@ -103,8 +103,9 @@ const AbsenceApprovalPanel = ({ filter = {}, approver = {}, title = "Demandes d'
 
       {/* Outils + contenu */}
       <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex rounded-md border p-0.5 self-start">
+        {/* Compact : vue et filtre de statut sur une même ligne, téléphone compris. */}
+        <CardHeader className="flex flex-row items-center gap-2 space-y-0">
+          <div className="flex shrink-0 rounded-md border p-0.5">
             <Button variant={view === 'liste' ? 'secondary' : 'ghost'} size="sm" className="h-7 px-2" onClick={() => setView('liste')} title="Liste">
               <List className="h-4 w-4" />
             </Button>
@@ -114,7 +115,7 @@ const AbsenceApprovalPanel = ({ filter = {}, approver = {}, title = "Demandes d'
           </div>
           {view !== 'calendrier' && (
             <Select value={statutFilter} onValueChange={setStatutFilter}>
-              <SelectTrigger className="w-[160px] h-9"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-9 min-w-0 max-w-[11rem] flex-1 whitespace-nowrap text-sm [&>span]:truncate" aria-label="Statut"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {STATUS_FILTERS.map((o) => (<SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>))}
               </SelectContent>

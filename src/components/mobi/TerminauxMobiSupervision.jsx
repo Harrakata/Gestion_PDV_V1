@@ -11,6 +11,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import KpiStatCard from '@/components/analytics/KpiStatCard';
 import PlanificationMobi from '@/components/mobi/PlanificationMobi';
 import { usePageState } from '@/hooks/usePageState';
+import { useIsPhone } from '@/hooks/useIsPhone';
+import MobileDetailsList from '@/components/ui/mobile-details-list';
 import { useSpaceTabEnabled } from '@/hooks/useSpaceTabEnabled';
 import { supabase } from '@/lib/supabaseClient';
 import { reportError } from '@/lib/errors';
@@ -30,6 +32,7 @@ const LIST_LIMIT = 300;
  */
 const TerminauxMobiSupervision = ({ perimetre, spaceKey, profile = null }) => {
   const repository = useMemo(() => createMobiMaintenanceRepository(supabase), []);
+  const isPhone = useIsPhone();
   const tabEnabled = useSpaceTabEnabled(spaceKey, profile);
   const views = [
     ...(tabEnabled('mobi.points-vente') ? ['points'] : []),
@@ -97,15 +100,15 @@ const TerminauxMobiSupervision = ({ perimetre, spaceKey, profile = null }) => {
                     <CardTitle className="flex items-center gap-2"><MapPin className="h-5 w-5 text-primary" /> Points de vente Mobi actifs</CardTitle>
                     <CardDescription>{`${visible.length} / ${points.length} point(s) de vente affiché(s).`}</CardDescription>
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_16rem]">
-                    <div className="relative">
+                  <div className="grid grid-cols-[minmax(0,1fr)_9rem] gap-2 sm:grid-cols-[minmax(0,1fr)_16rem] sm:gap-3">
+                    <div className="relative min-w-0">
                       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                       <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Point de vente, agence, terminal, guichetière..." aria-label="Rechercher un point de vente" className="pl-9" />
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="min-w-0 space-y-1.5">
                       <Label htmlFor="mobi-supervision-agence">Agence</Label>
                       <Select value={agenceFilter} onValueChange={setAgenceFilter}>
-                        <SelectTrigger id="mobi-supervision-agence"><SelectValue /></SelectTrigger>
+                        <SelectTrigger id="mobi-supervision-agence" className="min-w-0 whitespace-nowrap [&>span]:truncate"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value={ALL}>Toutes les agences</SelectItem>
                           {agencesAvecMobi.map((nom) => <SelectItem key={nom} value={nom}>{nom}</SelectItem>)}
@@ -115,7 +118,21 @@ const TerminauxMobiSupervision = ({ perimetre, spaceKey, profile = null }) => {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  {!loaded ? null : visible.length === 0 ? <EmptyState compact plain icon={MapPin} title="Aucun point de vente Mobi" /> : (
+                  {!loaded ? null : visible.length === 0 ? <EmptyState compact plain icon={MapPin} title="Aucun point de vente Mobi" /> : isPhone ? (
+                    <MobileDetailsList
+                      data-mobi-points-mobile
+                      items={visible.slice(0, LIST_LIMIT)}
+                      getKey={(point) => point.pointVenteUid || point.id}
+                      title={(point) => <span translate="no">{`${point.codePointVente} · ${point.agenceNom || '—'}`}</span>}
+                      date={(point) => <span translate="no">{point.terminalReference || '—'}</span>}
+                      details={(point) => [
+                        ['Agence', <span key="a" translate="no">{point.agenceNom || '—'}</span>, point.region || null],
+                        ['Terminal', <span key="t" translate="no">{point.terminalReference || '—'}</span>, point.terminalModele || null],
+                        ['Guichetière', <span key="g" translate="no">{point.guichetiereNom || point.guichetiereMatricule || '—'}</span>],
+                        ['Début validité', formatDay(point.dateDebutValidite)],
+                      ]}
+                    />
+                  ) : (
                     <Table className="responsive-cards" containerClassName="max-h-[560px]">
                       <TableHeader>
                         <TableRow>

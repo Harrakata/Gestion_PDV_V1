@@ -23,6 +23,10 @@ const ALL = '__all__';
 const ACTIVE = '__active__';
 const ACTIVE_STATUSES = [TICKET_STATUSES.OPEN, TICKET_STATUSES.IN_PROGRESS];
 
+// Filtres : toujours sur une seule ligne, grille à parts égales (au plus ~150 px chacun) ;
+// chaque liste remplit sa colonne (index.css leur impose la pleine largeur sous 768 px).
+const TICKET_FILTER_CLASS = 'h-9 min-w-0 whitespace-nowrap px-2.5 text-sm [&>span]:truncate';
+
 const STATUS_FILTERS = [
   { value: ACTIVE, label: 'Actifs' },
   { value: ALL, label: 'Tous statuts' },
@@ -147,8 +151,9 @@ const TicketsPanel = ({ mode = 'declarant', identity = {}, filter = {}, spaceKey
 
       {/* ── Barre d'outils : vue + filtres ──────────────────────────────────── */}
       <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex rounded-md border p-0.5 self-start">
+        {/* Compact : vue puis filtres ; les filtres restent ensemble sur une ligne (sous la vue si la place manque). */}
+        <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0">
+          <div className="flex shrink-0 rounded-md border p-0.5">
             <Button variant={view === 'liste' ? 'secondary' : 'ghost'} size="sm" className="h-7 px-2" onClick={() => setView('liste')} title="Liste">
               <List className="h-4 w-4" />
             </Button>
@@ -156,26 +161,26 @@ const TicketsPanel = ({ mode = 'declarant', identity = {}, filter = {}, spaceKey
               <LayoutGrid className="h-4 w-4" />
             </Button>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className={`grid min-w-0 flex-[1_1_19rem] gap-2 ${view !== 'kanban' ? 'max-w-[29rem] grid-cols-3' : 'max-w-[19.5rem] grid-cols-2'}`}>
             {view !== 'kanban' && (
               <Select value={statutFilter} onValueChange={setStatutFilter}>
-                <SelectTrigger className="w-[150px] h-9"><SelectValue /></SelectTrigger>
+                <SelectTrigger className={TICKET_FILTER_CLASS} aria-label="Statut"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {STATUS_FILTERS.map((o) => (<SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>))}
                 </SelectContent>
               </Select>
             )}
             <Select value={prioriteFilter} onValueChange={setPrioriteFilter}>
-              <SelectTrigger className="w-[140px] h-9"><SelectValue placeholder="Priorité" /></SelectTrigger>
+              <SelectTrigger className={TICKET_FILTER_CLASS} aria-label="Priorité"><SelectValue placeholder="Priorité" /></SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>Toutes priorités</SelectItem>
+                <SelectItem value={ALL}>Priorités</SelectItem>
                 {TICKET_PRIORITY_OPTIONS.map((o) => (<SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>))}
               </SelectContent>
             </Select>
             <Select value={categorieFilter} onValueChange={setCategorieFilter}>
-              <SelectTrigger className="w-[150px] h-9"><SelectValue placeholder="Catégorie" /></SelectTrigger>
+              <SelectTrigger className={TICKET_FILTER_CLASS} aria-label="Catégorie"><SelectValue placeholder="Catégorie" /></SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>Toutes catégories</SelectItem>
+                <SelectItem value={ALL}>Catégories</SelectItem>
                 {TICKET_CATEGORY_OPTIONS.map((o) => (<SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>))}
               </SelectContent>
             </Select>

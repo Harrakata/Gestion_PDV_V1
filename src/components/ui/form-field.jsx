@@ -37,7 +37,7 @@ export function FormField({ id, label, hint, error, required = false, inline = f
     : children;
 
   return (
-    <div className={cn(inline ? 'grid gap-1' : 'grid gap-2', className)}>
+    <div className={cn(inline ? 'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1' : 'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2', className)}>
       <Label htmlFor={controlId} className={inline ? 'sr-only' : undefined}>
         {label}
         {required ? <span className="ml-1 text-destructive" aria-hidden="true">*</span> : null}

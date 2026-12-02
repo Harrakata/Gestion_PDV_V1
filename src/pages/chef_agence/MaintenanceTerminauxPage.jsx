@@ -1064,6 +1064,7 @@ const MaintenanceTerminauxPage = () => {
               hideMap
               title={`Planification de Maintenance${agenceRecord?.nom ? ` - ${agenceRecord.nom}` : ''}`}
               description="Planifiez les passages maintenance de votre agence, affectez les techniciens par matin et après-midi, puis suivez automatiquement les maintenances réellement effectuées."
+              shortDescription="Planifiez et suivez les maintenances de votre agence."
               canManage
               lockedAgenceName={agenceRecord?.nom || nomAgence}
               lockedRegion={agenceRecord?.region || ''}

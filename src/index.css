@@ -495,14 +495,14 @@ aside,
 /* ── Écrans de connexion ───────────────────────────────────────────────────
    Carte de connexion (data-login-card, cf. src/lib/loginStyles.js) : champs et boutons compacts,
    y compris sur téléphone (hauteur minimale des contrôles abaissée dans cette carte seulement). */
-/* Champ du mot de passe seulement : 32 px de haut, y compris sur téléphone. */
-[data-login-card] .password-field {
+/* Champs de la carte de connexion : 32 px de haut, y compris sur téléphone. */
+[data-login-card] {
   --mobile-control-h: 2rem;
   --field-h: 2rem; /* calculée à la racine : à redonner ici aussi */
 }
 
 /* Texte à 16 px sur téléphone (pas de zoom à la saisie) : marges réduites pour tenir en 32 px. */
-[data-login-card] .password-field input {
+[data-login-card] input:not([type="checkbox"]):not([type="radio"]) {
   padding-top: 0.25rem;
   padding-bottom: 0.25rem;
 }

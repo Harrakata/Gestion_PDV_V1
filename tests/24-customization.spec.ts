@@ -220,6 +220,14 @@ test.describe('téléphone', () => {
 
   test('arrondi unique : en-tête, barre, menu et assistant suivent le réglage', async ({ page }) => {
     await mockSettings(page, {});
+    // L'assistant n'apparaît qu'une fois connecté : session simulée (client par défaut de la page de test).
+    await page.addInitScript(() => {
+      const expires = Math.floor(Date.now() / 1000) + 36000;
+      localStorage.setItem('sb-simulation-auth-token', JSON.stringify({
+        access_token: 'simulation', token_type: 'bearer', expires_in: 36000, expires_at: expires, refresh_token: 'simulation',
+        user: { id: 'auth-test', email: 'test@exemple.test', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {} },
+      }));
+    });
     await page.goto('/tests/fixtures/space-shell.html');
     await page.addStyleTag({ content: '*{transition:none!important;animation:none!important}' });
     // Anciens réglages séparés encore en base : sans effet.

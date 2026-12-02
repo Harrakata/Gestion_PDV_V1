@@ -20,8 +20,9 @@ test('compte les droits normalisés et cible les descendants exacts', () => {
   const keys = [{ key: 'etat' }, { key: 'etat.detail' }, { key: 'etat2' }];
   assert.deepEqual(getTabAndDescendantKeys(keys, 'etat'), ['etat', 'etat.detail']);
   const permissions = { [Object.keys(createDefaultFormData().permissions)[0]]: 'read' };
+  const total = Object.keys(createDefaultFormData().permissions).length;
   assert.deepEqual(countSpaceAccessLevels(EXPLOITATION_SPACE_KEY, permissions), {
-    writeCount: 0, readCount: 1, allowedCount: 1,
+    writeCount: 0, readCount: 1, allowedCount: 1, totalCount: total,
   });
 });
 
@@ -76,4 +77,16 @@ test('applique le filtre actif et conserve les erreurs par espace', async () => 
   assert.deepEqual(calls.find(({ table }) => table === 'guichetieres').filter, ['is_current', true]);
   assert.equal(result.errors[0].error, failure);
   assert.equal(result.errors[0].spaceKey, 'espace-technicien');
+});
+
+test('rapports Power BI : même total pour tous les profils, rapport supprimé ignoré', () => {
+  const reportKeys = ['chiffres-daffaires.rapport-bi.fin', 'chiffres-daffaires.rapport-bi.com'];
+  const withReports = countSpaceAccessLevels(EXPLOITATION_SPACE_KEY, {
+    'chiffres-daffaires.rapport-bi.fin': 'write',
+    'chiffres-daffaires.rapport-bi.supprime': 'write',
+  }, reportKeys);
+  const without = countSpaceAccessLevels(EXPLOITATION_SPACE_KEY, {}, reportKeys);
+  assert.equal(withReports.totalCount, without.totalCount, 'même total, réglé ou non');
+  assert.equal(withReports.writeCount, 1, 'le rapport supprimé ne compte pas');
+  assert.equal(without.totalCount, Object.keys(createDefaultFormData().permissions).length + 2);
 });

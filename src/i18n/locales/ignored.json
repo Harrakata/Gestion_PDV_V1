@@ -377,5 +377,9 @@
  "Opera",
  "Firefox",
  "Chrome",
- "Safari"
+ "Safari",
+ "NFKC",
+ "MesPointagesPage.acknowledgeRefusals",
+ "MesPointsVenteMobiPage.availableTerminals",
+ "InterventionMobiPanel.signataire"
 ]

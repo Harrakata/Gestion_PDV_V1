@@ -300,3 +300,30 @@ test('sector manager reads the sector closings; no closings tab for regional dir
   const result = await lookupAssistantData(fakeClient(closings), sector, closingInput);
   assert.deepEqual(result.rows.map((row) => row.codePrepose), ['P3']);
 });
+
+test('nouvelles fonctionnalités : fiche trouvée, masquée tant que la fonctionnalité est désactivée', async () => {
+  const { normalizeAppSpaceFunctionalities } = await import('../src/lib/exploitationProfiles.js');
+  for (const [query, expected] of [
+    ['se connecter avec mon empreinte', 'connexion-biometrique'],
+    ['reconnaissance du visage au pointage', 'pointage-visage'],
+    ['attribuer un rapport power bi', 'powerbi'],
+    ['remplaçant de zone', 'zones'],
+    ['créer une campagne', 'campagnes'],
+    ['remplacer un terminal mobi', 'maintenance-mobi'],
+    ['afficher une demande de paiement avec le ticket', 'paiement'],
+  ]) {
+    assert.equal(searchAssistantGuides(query)[0].id, expected, query);
+  }
+  const defaults = normalizeAppSpaceFunctionalities({});
+  const visible = listAssistantGuides('', 'all', '', defaults).map((guide) => guide.id);
+  for (const id of ['connexion-biometrique', 'pointage-visage', 'zones', 'campagnes']) {
+    assert.ok(!visible.includes(id), `${id} masquée par défaut`);
+  }
+  const enabled = normalizeAppSpaceFunctionalities({ 'connexion-biometrique': true, 'pointage-visage': true, 'zones-techniciens': true, campagnes: true });
+  const shown = listAssistantGuides('', 'all', '', enabled).map((guide) => guide.id);
+  for (const id of ['connexion-biometrique', 'pointage-visage', 'zones', 'campagnes', 'maintenance-mobi', 'powerbi']) {
+    assert.ok(shown.includes(id), `${id} visible une fois activée`);
+  }
+  // Règle de sécurité rappelée par la fiche paiement : code ET ticket, jamais de liste sur la page de l'agence.
+  assert.match(assistantGuideReply('paiement').answer, /code et du numéro du ticket gagnant/);
+});
