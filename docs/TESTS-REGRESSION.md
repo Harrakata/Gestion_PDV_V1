@@ -10,6 +10,7 @@ Ce document décrit ce que la suite vérifie réellement. Un test vert sur des d
 | `npm run lint:ratchet` | 0 erreur ESLint ; chaque type d'avertissement ne peut que baisser (`scripts/lint-baseline.json`) | Idem |
 | `npm install --no-save @electric-sql/pglite && node --test tests/db/mots-de-passe.mjs` | Effacement des mots de passe en clair, sur un PostgreSQL embarqué | Téléchargement de PGlite |
 | `npm install --no-save @electric-sql/pglite && node --test tests/db/securite-lot-a.mjs` | Règles de sécurité de la base, rôle par rôle, sur un PostgreSQL embarqué | Téléchargement de PGlite |
+| `npm install --no-save @electric-sql/pglite && node --test tests/db/validation-interventions.mjs` | Validation des interventions à distance (demande, réservation, relance, refus, validation 20XX et MOBI), sur un PostgreSQL embarqué | Téléchargement de PGlite |
 | `npm run test:regression:local` | Fixtures et services simulés : métier, formulaires, navigation, mobile, design | Chromium Playwright installé |
 | `npm run verify:regression:local` | Référence complète puis suite locale | Idem |
 | `npm run test:regression:authenticated` | Parcours réels des sept espaces, lecture et navigation | Identifiants de chaque espace, `RECETTE_SUPABASE_URL`, `RECETTE_SUPABASE_ANON_KEY` et `E2E_ISOLATED_ENV=1` |

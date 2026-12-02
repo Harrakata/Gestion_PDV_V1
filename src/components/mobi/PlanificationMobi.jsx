@@ -18,19 +18,22 @@ import { useConfirm } from '@/components/ConfirmDialogProvider';
 import { useLiveRefresh } from '@/hooks/useLiveRefresh';
 import { useFeature } from '@/hooks/useFeatureFlags';
 import { usePageState } from '@/hooks/usePageState';
+import { useIsPhone } from '@/hooks/useIsPhone';
+import MobileDetailsList from '@/components/ui/mobile-details-list';
 import { supabase } from '@/lib/supabaseClient';
+import { resources } from '@/lib/resourceMode';
 import { describeError, reportError } from '@/lib/errors';
 import { rowEntrance } from '@/lib/rowEntrance';
 import { triggerPush } from '@/lib/pushNotifications';
 import { isNotifTypeEnabled, isRoleNotifEnabled } from '@/lib/notificationSettings';
 import { appLocale } from '@/i18n/language';
 import PlanningBoard from '@/components/planning/PlanningBoard';
-import { PLANNING_LEGEND, mobiPlanningItem } from '@/components/planning/planningItems';
+import { PLANNING_LEGEND, mobiInterventionItem, mobiPlanningItem } from '@/components/planning/planningItems';
 import { EMPTY_BOARD_FILTERS, filterBoardItems } from '@/lib/planningBoard';
 import { INTERVENTION_TYPES, INTERVENTION_TYPE_LABELS, activePoints } from '@/features/mobi/mobiMaintenanceModel';
 import {
   CRENEAUX, CRENEAU_LABELS, PLANNING_ETAT_META, PLANNING_STATUTS,
-  addDays, copyPreviousPlanning, localDate, periodBounds, planningError, planningEtat, planningRows, previousBounds, sortPlanning, summarizePlanning,
+  addDays, copyPreviousPlanning, localDate, periodBounds, planningError, planningEtat, planningRows, previousBounds, sortPlanning,
 } from '@/features/mobi/mobiPlanningModel';
 import { createMobiMaintenanceRepository, isMobiMaintenanceNotInstalledError } from '@/features/mobi/mobiMaintenanceRepository';
 import { createZonesRepository } from '@/features/zones/zonesRepository';
@@ -150,6 +153,7 @@ const normAgence = (value) => String(value ?? '').trim().toLowerCase().normalize
  * @param supervision  lecture seule d'un périmètre (chef de secteur, directeur) : aucun ajout
  */
 const PlanificationMobi = ({ canWrite = false, actor, agenceNom = null, technicienId = null, onItemOpen = null, agenceNoms = null, supervision = false }) => {
+  const isPhone = useIsPhone();
   const scoped = Boolean(agenceNom || technicienId != null || supervision);
   const perimetreKey = Array.isArray(agenceNoms) ? agenceNoms.map(normAgence).sort().join('|') : '';
   const { toast } = useToast();
@@ -163,6 +167,8 @@ const PlanificationMobi = ({ canWrite = false, actor, agenceNom = null, technici
   const [filters, setFilters] = useState(EMPTY_BOARD_FILTERS);
   const [search, setSearch] = useState('');
   const [rows, setRows] = useState([]);
+  // Interventions faites hors planning : affichées « réalisées », en lecture.
+  const [unplanned, setUnplanned] = useState([]);
   const [reference, setReference] = useState({ points: [], techniciens: [], agences: [] });
   const [loaded, setLoaded] = useState(false);
   const [notInstalled, setNotInstalled] = useState(false);
@@ -183,22 +189,38 @@ const PlanificationMobi = ({ canWrite = false, actor, agenceNom = null, technici
   }, [repository]);
   useEffect(() => { loadReference(); }, [loadReference]);
 
+  // Périmètre affiché : une agence, un ensemble d'agences, ou tout.
+  const inScope = (row) => {
+    if (agenceNom) return normAgence(row.agence_nom) === normAgence(agenceNom);
+    if (Array.isArray(agenceNoms)) return agenceNoms.some((nom) => normAgence(nom) === normAgence(row.agence_nom));
+    return true;
+  };
+
   useLiveRefresh('mobi-planning', [{
     key: 'planning',
     tables: ['mobi_planning'],
     load: async () => {
       try {
         const loadedRows = await repository.listPlanning({ from: bounds.from, to: bounds.to, technicienId }) || [];
-        const allowed = Array.isArray(agenceNoms) ? new Set(agenceNoms.map(normAgence)) : null;
-        setRows(agenceNom
-          ? loadedRows.filter((row) => normAgence(row.agence_nom) === normAgence(agenceNom))
-          : allowed ? loadedRows.filter((row) => allowed.has(normAgence(row.agence_nom))) : loadedRows);
+        setRows(loadedRows.filter(inScope));
         setNotInstalled(false);
       } catch (error) {
         if (isMobiMaintenanceNotInstalledError(error)) setNotInstalled(true);
         else reportError(error, { where: 'PlanificationMobi' });
       } finally {
         setLoaded(true);
+      }
+    },
+  }, {
+    // Interventions faites hors planning : elles changent peu, relues à un rythme espacé (mode de
+    // ressources), et aussitôt à chaque changement de période ou de périmètre.
+    key: 'hors-planning',
+    minInterval: resources.blockedDevices,
+    load: async () => {
+      try {
+        setUnplanned((await repository.listUnplannedInterventions({ from: bounds.from, to: bounds.to, technicienId }) || []).filter(inScope));
+      } catch (error) {
+        if (!isMobiMaintenanceNotInstalledError(error)) reportError(error, { where: 'PlanificationMobi.interventions' });
       }
     },
   }], { resetKey: `${bounds.from}:${bounds.to}:${agenceNom || ''}:${technicienId ?? ''}:${perimetreKey}` });
@@ -220,8 +242,15 @@ const PlanificationMobi = ({ canWrite = false, actor, agenceNom = null, technici
     return () => { active = false; };
   }, [zonesEnabled, draftAgences.join('|'), draft?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const items = useMemo(() => rows.map((row) => mobiPlanningItem(row, today)), [rows, today]);
-  const summary = useMemo(() => summarizePlanning(filterBoardItems(items, filters, search).map((item) => item.raw), today), [items, filters, search, today]);
+  const items = useMemo(() => [
+    ...rows.map((row) => mobiPlanningItem(row, today)),
+    ...unplanned.map((row) => mobiInterventionItem(row)),
+  ], [rows, unplanned, today]);
+  // Compteurs par état (interventions hors planning comprises, comptées « réalisées »).
+  const summary = useMemo(() => filterBoardItems(items, filters, search).reduce((acc, item) => {
+    acc[item.etat] = (acc[item.etat] || 0) + 1;
+    return acc;
+  }, { a_venir: 0, aujourdhui: 0, en_retard: 0, realisee: 0, annulee: 0 }), [items, filters, search]);
 
   const openCreate = (date) => setDraft({ ...EMPTY_DRAFT, date: date < today ? addDays(today, 1) : date });
   const openEdit = (row) => setDraft({ id: row.id, pointUids: [row.point_vente_uid], date: String(row.date_prevue).slice(0, 10), creneau: row.creneau, type: row.type, technicienId: String(row.technicien_id), notes: row.notes || '' });
@@ -305,7 +334,37 @@ const PlanificationMobi = ({ canWrite = false, actor, agenceNom = null, technici
     return <Card><CardContent className="p-6"><EmptyState compact title="Planification MOBI non installée" description="Appliquez la migration 202612011200_mobi_maintenance.sql." /></CardContent></Card>;
   }
 
-  const listView = (visibleItems) => (visibleItems.length === 0 ? <EmptyState compact plain icon={CalendarDays} title="Aucune intervention sur cette période" /> : (
+  // Lignes de la liste : planning trié ; une intervention hors planning est présentée comme réalisée.
+  const listRows = (visibleItems) => sortPlanning(visibleItems.map((item) => (item.raw?.horsPlanning
+    ? { ...item.raw, id: item.key, date_prevue: item.date, creneau: item.creneau, statut: PLANNING_STATUTS.REALISEE, notes: 'Hors planning' }
+    : item.raw)), today);
+  const rowActions = (row) => (
+    <div className="inline-flex gap-1">
+      <Button type="button" size="icon" variant="ghost" aria-label={`Modifier ${row.code_point_vente}`} disabled={!canWrite} onClick={() => openEdit(row)}><Pencil className="h-4 w-4" /></Button>
+      <Button type="button" size="icon" variant="ghost" aria-label={`Annuler ${row.code_point_vente}`} disabled={!canWrite || busyId === row.id} onClick={() => cancel(row)}>
+        {busyId === row.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />}
+      </Button>
+    </div>
+  );
+  const listView = (visibleItems) => (visibleItems.length === 0 ? <EmptyState compact plain icon={CalendarDays} title="Aucune intervention sur cette période" /> : isPhone ? (
+    // Téléphone : une ligne par intervention (date · point de vente, créneau, état), détails à déplier.
+    <MobileDetailsList
+      data-planning-mobi-mobile
+      items={listRows(visibleItems)}
+      getKey={(row) => row.id}
+      title={(row) => <span>{formatDay(row.date_prevue)} · <span translate="no">{row.code_point_vente}</span></span>}
+      status={(row) => { const etat = planningEtat(row, today); return { label: PLANNING_ETAT_META[etat].label, tone: PLANNING_ETAT_META[etat].tone }; }}
+      date={(row) => CRENEAU_LABELS[row.creneau]}
+      details={(row) => [
+        ['Agence', <span key="a" translate="no">{row.agence_nom}</span>],
+        ['Terminal', <span key="t" translate="no">{row.terminal_reference}</span>],
+        ['Type', INTERVENTION_TYPE_LABELS[row.type]],
+        ['Technicien', <span key="n" translate="no">{row.technicien_nom || row.technicien_id}</span>],
+        ['Notes', row.notes || null],
+        row.statut === PLANNING_STATUTS.PLANIFIEE && canWrite ? ['Actions', rowActions(row)] : null,
+      ].filter(Boolean)}
+    />
+  ) : (
     <Table className="responsive-cards">
       <TableHeader>
         <TableRow>
@@ -318,7 +377,7 @@ const PlanificationMobi = ({ canWrite = false, actor, agenceNom = null, technici
         </TableRow>
       </TableHeader>
       <TableBody>
-        {sortPlanning(visibleItems.map((item) => item.raw), today).map((row, index) => {
+        {listRows(visibleItems).map((row, index) => {
           const etat = planningEtat(row, today);
           const open = row.statut === PLANNING_STATUTS.PLANIFIEE;
           return (
@@ -333,14 +392,7 @@ const PlanificationMobi = ({ canWrite = false, actor, agenceNom = null, technici
               <TableCell data-label="Technicien"><span translate="no">{row.technicien_nom || row.technicien_id}</span></TableCell>
               <TableCell data-label="État"><StatusBadge tone={PLANNING_ETAT_META[etat].tone}>{PLANNING_ETAT_META[etat].label}</StatusBadge></TableCell>
               <TableCell data-label="" className="text-right">
-                {open ? (
-                  <div className="inline-flex gap-1">
-                    <Button type="button" size="icon" variant="ghost" aria-label={`Modifier ${row.code_point_vente}`} disabled={!canWrite} onClick={() => openEdit(row)}><Pencil className="h-4 w-4" /></Button>
-                    <Button type="button" size="icon" variant="ghost" aria-label={`Annuler ${row.code_point_vente}`} disabled={!canWrite || busyId === row.id} onClick={() => cancel(row)}>
-                      {busyId === row.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />}
-                    </Button>
-                  </div>
-                ) : null}
+                {open ? rowActions(row) : null}
               </TableCell>
             </motion.tr>
           );

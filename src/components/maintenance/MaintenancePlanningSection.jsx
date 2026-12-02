@@ -1041,8 +1041,9 @@ const MaintenancePlanningSection = ({
                   className={`h-8 rounded-none px-2 text-xs sm:px-3 ${viewMode === 'week' ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : ''}`}
                   onClick={() => setViewMode('week')}
                   disabled={isLoading}
+                  aria-label="Semaine"
                 >
-                  Semaine
+                  Sem.
                 </Button>
               </div>
 

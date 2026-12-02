@@ -381,5 +381,8 @@
  "NFKC",
  "MesPointagesPage.acknowledgeRefusals",
  "MesPointsVenteMobiPage.availableTerminals",
- "InterventionMobiPanel.signataire"
+ "InterventionMobiPanel.signataire",
+ "InterventionMobiPanel.validations",
+ "PlanificationMobi.interventions",
+ "MonPlanningTechnicien.realisees"
 ]

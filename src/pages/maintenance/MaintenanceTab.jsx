@@ -50,6 +50,12 @@ const openStoredFiche = async (url) => {
 import { isSupabaseAuthError } from '@/lib/guichetiereSpace';
 import { appLocale } from '@/i18n/language';
 import { translateHtml } from '@/i18n/translate';
+import { useFeature } from '@/hooks/useFeatureFlags';
+import { buildFicheInterventionHtml } from '@/features/validationIntervention/ficheInterventionHtml';
+import { VALIDATION_FEATURES, request20xx, reservedReplacements } from '@/features/validationIntervention/validationInterventionModel';
+import { createValidationInterventionRepository } from '@/features/validationIntervention/validationInterventionRepository';
+import { notifyValidation } from '@/features/validationIntervention/validationInterventionActions';
+import MesDemandesValidation from '@/components/validationIntervention/MesDemandesValidation';
 
 const normalizeMaintenanceText = (value) =>
   String(value ?? '')
@@ -97,13 +103,15 @@ const slugify = (value = '') =>
     .replace(/^-+|-+$/g, '')
     .toLowerCase();
 
-const escapeHtml = (value = '') =>
-  String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+// Type de chaque sous-ensemble d'après la colonne du terminal qui porte sa référence.
+const SOUS_ENSEMBLE_TYPES = [
+  ['imprimante', 'imprimante_reference'], ['lecteur', 'lecteur_reference'], ['ecran', 'ecran_reference'],
+  ['afficheur', 'afficheur_reference'], ['buc', 'buc_reference'], ['carrosserie', 'carrosserie_reference'],
+  ['alimentation', 'alimentation_reference'], ['bouton_marche_arret', 'bouton_marche_arret_reference'],
+  ['afficheur_terminal', 'afficheur_terminal_reference'], ['circuit_afficheur_client', 'circuit_afficheur_client_reference'],
+  ['circuit_bac_uc', 'circuit_bac_uc_reference'], ['carte_mere_bac_uc', 'carte_mere_bac_uc_reference'], ['ssd', 'ssd_reference'],
+];
+const sousEnsembleTypeOf = (terminal, reference) => SOUS_ENSEMBLE_TYPES.find(([, field]) => terminal?.[field] === reference)?.[0] || null;
 
 const downloadTextFile = (fileName, content, mimeType) => {
   const blob = new Blob([content], { type: mimeType });
@@ -232,6 +240,16 @@ const ValidationInfoBlock = ({ label, value, tone = 'default', fullWidth = false
 
 const MaintenanceTab = ({ technicien }) => {
   const { toast } = useToast();
+  // Validation à distance : le technicien signe seul, le chef d'agence valide depuis son espace.
+  const remoteValidation = useFeature(VALIDATION_FEATURES['20xx']);
+  const validationRepository = useRef(createValidationInterventionRepository(supabase, { bucket: STORAGE_BUCKET })).current;
+  const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
+  useEffect(() => {
+    const update = () => setIsOffline(!navigator.onLine);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update); };
+  }, []);
   const [step, setStep] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [form, setForm] = useState({
@@ -597,25 +615,9 @@ const MaintenanceTab = ({ technicien }) => {
     try {
       let chef = null;
 
-      if (agence.codePDV) {
-        const chefByCodePdv = await cachedQuery(
-          `maintenance:chef-agence:codepdv:${agence.codePDV}`,
-          () => publicSupabase
-            .from('chefs_agence')
-            .select('id, matricule, nom, prenom, agenceEnCharge, codePDV, is_current')
-            .eq('codePDV', agence.codePDV)
-            .eq('is_current', true)
-            .limit(1),
-        );
-
-        if (chefByCodePdv.error) {
-          throw chefByCodePdv.error;
-        }
-
-        chef = chefByCodePdv.data?.[0] || null;
-      }
-
-      if (!chef) {
+      // Agence en charge d'abord : le code PDV d'une fiche peut être resté l'ancien code de l'agence,
+      // devenu celui d'une autre agence.
+      if (agence.nom) {
         const { data, error } = await cachedQuery(
           `maintenance:chef-agence:nom:${agence.nom}`,
           () => publicSupabase
@@ -631,6 +633,27 @@ const MaintenanceTab = ({ technicien }) => {
         }
 
         chef = data?.[0] || null;
+      }
+
+      if (!chef && agence.codePDV) {
+        const chefByCodePdv = await cachedQuery(
+          `maintenance:chef-agence:codepdv:${agence.codePDV}`,
+          () => publicSupabase
+            .from('chefs_agence')
+            .select('id, matricule, nom, prenom, agenceEnCharge, codePDV, is_current')
+            .eq('codePDV', agence.codePDV)
+            .eq('is_current', true)
+            .limit(1),
+        );
+
+        if (chefByCodePdv.error) {
+          throw chefByCodePdv.error;
+        }
+
+        // Un chef trouvé par code mais en charge d'une autre agence (code périmé) ne compte pas.
+        const byCode = chefByCodePdv.data?.[0] || null;
+        chef = byCode && (!byCode.agenceEnCharge || byCode.agenceEnCharge === agence.nom
+          || !agences.some((item) => item.nom === byCode.agenceEnCharge)) ? byCode : null;
       }
 
       if (!chef && agence.codePDV) {
@@ -721,13 +744,18 @@ const MaintenanceTab = ({ technicien }) => {
         .select('reference, modele, statut')
         .order('reference', { ascending: true });
 
+      // Pièces réservées par une intervention en attente de validation : pas proposées.
+      const reserved = remoteValidation
+        ? reservedReplacements(await validationRepository.listReserved('20xx').catch(() => []))
+        : new Set();
+
       if (!error) {
         const available = (data || []).filter((e) => {
           const s = normalizeMaintenanceText(e.statut ?? '');
           const isBlocked = s === 'en panne' || s === 'hors service' || s === 'en maintenance';
           const isAssigned = refsAssignees.has(normalizeRef(e.reference));
           const isCurrent = normalizeRef(e.reference) === normalizeRef(form.sousEnsemble);
-          return !isBlocked && !isAssigned && !isCurrent;
+          return !isBlocked && !isAssigned && !isCurrent && !reserved.has(normalizeRef(e.reference));
         });
         setReplacementOptions(
           available.map((e) => ({
@@ -1122,624 +1150,34 @@ const MaintenanceTab = ({ technicien }) => {
     return `validation_intervention_${agencySlug}_${technicienSlug}_${chefSlug}_${Date.now()}`;
   };
 
-  const buildValidationHtml = (interventionId, p = null) => {
-    const validationItems = p?.interventions || (p ? [{
-      localId: 'historique',
-      sousEnsemble: p.sousEnsemble,
-      typeLabel: p.typeLabel,
-      codeLabel: p.codeLabel,
-      detailValue: p.detailValue,
-      remplacementValue: p.remplacementValue,
-      commentaire: p.commentValue,
-    }] : getValidationInterventionItems());
-    const firstItem       = validationItems[0] || buildInterventionItem(form) || {};
-    const typeLabel       = p ? p.typeLabel       : (validationItems.length > 1 ? `${validationItems.length} interventions` : (firstItem.typeLabel || getInterventionTypeLabel(form.typeIntervention)));
-    const codeLabel       = p ? p.codeLabel       : (validationItems.length > 1 ? `${validationItems.length} codes` : (firstItem.codeLabel || getCurrentInterventionCodeLabel()));
-    const validationDate  = p ? p.validationDate  : formatValidationDate();
-    const detailLabel     = p ? p.detailLabel     : (firstItem.detailLabel || (form.typeIntervention === 'curative' ? 'Description panne' : 'Traitement'));
-    const detailValue     = p ? p.detailValue     : (firstItem.detailValue || (form.typeIntervention === 'curative' ? (form.panne || 'N/A') : 'Maintenance préventive'));
-    const remplacementValue = p ? p.remplacementValue : (validationItems.length > 1 ? `${validationItems.filter((item) => item.remplace === 'oui').length} remplacement(s)` : (firstItem.remplacementValue || 'Aucun remplacement'));
-    const commentValue    = p ? p.commentValue    : (firstItem.commentaire || form.commentaire || 'Aucun commentaire');
-    const validationState = p ? p.validationState : (validationReadyCount === 2 ? 'Validation complete' : 'Validation en cours');
-    const technicienName  = p ? p.technicienName  : (`${technicien?.prenom || ''} ${technicien?.nom || ''}`.trim() || 'N/A');
-    const techMatricule   = p ? p.techMatricule   : (technicien?.matricule || 'Sans matricule');
-    const chefAgenceName  = p ? p.chefAgenceName  : (chefAgenceNomComplet || 'N/A');
-    const chefRef         = p ? p.chefRef         : (chefAgence?.matricule || chefAgence?.codePDV || 'Aucune reference');
-    const agenceNom       = p ? p.agenceNom       : (selectedAgence?.nom || 'N/A');
-    const terminalRef     = p ? p.terminalRef     : (selectedTerminal?.reference || 'N/A');
-    const sousEnsemble    = p ? p.sousEnsemble    : (validationItems.length > 1 ? `${validationItems.length} sous-ensembles` : (firstItem.sousEnsemble || form.sousEnsemble || 'N/A'));
-    const techSig         = p ? p.techSig         : technicienSignature;
-    const chefSig         = p ? p.chefSig         : chefAgenceSignature;
-    const photoList       = p ? (p.photos || [])  : photoUrlsRef.current;
-    const interventionRows = validationItems.map((item, index) => `
-              <tr>
-                <td>${index + 1}</td>
-                <td>${escapeHtml(item.sousEnsemble || 'N/A')}</td>
-                <td>${escapeHtml(item.typeLabel || getInterventionTypeLabel(item.typeIntervention))}</td>
-                <td>${escapeHtml(item.codeLabel || item.code || 'N/A')}</td>
-                <td>${escapeHtml(item.detailValue || 'N/A')}</td>
-                <td>${escapeHtml(item.remplacementValue || 'Aucun remplacement')}</td>
-                <td>${escapeHtml(item.commentaire || 'Aucun commentaire')}</td>
-              </tr>
-            `).join('');
-
-    return translateHtml(`<!doctype html>
-<html lang="fr">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Validation intervention maintenance</title>
-    <style>
-      @page {
-        size: A4;
-        margin: 10mm;
-      }
-
-      * {
-        box-sizing: border-box;
-      }
-
-      html, body {
-        margin: 0;
-        padding: 0;
-        background: #eef3f8;
-        color: #0f172a;
-        font-family: "Segoe UI", Arial, sans-serif;
-        font-size: 13px;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-
-      body {
-        padding: 14px;
-      }
-
-      .page {
-        max-width: 860px;
-        margin: 0 auto;
-        background: #ffffff;
-        border: 1px solid #d7e0ea;
-        border-radius: 16px;
-        overflow: hidden;
-        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.10);
-      }
-
-      .hero {
-        padding: 16px 20px;
-        background:
-          radial-gradient(circle at top right, rgba(14, 165, 233, 0.18), transparent 26%),
-          linear-gradient(135deg, #0f766e 0%, #14532d 100%);
-        color: #ffffff;
-      }
-
-      .hero-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        margin-bottom: 12px;
-      }
-
-      .brand {
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: 0.22em;
-        text-transform: uppercase;
-        opacity: 0.92;
-      }
-
-      .status-badge {
-        display: inline-flex;
-        align-items: center;
-        border: 1px solid rgba(255, 255, 255, 0.28);
-        border-radius: 999px;
-        padding: 4px 10px;
-        font-size: 11px;
-        font-weight: 700;
-        background: rgba(255, 255, 255, 0.14);
-      }
-
-      .hero-grid {
-        display: grid;
-        grid-template-columns: 1.5fr 1fr;
-        gap: 14px;
-        align-items: center;
-      }
-
-      .eyebrow {
-        margin: 0 0 4px;
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: 0.18em;
-        text-transform: uppercase;
-        opacity: 0.80;
-      }
-
-      .hero-title {
-        margin: 0;
-        font-size: 20px;
-        line-height: 1.15;
-        letter-spacing: -0.01em;
-      }
-
-      .hero-subtitle {
-        margin: 6px 0 0;
-        font-size: 11px;
-        line-height: 1.55;
-        color: rgba(255, 255, 255, 0.82);
-      }
-
-      .hero-meta {
-        display: grid;
-        gap: 6px;
-      }
-
-      .hero-meta-card {
-        border-radius: 10px;
-        padding: 7px 11px;
-        background: rgba(255, 255, 255, 0.12);
-        border: 1px solid rgba(255, 255, 255, 0.18);
-      }
-
-      .hero-meta-label {
-        display: block;
-        margin-bottom: 2px;
-        font-size: 9px;
-        text-transform: uppercase;
-        letter-spacing: 0.12em;
-        color: rgba(255, 255, 255, 0.75);
-      }
-
-      .hero-meta-value {
-        font-size: 12px;
-        font-weight: 700;
-        color: #ffffff;
-      }
-
-      .content {
-        padding: 16px 20px 20px;
-      }
-
-      .summary-grid {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 8px;
-        margin-bottom: 14px;
-      }
-
-      .summary-card {
-        border: 1px solid #dbe5ef;
-        border-radius: 12px;
-        padding: 10px 12px;
-        background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
-      }
-
-      .summary-label {
-        margin: 0 0 4px;
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: #64748b;
-      }
-
-      .summary-value {
-        margin: 0;
-        font-size: 13px;
-        font-weight: 700;
-        line-height: 1.35;
-        color: #0f172a;
-      }
-
-      .layout {
-        display: grid;
-        grid-template-columns: 1.42fr 0.98fr;
-        gap: 12px;
-        margin-bottom: 12px;
-      }
-
-      .panel {
-        border: 1px solid #dbe5ef;
-        border-radius: 14px;
-        padding: 14px;
-        background: #ffffff;
-      }
-
-      .panel-title {
-        margin: 0 0 2px;
-        font-size: 14px;
-        font-weight: 700;
-        color: #0f766e;
-      }
-
-      .panel-subtitle {
-        margin: 0 0 10px;
-        font-size: 11px;
-        line-height: 1.5;
-        color: #64748b;
-      }
-
-      .info-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
-      }
-
-      .info-card {
-        border: 1px solid #dbe5ef;
-        border-radius: 10px;
-        padding: 9px 11px;
-        background: #f8fafc;
-      }
-
-      .info-card.wide {
-        grid-column: 1 / -1;
-      }
-
-      .info-label {
-        margin: 0 0 3px;
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: #64748b;
-      }
-
-      .info-value {
-        margin: 0;
-        font-size: 13px;
-        font-weight: 700;
-        line-height: 1.45;
-        color: #0f172a;
-      }
-
-      .participants {
-        display: grid;
-        gap: 8px;
-      }
-
-      .participant {
-        border: 1px solid #dbe5ef;
-        border-radius: 10px;
-        padding: 9px 12px;
-        background: #f8fafc;
-      }
-
-      .participant-role {
-        margin: 0 0 3px;
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: #64748b;
-      }
-
-      .participant-name {
-        margin: 0;
-        font-size: 13px;
-        font-weight: 700;
-        color: #0f172a;
-      }
-
-      .participant-meta {
-        margin: 2px 0 0;
-        font-size: 11px;
-        color: #64748b;
-      }
-
-      .participant-state {
-        margin-top: 6px;
-        display: inline-flex;
-        border-radius: 999px;
-        padding: 3px 8px;
-        font-size: 10px;
-        font-weight: 700;
-        background: #dcfce7;
-        color: #166534;
-      }
-
-      .participant-state.pending {
-        background: #fef3c7;
-        color: #92400e;
-      }
-
-      .detail-panel {
-        margin-bottom: 12px;
-      }
-
-      .signatures {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
-      }
-
-      .signature-box {
-        border: 1px solid #dbe5ef;
-        border-radius: 14px;
-        padding: 12px;
-        background: linear-gradient(180deg, #ffffff 0%, #f9fbfd 100%);
-        min-height: 160px;
-      }
-
-      .signature-title {
-        margin: 0 0 2px;
-        font-size: 13px;
-        font-weight: 700;
-        color: #0f766e;
-      }
-
-      .signature-subtitle {
-        margin: 0 0 8px;
-        font-size: 11px;
-        color: #64748b;
-      }
-
-      .signature-visual {
-        min-height: 120px;
-        border: 1px dashed #cbd5e1;
-        border-radius: 10px;
-        background: #ffffff;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 8px;
-      }
-
-      .signature-visual img {
-        display: block;
-        width: 100%;
-        max-height: 104px;
-        object-fit: contain;
-      }
-
-      .signature-line {
-        margin-top: 10px;
-        padding-top: 8px;
-        border-top: 1px solid #cbd5e1;
-      }
-
-      .signature-line .name {
-        margin: 0;
-        font-size: 12px;
-        font-weight: 700;
-        color: #0f172a;
-      }
-
-      .signature-line .role {
-        margin: 2px 0 0;
-        font-size: 11px;
-        color: #64748b;
-      }
-
-      .footer {
-        margin-top: 12px;
-        display: flex;
-        justify-content: space-between;
-        gap: 12px;
-        border-top: 1px solid #e2e8f0;
-        padding-top: 10px;
-        font-size: 10px;
-        color: #64748b;
-      }
-
-      .intervention-table {
-        width: 100%;
-        table-layout: fixed;
-        border-collapse: collapse;
-        overflow: hidden;
-        border-radius: 12px;
-        border: 1px solid #dbe5ef;
-        font-size: 11px;
-      }
-
-      .intervention-table th,
-      .intervention-table td {
-        border-bottom: 1px solid #e2e8f0;
-        padding: 8px;
-        text-align: left;
-        vertical-align: top;
-        word-break: break-word;
-        overflow-wrap: anywhere;
-      }
-
-      .intervention-table th {
-        background: #f1f5f9;
-        color: #475569;
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-      }
-
-      .intervention-table tr:last-child td {
-        border-bottom: 0;
-      }
-
-      @media print {
-        body {
-          padding: 0;
-          background: #ffffff;
-        }
-
-        .page {
-          border: none;
-          border-radius: 0;
-          box-shadow: none;
-        }
-      }
-    </style>
-  </head>
-  <body>
-    <div class="page">
-      <div class="hero">
-        <div class="hero-top">
-          <div class="brand">GPDV</div>
-          <div class="status-badge">${escapeHtml(validationState)}</div>
-        </div>
-
-        <div class="hero-grid">
-          <div>
-            <p class="eyebrow">Maintenance Terminaux</p>
-            <h1 class="hero-title">Fiche de Validation d'Intervention</h1>
-            <p class="hero-subtitle">
-              Document de cloture et de validation croisee entre le technicien de maintenance
-              et le chef d'agence pour confirmer l'intervention realisee.
-            </p>
-          </div>
-
-          <div class="hero-meta">
-            <div class="hero-meta-card">
-              <span class="hero-meta-label">Date de generation</span>
-              <div class="hero-meta-value">${escapeHtml(validationDate)}</div>
-            </div>
-            <div class="hero-meta-card">
-              <span class="hero-meta-label">Agence / Terminal</span>
-              <div class="hero-meta-value">${escapeHtml(agenceNom)} / ${escapeHtml(terminalRef)}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="content">
-        <div class="summary-grid">
-          <div class="summary-card">
-            <p class="summary-label">Type</p>
-            <p class="summary-value">${escapeHtml(typeLabel)}</p>
-          </div>
-          <div class="summary-card">
-            <p class="summary-label">Sous-ensemble</p>
-            <p class="summary-value">${escapeHtml(sousEnsemble)}</p>
-          </div>
-          <div class="summary-card">
-            <p class="summary-label">Code</p>
-            <p class="summary-value">${escapeHtml(codeLabel)}</p>
-          </div>
-          <div class="summary-card">
-            <p class="summary-label">Remplacement</p>
-            <p class="summary-value">${escapeHtml(remplacementValue)}</p>
-          </div>
-        </div>
-
-        <div class="layout">
-          <div class="panel">
-            <h2 class="panel-title">Contexte technique</h2>
-            <p class="panel-subtitle">Synthese de l'intervention effectuee sur le terminal et le sous-ensemble concernes.</p>
-
-            <div class="info-grid">
-              <div class="info-card">
-                <p class="info-label">Agence</p>
-                <p class="info-value">${escapeHtml(agenceNom)}</p>
-              </div>
-              <div class="info-card">
-                <p class="info-label">Terminal</p>
-                <p class="info-value">${escapeHtml(terminalRef)}</p>
-              </div>
-              <div class="info-card">
-                <p class="info-label">${escapeHtml(detailLabel)}</p>
-                <p class="info-value">${escapeHtml(detailValue)}</p>
-              </div>
-              <div class="info-card">
-                <p class="info-label">Date de validation</p>
-                <p class="info-value">${escapeHtml(validationDate)}</p>
-              </div>
-              <div class="info-card wide">
-                <p class="info-label">Commentaire</p>
-                <p class="info-value">${escapeHtml(commentValue)}</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="panel">
-            <h2 class="panel-title">Acteurs de validation</h2>
-            <p class="panel-subtitle">Responsables identifies pour la cloture et l'approbation de la fiche.</p>
-
-            <div class="participants">
-              <div class="participant">
-                <p class="participant-role">Technicien</p>
-                <p class="participant-name">${escapeHtml(technicienName)}</p>
-                <p class="participant-meta">${escapeHtml(techMatricule)}</p>
-                <div class="participant-state">Signature recueillie</div>
-              </div>
-
-              <div class="participant">
-                <p class="participant-role">Chef d'agence</p>
-                <p class="participant-name">${escapeHtml(chefAgenceName)}</p>
-                <p class="participant-meta">${escapeHtml(chefRef)}</p>
-                <div class="participant-state">Signature recueillie</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="panel detail-panel">
-          <h2 class="panel-title">Interventions realisees</h2>
-          <p class="panel-subtitle">Une ligne est archivee par sous-ensemble traite sur le terminal.</p>
-          <table class="intervention-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Sous-ensemble</th>
-                <th>Type</th>
-                <th>Code</th>
-                <th>Detail</th>
-                <th>Remplacement</th>
-                <th>Commentaire</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${interventionRows || '<tr><td colspan="7">Aucune intervention detaillee.</td></tr>'}
-            </tbody>
-          </table>
-        </div>
-
-        ${photoList.length ? `<div class="panel detail-panel">
-          <h2 class="panel-title">Photos</h2>
-          <p class="panel-subtitle">${photoList.length} photo(s) jointe(s) a l'intervention.</p>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;">
-            ${photoList.map((url, index) => `<img src="${escapeHtml(url)}" alt="Photo ${index + 1}" style="height:150px;max-width:48%;object-fit:contain;border:1px solid #cbd5e1;border-radius:8px;" />`).join('')}
-          </div>
-        </div>` : ''}
-
-        <div class="panel detail-panel">
-          <h2 class="panel-title">Validation et signatures</h2>
-          <p class="panel-subtitle">Les deux parties ci-dessous confirment la conformite des informations portees sur cette fiche.</p>
-
-          <div class="signatures">
-            <div class="signature-box">
-              <h3 class="signature-title">Signature du technicien</h3>
-              <p class="signature-subtitle">Confirmation de la realisation de l'intervention</p>
-              <div class="signature-visual">
-                ${techSig ? `<img src="${techSig}" alt="Signature technicien" />` : '<span style="font-size:12px;color:#94a3b8;">Signature non disponible</span>'}
-              </div>
-              <div class="signature-line">
-                <p class="name">${escapeHtml(technicienName)}</p>
-                <p class="role">Technicien de maintenance</p>
-              </div>
-            </div>
-
-            <div class="signature-box">
-              <h3 class="signature-title">Signature du chef d'agence</h3>
-              <p class="signature-subtitle">Approbation de la cloture et validation terrain</p>
-              <div class="signature-visual">
-                ${chefSig ? `<img src="${chefSig}" alt="Signature chef d'agence" />` : '<span style="font-size:12px;color:#94a3b8;">Signature non disponible</span>'}
-              </div>
-              <div class="signature-line">
-                <p class="name">${escapeHtml(chefAgenceName)}</p>
-                <p class="role">Chef d'agence</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="footer">
-          <span>GPDV - Maintenance Terminaux</span>
-          <span>Fiche de validation generee automatiquement</span>
-        </div>
-      </div>
-    </div>
-  </body>
-</html>`);
+  // Paramètres de la fiche depuis l'état de l'écran (fin d'intervention), ou ceux fournis (historique).
+  const currentFicheParams = () => {
+    const validationItems = getValidationInterventionItems();
+    const firstItem = validationItems[0] || buildInterventionItem(form) || {};
+    return {
+      interventions: validationItems,
+      typeLabel: validationItems.length > 1 ? `${validationItems.length} interventions` : (firstItem.typeLabel || getInterventionTypeLabel(form.typeIntervention)),
+      codeLabel: validationItems.length > 1 ? `${validationItems.length} codes` : (firstItem.codeLabel || getCurrentInterventionCodeLabel()),
+      validationDate: formatValidationDate(),
+      detailLabel: firstItem.detailLabel || (form.typeIntervention === 'curative' ? 'Description panne' : 'Traitement'),
+      detailValue: firstItem.detailValue || (form.typeIntervention === 'curative' ? (form.panne || 'N/A') : 'Maintenance préventive'),
+      remplacementValue: validationItems.length > 1 ? `${validationItems.filter((item) => item.remplace === 'oui').length} remplacement(s)` : (firstItem.remplacementValue || 'Aucun remplacement'),
+      commentValue: firstItem.commentaire || form.commentaire || 'Aucun commentaire',
+      validationState: validationReadyCount === 2 ? 'Validation complete' : 'Validation en cours',
+      technicienName: `${technicien?.prenom || ''} ${technicien?.nom || ''}`.trim() || 'N/A',
+      techMatricule: technicien?.matricule || 'Sans matricule',
+      chefAgenceName: chefAgenceNomComplet || 'N/A',
+      chefRef: chefAgence?.matricule || chefAgence?.codePDV || 'Aucune reference',
+      agenceNom: selectedAgence?.nom || 'N/A',
+      terminalRef: selectedTerminal?.reference || 'N/A',
+      sousEnsemble: validationItems.length > 1 ? `${validationItems.length} sous-ensembles` : (firstItem.sousEnsemble || form.sousEnsemble || 'N/A'),
+      techSig: technicienSignature,
+      chefSig: chefAgenceSignature,
+      photos: photoUrlsRef.current,
+    };
   };
+
+  const buildValidationHtml = (_interventionId, p = null) => buildFicheInterventionHtml(p || currentFicheParams());
 
   const downloadHistoryPdf = async (intervention) => {
     setPdfDownloadingId(intervention.id);
@@ -1853,17 +1291,15 @@ const MaintenanceTab = ({ technicien }) => {
     });
   };
 
-  const saveIntervention = async (interventionData, { manageLoading = true, silent = false } = {}) => {
-    if (manageLoading) setIsLoading(true);
-    try {
-      // Préparer les données pour l'insertion
-      const terminalId = interventionData.terminal;
-      if (!terminalId) {
-        toast({ title: 'Erreur', description: 'Terminal invalide', variant: 'destructive' });
-        return null;
-      }
+  // Ligne de interventions_maintenance prête à enregistrer (null, avec message, si une donnée est invalide).
+  const buildInterventionRow = (interventionData) => {
+    const terminalId = interventionData.terminal;
+    if (!terminalId) {
+      toast({ title: 'Erreur', description: 'Terminal invalide', variant: 'destructive' });
+      return null;
+    }
 
-      const dataToInsert = {
+    const dataToInsert = {
         terminal_id: terminalId,
         technicien_id: technicien?.id || null,
         type_intervention: interventionData.typeIntervention,
@@ -1876,32 +1312,40 @@ const MaintenanceTab = ({ technicien }) => {
         date_fin: new Date().toISOString(),
         ...(geoDataRef.current || {}),
       };
-      if (interventionData.photos?.length) dataToInsert.photos = interventionData.photos;
+    if (interventionData.photos?.length) dataToInsert.photos = interventionData.photos;
 
-      // Ajouter les références selon le type d'intervention
-      if (interventionData.typeIntervention === 'curative') {
-        const codePanne = codesPannes.find(
-          (p) => String(p.code).toLowerCase() === String(interventionData.code).trim().toLowerCase()
-        );
-        if (!codePanne) {
-          toast({ title: 'Erreur', description: 'Code panne invalide', variant: 'destructive' });
-          return null;
-        }
-        dataToInsert.code_panne_id = codePanne.id;
-      } else {
-        const codeIntervention = codesInterventions.find(
-          (i) => String(i.code).toLowerCase() === String(interventionData.code).trim().toLowerCase()
-        );
-        if (!codeIntervention) {
-          toast({ title: 'Erreur', description: "Code d'intervention invalide", variant: 'destructive' });
-          return null;
-        }
-        dataToInsert.code_intervention_id = codeIntervention.id;
-        const piece = piecesRechange.find(p => p.nom === interventionData.piece);
-        if (piece) {
-          dataToInsert.piece_remplacee_id = piece.id;
-        }
+    // Ajouter les références selon le type d'intervention
+    if (interventionData.typeIntervention === 'curative') {
+      const codePanne = codesPannes.find(
+        (p) => String(p.code).toLowerCase() === String(interventionData.code).trim().toLowerCase()
+      );
+      if (!codePanne) {
+        toast({ title: 'Erreur', description: 'Code panne invalide', variant: 'destructive' });
+        return null;
       }
+      dataToInsert.code_panne_id = codePanne.id;
+    } else {
+      const codeIntervention = codesInterventions.find(
+        (i) => String(i.code).toLowerCase() === String(interventionData.code).trim().toLowerCase()
+      );
+      if (!codeIntervention) {
+        toast({ title: 'Erreur', description: "Code d'intervention invalide", variant: 'destructive' });
+        return null;
+      }
+      dataToInsert.code_intervention_id = codeIntervention.id;
+      const piece = piecesRechange.find(p => p.nom === interventionData.piece);
+      if (piece) {
+        dataToInsert.piece_remplacee_id = piece.id;
+      }
+    }
+    return dataToInsert;
+  };
+
+  const saveIntervention = async (interventionData, { manageLoading = true, silent = false } = {}) => {
+    if (manageLoading) setIsLoading(true);
+    try {
+      const dataToInsert = buildInterventionRow(interventionData);
+      if (!dataToInsert) return null;
 
       // Hors-ligne (si la fonctionnalité est activée) : on met l'intervention en file.
       if (offlineEnabled && typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -1981,10 +1425,9 @@ const MaintenanceTab = ({ technicien }) => {
     }
   };
 
-  const saveInterventions = async (itemsToSave) => {
-    setIsLoading(true);
-    try {
-      // ── Vérification GPS sur site (si la fonctionnalité est activée) ──
+  // ── Vérification GPS sur site (si la fonctionnalité est activée) ──
+  // Renvoie false si le technicien annule devant l'avertissement « hors zone ».
+  const captureGeo = async () => {
       if (geoEnabled) {
         const agency = agences.find((a) => String(a.id) === String(form.agence));
         let geoData = null;
@@ -1999,7 +1442,7 @@ const MaintenanceTab = ({ technicien }) => {
               setGeoJustification('');
               setGeoWarn({ distance: res.distance });
             });
-            if (justification == null) { setIsLoading(false); return []; } // annulé
+            if (justification == null) return false; // annulé
             geoData.geo_justification = justification;
           }
         } catch (err) {
@@ -2010,15 +1453,18 @@ const MaintenanceTab = ({ technicien }) => {
       } else {
         geoDataRef.current = null;
       }
+      return true;
+  };
 
+  // Un sous-ensemble ne figure qu'une fois dans l'intervention (message sinon).
+  const hasDuplicateSousEnsemble = (itemsToSave) => {
       const sousEnsembles = itemsToSave.map((item) => String(item.sousEnsemble || '').trim()).filter(Boolean);
       const duplicateSousEnsemble = sousEnsembles.find((value, index) => sousEnsembles.indexOf(value) !== index);
+      if (duplicateSousEnsemble) notifyDuplicateSousEnsemble(duplicateSousEnsemble);
+      return Boolean(duplicateSousEnsemble);
+  };
 
-      if (duplicateSousEnsemble) {
-        notifyDuplicateSousEnsemble(duplicateSousEnsemble);
-        return [];
-      }
-
+  const mergeInterventionItems = (itemsToSave, photoUrls) => {
       // ── UNE SEULE intervention par TERMINAL ──────────────────────────────
       // Tous les sous-ensembles concernés sont fusionnés sur une seule ligne ;
       // le détail (sous-ensemble → code → traitement) est conservé dans le
@@ -2036,14 +1482,10 @@ const MaintenanceTab = ({ technicien }) => {
       const baseComment = String(form.commentaire || '').trim();
       const replacedItems = itemsToSave.filter((i) => i.remplace === 'oui' && i.remplacement);
 
-      const upload = await uploadPhotos(photos, PHOTO_FOLDERS.MAINTENANCE);
-      photoUrlsRef.current = upload.urls;
-      photoNoticeRef.current = photoUploadMessage(upload);
-
       const mergedData = {
         ...form,
         ...first,
-        photos: upload.urls,
+        photos: photoUrls,
         sousEnsemble: subList,
         typeIntervention: first.typeIntervention,
         code: first.code,
@@ -2055,6 +1497,22 @@ const MaintenanceTab = ({ technicien }) => {
         remplacement: replacedItems.map((i) => i.remplacement).join(', '),
         technicien,
       };
+      return { mergedData, replacedItems };
+  };
+
+  const uploadInterventionPhotos = async () => {
+    const upload = await uploadPhotos(photos, PHOTO_FOLDERS.MAINTENANCE);
+    photoUrlsRef.current = upload.urls;
+    photoNoticeRef.current = photoUploadMessage(upload);
+    return upload.urls;
+  };
+
+  const saveInterventions = async (itemsToSave) => {
+    setIsLoading(true);
+    try {
+      if (!(await captureGeo())) return [];
+      if (hasDuplicateSousEnsemble(itemsToSave)) return [];
+      const { mergedData, replacedItems } = mergeInterventionItems(itemsToSave, await uploadInterventionPhotos());
 
       const savedIntervention = await saveIntervention(mergedData, { manageLoading: false, silent: true });
       if (!savedIntervention?.id) {
@@ -2271,6 +1729,82 @@ const MaintenanceTab = ({ technicien }) => {
     }
   };
 
+  // Validation à distance : rien n'est enregistré dans les interventions, le stock ni le parc ;
+  // la demande part au chef d'agence, qui valide (la base enregistre alors tout) ou refuse.
+  const sendForValidation = async () => {
+    if (!chefAgence) {
+      toast({ title: "Chef d'agence requis", description: "Ajoutez ou associez un chef d'agence à cette agence avant la validation.", variant: 'destructive' });
+      return;
+    }
+    if (!technicienSignature) {
+      toast({ title: 'Signature requise', description: "Signez la fiche avant de l'envoyer pour validation.", variant: 'destructive' });
+      return;
+    }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      toast({ title: 'Connexion requise', description: "La demande de validation part au chef d'agence : reconnectez-vous puis réessayez.", variant: 'destructive' });
+      return;
+    }
+    const items = getValidationInterventionItems();
+    if (items.length === 0) {
+      toast({ title: 'Intervention requise', description: 'Ajoutez au moins une intervention sur un sous-ensemble avant la validation.', variant: 'destructive' });
+      return;
+    }
+    if (hasDuplicateSousEnsemble(items)) return;
+    const replacedItems = items.filter((item) => item.remplace === 'oui' && item.remplacement);
+    const replacements = replacedItems.map((item) => ({
+      type: sousEnsembleTypeOf(selectedTerminal, item.sousEnsemble),
+      sous_ensemble: item.sousEnsemble,
+      remplacement: item.remplacement,
+    }));
+    if (replacements.some((item) => !item.type)) {
+      toast({ title: 'Remplacement impossible', description: "Le sous-ensemble remplacé n'est plus monté sur ce terminal : rechargez la page.", variant: 'destructive' });
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      if (!(await captureGeo())) return;
+      const { mergedData } = mergeInterventionItems(items, await uploadInterventionPhotos());
+      const row = buildInterventionRow(mergedData);
+      if (!row) return;
+      // Statut et dates sont posés par la base à la validation.
+      delete row.statut;
+      delete row.date_fin;
+      const request = request20xx({
+        agence: selectedAgence,
+        terminal: selectedTerminal,
+        technicien,
+        chef: chefAgence,
+        row,
+        items,
+        replacements,
+        signatureTechnicien: technicienSignature,
+        // Données de la fiche (les signatures sont gardées à part).
+        fiche: { ...currentFicheParams(), techSig: null, chefSig: null },
+      });
+      const { id } = await validationRepository.demander(request);
+      notifyValidation('demande', { ...request, id });
+      setRecap({
+        ...form,
+        interventions: items,
+        technicien,
+        chefAgence,
+        pendingValidation: { id, destinataire: chefAgenceNomComplet },
+        photoUrls: photoUrlsRef.current,
+        photoNotice: photoNoticeRef.current,
+      });
+      toast({
+        title: 'Intervention envoyée pour validation',
+        description: `${chefAgenceNomComplet} doit la signer et la valider. La fiche sera générée à sa validation.`,
+        className: 'bg-success text-success-foreground',
+      });
+    } catch (error) {
+      toast({ title: 'Envoi impossible', description: describeError(error, 'MaintenanceTab'), variant: 'destructive' });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const resetForm = () => {
     clearValidationDraft();
     setForm({
@@ -2312,15 +1846,24 @@ const MaintenanceTab = ({ technicien }) => {
       >
         <Card>
         <CardHeader>
-            <CardTitle className="text-xl text-success-muted-foreground">✅ Intervention Terminée</CardTitle>
-            <CardDescription>Récapitulatif et validation de l'intervention de maintenance</CardDescription>
+            {recap.pendingValidation ? (
+              <>
+                <CardTitle className="text-xl text-warning-muted-foreground">Intervention envoyée pour validation</CardTitle>
+                <CardDescription>En attente de la signature du chef d'agence</CardDescription>
+              </>
+            ) : (
+              <>
+                <CardTitle className="text-xl text-success-muted-foreground">✅ Intervention Terminée</CardTitle>
+                <CardDescription>Récapitulatif et validation de l'intervention de maintenance</CardDescription>
+              </>
+            )}
         </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
               <div><strong>Agence :</strong> {recapAgence?.nom}</div>
               <div><strong>Terminal :</strong> {recapTerminal?.reference}</div>
               <div><strong>Sous-ensembles concernés :</strong> {recapInterventions.length}</div>
-              <div><strong>N° Intervention :</strong> {recap.interventionId}</div>
+              {recap.pendingValidation ? null : <div><strong>N° Intervention :</strong> {recap.interventionId}</div>}
               <div><strong>Technicien :</strong> {technicien?.prenom} {technicien?.nom}</div>
               <div><strong>Chef d'agence :</strong> {recap.chefAgence?.prenom} {recap.chefAgence?.nom}</div>
             </div>
@@ -2330,7 +1873,12 @@ const MaintenanceTab = ({ technicien }) => {
             )}
             <PhotoGallery photos={recap.photoUrls} title="Photos de l'intervention" />
 
-            {recap.validationFile?.publicUrl ? (
+            {recap.pendingValidation ? (
+              <div className="rounded-2xl border border-warning/30 bg-warning-muted/60 p-5 text-sm text-warning-muted-foreground" data-validation-envoyee>
+                <p className="font-medium"><span>Demande envoyée à</span> <span translate="no">{recap.pendingValidation.destinataire}</span>.</p>
+                <p className="mt-1">L'intervention, le remplacement éventuel et la fiche d'intervention seront enregistrés à sa validation. Suivez la demande et relancez-la si besoin dans « Mes interventions à faire valider ».</p>
+              </div>
+            ) : recap.validationFile?.publicUrl ? (
               <div className="flex flex-col items-center gap-2 rounded-2xl border border-success/30 bg-success-muted/60 p-5 text-center">
                 <CheckCircle2 className="h-8 w-8 text-success-muted-foreground" />
                 <p className="text-sm font-medium text-success-muted-foreground">Fiche d'intervention enregistrée et signée.</p>
@@ -2429,6 +1977,8 @@ const MaintenanceTab = ({ technicien }) => {
         />
       </div>
 
+      {remoteValidation ? <MesDemandesValidation cible="20xx" technicien={technicien} /> : null}
+
       <Card>
       <CardHeader>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -2471,7 +2021,8 @@ const MaintenanceTab = ({ technicien }) => {
                   </div>
                 </div>
                 {/* Téléphone : deux champs par ligne, la valeur choisie sans son libellé (« Région : ») pour rester lisible. */}
-                <div className="mobile-inline-fields grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4 max-sm:[&_.combobox-value-prefix]:hidden">
+                {/* Une valeur choisie s'affiche seule : le nom du champ n'apparaît qu'à vide. */}
+                <div className="mobile-inline-fields grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4 [&_.combobox-value-prefix]:hidden">
                   <FormField inline label="Région" id="region">
                     <Combobox
                       options={regionsOptions}
@@ -3039,7 +2590,9 @@ const MaintenanceTab = ({ technicien }) => {
                   <div>
                     <h4 className="text-lg font-semibold text-primary">Signatures</h4>
                     <p className="text-sm text-muted-foreground">
-                      Les deux signatures sont requises avant l'enregistrement definitif.
+                      {remoteValidation
+                        ? "Signez, puis envoyez la fiche au chef d'agence pour sa signature."
+                        : "Les deux signatures sont requises avant l'enregistrement definitif."}
                     </p>
                   </div>
                   <span className={`inline-flex w-fit rounded-pill px-3 py-1 text-xs font-medium ${validationReadyCount === 2 ? 'bg-success-muted text-success-muted-foreground' : 'bg-warning-muted text-warning-muted-foreground'}`}>
@@ -3059,6 +2612,23 @@ const MaintenanceTab = ({ technicien }) => {
                     statusLabel={technicienSignature ? 'Validee' : 'En attente'}
                     helperText="Le technicien confirme ici la realisation de l'intervention et les informations mentionnees."
                   />
+                  {remoteValidation ? (
+                    <div className="space-y-3 rounded-2xl border border-info/30 bg-info-muted/60 p-4 text-sm text-info-muted-foreground shadow-sm sm:p-5" data-validation-distance>
+                      <div className="flex items-start justify-between gap-3 border-b border-info/30 pb-3">
+                        <div className="min-w-0">
+                          <h4 className="font-medium text-primary">Validation par le chef d'agence</h4>
+                          <p className="truncate" translate="no">{chefAgenceNomComplet || "Chef d'agence introuvable"}</p>
+                        </div>
+                        <StatusBadge tone="info" className="shrink-0 text-xs">À distance</StatusBadge>
+                      </div>
+                      <p>
+                        {chefAgence
+                          ? "Après votre signature, la fiche est envoyée au chef d'agence, qui la signe et la valide depuis son espace (notification et Planning Maintenance). L'intervention, le remplacement éventuel et la fiche d'intervention sont enregistrés à sa validation."
+                          : "Associez d'abord un chef d'agence à cette agence pour envoyer la fiche."}
+                      </p>
+                      {isOffline ? <p className="font-medium text-warning-muted-foreground">Connexion requise pour envoyer la demande.</p> : null}
+                    </div>
+                  ) : (
                   <ValidationSignatureField
                     title="Signature du chef d'agence"
                     signerName={chefAgenceNomComplet || "Chef d'agence introuvable"}
@@ -3072,6 +2642,7 @@ const MaintenanceTab = ({ technicien }) => {
                       ? "Le chef d'agence valide la conformite de la fiche avant export ou archivage."
                       : "Associez d'abord un chef d'agence a cette agence pour activer cette signature."}
                   />
+                  )}
                 </div>
               </div>
             </div>
@@ -3110,7 +2681,18 @@ const MaintenanceTab = ({ technicien }) => {
             </Button>
           )}
 
-          {step === 3 && (
+          {step === 3 && remoteValidation && (
+            <Button
+              type="button"
+              onClick={sendForValidation}
+              disabled={!technicienSignature || !chefAgence || isLoading || isOffline}
+              className="w-full bg-success text-success-foreground hover:bg-success/90 sm:ml-auto sm:w-auto"
+            >
+              {isLoading ? 'Envoi...' : 'Envoyer pour validation'}
+            </Button>
+          )}
+
+          {step === 3 && !remoteValidation && (
             <div className="flex w-full flex-col gap-2 sm:ml-auto sm:w-auto sm:flex-row">
               <Button
                 type="button"

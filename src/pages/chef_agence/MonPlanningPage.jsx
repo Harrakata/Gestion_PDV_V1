@@ -644,7 +644,7 @@ const MonPlanningPage = () => {
             <div className="flex min-w-0 flex-[1_1_14rem] flex-wrap items-center gap-1.5 md:flex-auto lg:flex-nowrap">
               <div className="inline-flex shrink-0 items-center divide-x divide-border overflow-hidden rounded-lg border border-border">
                 <Button size="sm" variant="ghost" className={`h-8 rounded-none px-2 text-xs sm:px-3 ${viewMode === 'month' ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : ''}`} onClick={() => setViewMode('month')} disabled={isLoading}>Mois</Button>
-                <Button size="sm" variant="ghost" className={`h-8 rounded-none px-2 text-xs sm:px-3 ${viewMode === 'week' ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : ''}`} onClick={() => setViewMode('week')} disabled={isLoading}>Semaine</Button>
+                <Button size="sm" variant="ghost" className={`h-8 rounded-none px-2 text-xs sm:px-3 ${viewMode === 'week' ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : ''}`} onClick={() => setViewMode('week')} disabled={isLoading} aria-label="Semaine">Sem.</Button>
               </div>
               <div className="flex min-w-0 flex-1 items-center gap-0.5 md:rounded-lg md:border md:border-border md:bg-muted/20 md:px-1 md:py-0.5">
                 <Button variant="ghost" size="icon" onClick={handlePrev} disabled={isLoading} className="hidden h-7 w-7 shrink-0 md:inline-flex" aria-label="Période précédente"><ChevronLeft className="h-4 w-4" /></Button>

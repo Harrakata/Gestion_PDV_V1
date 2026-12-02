@@ -40,6 +40,11 @@ import { availableMobiTerminals } from '@/lib/mobiParc';
 import { createMobiMaintenanceRepository } from '@/features/mobi/mobiMaintenanceRepository';
 import { reportError } from '@/lib/errors';
 import { fetchAllMobiTerminals } from '@/lib/terminauxMobi';
+import { useFeature } from '@/hooks/useFeatureFlags';
+import { useInterventionValidations } from '@/hooks/useInterventionValidations';
+import InterventionsAValider from '@/components/validationIntervention/InterventionsAValider';
+import ValidationInterventionDialog from '@/components/validationIntervention/ValidationInterventionDialog';
+import { DESTINATAIRES, VALIDATION_FEATURES, VALIDATION_STATUTS } from '@/features/validationIntervention/validationInterventionModel';
 
 const defaultRequestForm = {
   requested_region: '',
@@ -49,7 +54,15 @@ const defaultRequestForm = {
 };
 
 const MesPointsVenteMobiPage = () => {
-  const { guichetiereInfo } = useOutletContext();
+  const { guichetiereInfo, guichetiereDetails } = useOutletContext();
+  // Validation des interventions MOBI : celles que les techniciens lui ont envoyées, à signer.
+  const validationEnabled = useFeature(VALIDATION_FEATURES.mobi) && Boolean(guichetiereInfo?.matricule);
+  const validations = useInterventionValidations(
+    { matricule: guichetiereInfo?.matricule, role: DESTINATAIRES.GUICHETIERE, statuts: [VALIDATION_STATUTS.EN_ATTENTE] },
+    { enabled: validationEnabled, name: 'validations-guichetiere' },
+  );
+  const [validationOpenId, setValidationOpenId] = useState(null);
+  const signataireNom = [guichetiereDetails?.prenom, guichetiereDetails?.nom].filter(Boolean).join(' ') || guichetiereInfo?.nom || '';
   const { toast } = useToast();
   const isPhone = useIsPhone();
   const [pointsVente, setPointsVente] = useState([]);
@@ -296,6 +309,18 @@ const MesPointsVenteMobiPage = () => {
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+      {validationEnabled ? (
+        <>
+          <InterventionsAValider rows={validations.rows} onOpen={setValidationOpenId} description="Interventions faites sur vos points de vente : relisez, signez et validez, ou refusez avec un motif." />
+          <ValidationInterventionDialog
+            repository={validations.repository}
+            validationId={validationOpenId}
+            signataireNom={signataireNom}
+            onClose={() => setValidationOpenId(null)}
+            onDone={validations.reload}
+          />
+        </>
+      ) : null}
       <Card variant="accent">
         <CardHeader>
           <CardTitle className="flex items-center text-3xl font-bold text-primary">

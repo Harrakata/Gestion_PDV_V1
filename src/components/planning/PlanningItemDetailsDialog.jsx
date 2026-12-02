@@ -1,12 +1,15 @@
-import { CalendarDays } from 'lucide-react';
+import { useState } from 'react';
+import { CalendarDays, FileText } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import StatusBadge from '@/components/ui/status-badge';
+import FicheInterventionDialog from '@/components/validationIntervention/FicheInterventionDialog';
 import { appLocale } from '@/i18n/language';
 
 const CRENEAU_LABELS = { matin: 'Matin', apres_midi: 'Après-midi' };
 const CIBLE_LABELS = { '20xx': 'Terminaux 20XX', mobi: 'Terminaux MOBI' };
 const TYPE_LABELS = { preventive: 'Préventive', curative: 'Curative' };
-const ETAT_TONES = { a_venir: 'info', aujourdhui: 'info', en_retard: 'danger', realisee: 'success', annulee: 'neutral' };
+const ETAT_TONES = { a_venir: 'info', aujourdhui: 'info', en_retard: 'danger', realisee: 'success', annulee: 'neutral', a_valider: 'warning' };
 
 const formatLongDay = (key) => {
   const [y, m, d] = String(key || '').slice(0, 10).split('-').map(Number);
@@ -29,7 +32,12 @@ const PlanningItemDetailsDialog = ({ item, legend = [], onClose }) => {
   const raw = item?.raw || {};
   const etatLabel = legend.find((entry) => entry.etat === item?.etat)?.label || item?.etat;
   const consignes = [raw.notes, raw.commentaire].filter(Boolean).join(' — ');
+  // Intervention réalisée sans planning : son commentaire, et sa fiche quand elle existe.
+  const horsPlanning = raw.horsPlanning === true;
+  const [ficheUrl, setFicheUrl] = useState(null);
   return (
+    <>
+    <FicheInterventionDialog url={ficheUrl} onClose={() => setFicheUrl(null)} />
     <Dialog open={Boolean(item)} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-lg" data-planning-details>
         <DialogHeader>
@@ -57,11 +65,23 @@ const PlanningItemDetailsDialog = ({ item, legend = [], onClose }) => {
               ) : null}
             </Field>
             <Field label="Zone" translate="no">{item.zoneNom || null}</Field>
-            {consignes ? <div className="sm:col-span-2"><Field label="Consignes">{consignes}</Field></div> : null}
+            {horsPlanning ? <Field label="Origine">Hors planning</Field> : null}
+            {horsPlanning && raw.sous_ensemble ? <Field label="Sous-ensembles" translate="no">{raw.sous_ensemble}</Field> : null}
+            {horsPlanning && raw.panne_libelle ? <Field label="Panne">{raw.panne_libelle}</Field> : null}
+            {horsPlanning && raw.remplacement ? <Field label="Remplacement" translate="no">{`${raw.terminal_reference} → ${raw.nouveau_terminal_reference}`}</Field> : null}
+            {consignes ? <div className="sm:col-span-2"><Field label={horsPlanning ? 'Commentaire' : 'Consignes'}>{consignes}</Field></div> : null}
           </dl>
+        ) : null}
+        {raw.fiche_url ? (
+          <div className="flex justify-end">
+            <Button type="button" variant="outline" size="sm" onClick={() => setFicheUrl(raw.fiche_url)}>
+              <FileText className="mr-1.5 h-4 w-4" /> Voir la fiche d'intervention
+            </Button>
+          </div>
         ) : null}
       </DialogContent>
     </Dialog>
+    </>
   );
 };
 

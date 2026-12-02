@@ -29,6 +29,12 @@ import {
 import { createMobiMaintenanceRepository, isMobiMaintenanceNotInstalledError } from '@/features/mobi/mobiMaintenanceRepository';
 import { CRENEAU_LABELS, PLANNING_ETATS, PLANNING_ETAT_META, PLANNING_STATUTS, addDays, localDate, planningEtat, technicianTodo } from '@/features/mobi/mobiPlanningModel';
 import { useLiveRefresh } from '@/hooks/useLiveRefresh';
+import { useFeature } from '@/hooks/useFeatureFlags';
+import { STORAGE_BUCKET } from '@/lib/clientConfig';
+import MesDemandesValidation from '@/components/validationIntervention/MesDemandesValidation';
+import { VALIDATION_FEATURES, pendingPlanningIds, requestMobi, reservedReplacements } from '@/features/validationIntervention/validationInterventionModel';
+import { createValidationInterventionRepository } from '@/features/validationIntervention/validationInterventionRepository';
+import { notifyValidation } from '@/features/validationIntervention/validationInterventionActions';
 
 const HISTORY_DAYS = 60;
 const TODO_DAYS = 14;
@@ -70,6 +76,8 @@ const Choice = ChoiceButtons;
  * Espace Technicien → Terminaux MOBI : intervention préventive ou curative sur un point de vente
  * Mobi, avec remplacement éventuel du terminal (pris dans le stock disponible ; l'ancien part au
  * stock défectueux), signée par le chef d'agence ou la guichetière.
+ * Avec la validation des interventions MOBI : le technicien signe seul et envoie l'intervention au
+ * chef d'agence ou à la guichetière, qui la valide depuis son espace (tout est enregistré alors).
  */
 const InterventionMobiPanel = ({ technicien }) => {
   // Sous-onglet « Mon planning Terminaux MOBI » (calendrier, liste, carte de ses interventions MOBI), activable.
@@ -79,6 +87,10 @@ const InterventionMobiPanel = ({ technicien }) => {
   const { toast } = useToast();
   const { confirm } = useConfirm();
   const repository = useMemo(() => createMobiMaintenanceRepository(supabase), []);
+  const remoteValidation = useFeature(VALIDATION_FEATURES.mobi);
+  const validationRepository = useMemo(() => createValidationInterventionRepository(supabase, { bucket: STORAGE_BUCKET }), []);
+  // Demandes en attente : terminaux de remplacement réservés, plannings déjà réalisés en attente.
+  const [pendingRequests, setPendingRequests] = useState([]);
   const [data, setData] = useState({ points: [], terminals: [], codes: [], history: [] });
   const [loading, setLoading] = useState(true);
   const [notInstalled, setNotInstalled] = useState(false);
@@ -104,13 +116,19 @@ const InterventionMobiPanel = ({ technicien }) => {
       ]);
       setData({ points: points || [], terminals: terminals || [], codes: codes || [], history: history || [] });
       setNotInstalled(false);
+      if (remoteValidation) {
+        setPendingRequests(await validationRepository.listReserved('mobi').catch((reserveError) => {
+          reportError(reserveError, { where: 'InterventionMobiPanel.validations' });
+          return [];
+        }));
+      }
     } catch (error) {
       if (isMobiMaintenanceNotInstalledError(error)) setNotInstalled(true);
       else toast({ title: 'Chargement impossible', description: describeError(error, 'InterventionMobiPanel'), variant: 'destructive' });
     } finally {
       setLoading(false);
     }
-  }, [repository, technicien?.id, toast]);
+  }, [repository, technicien?.id, toast, remoteValidation, validationRepository]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -136,7 +154,10 @@ const InterventionMobiPanel = ({ technicien }) => {
   const points = useMemo(() => activePoints(data.points), [data.points]);
   const point = points.find((row) => row.pointVenteUid === draft.pointUid) || null;
   const pannes = useMemo(() => activeCodes(data.codes, CODE_TYPES.PANNE), [data.codes]);
-  const stock = useMemo(() => availableMobiTerminals(data.terminals, data.points), [data.terminals, data.points]);
+  const reserved = useMemo(() => reservedReplacements(pendingRequests, 'mobi'), [pendingRequests]);
+  const awaiting = useMemo(() => pendingPlanningIds(pendingRequests), [pendingRequests]);
+  const stock = useMemo(() => availableMobiTerminals(data.terminals, data.points)
+    .filter((terminal) => !reserved.has(String(terminal.reference || '').trim().toLowerCase())), [data.terminals, data.points, reserved]);
 
   // Signataire prérempli automatiquement d'après le point de vente : sa guichetière (nom de la fiche, sinon
   // d'après son matricule) ou le chef de son agence (par nom d'agence, sinon par code PDV). Reste modifiable.
@@ -174,7 +195,7 @@ const InterventionMobiPanel = ({ technicien }) => {
       label: `${row.codePointVente} · ${row.agenceNom} · ${row.terminalReference}${row.guichetiereNom ? ` · ${row.guichetiereNom}` : ''}`,
     }));
   const pointDraft = { ...draft, point };
-  const error = interventionError(pointDraft, { availableReferences: stock.map((terminal) => terminal.reference) });
+  const error = interventionError(pointDraft, { availableReferences: stock.map((terminal) => terminal.reference), remote: remoteValidation });
 
   const submit = async () => {
     if (error) {
@@ -184,10 +205,16 @@ const InterventionMobiPanel = ({ technicien }) => {
     if (draft.remplacer) {
       const ok = await confirm({
         title: 'Remplacer le terminal ?',
-        description: `Le point de vente ${point.codePointVente} reçoit ${draft.nouveauTerminal} ; ${point.terminalReference} part au stock défectueux.`,
+        description: remoteValidation
+          ? `À la validation, le point de vente ${point.codePointVente} recevra ${draft.nouveauTerminal} ; ${point.terminalReference} partira au stock défectueux.`
+          : `Le point de vente ${point.codePointVente} reçoit ${draft.nouveauTerminal} ; ${point.terminalReference} part au stock défectueux.`,
         confirmLabel: 'Remplacer',
       });
       if (!ok) return;
+    }
+    if (remoteValidation) {
+      await sendForValidation();
+      return;
     }
     setSaving(true);
     try {
@@ -203,6 +230,49 @@ const InterventionMobiPanel = ({ technicien }) => {
       load();
     } catch (failure) {
       toast({ title: 'Échec', description: describeError(failure, 'InterventionMobiPanel'), variant: 'destructive' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Validation à distance : la demande part au chef d'agence ou à la guichetière ; rien n'est
+  // enregistré (intervention, remplacement, planning) avant sa validation.
+  const sendForValidation = async () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      toast({ title: 'Connexion requise', description: 'La demande de validation part au signataire : reconnectez-vous puis réessayez.', variant: 'destructive' });
+      return;
+    }
+    setSaving(true);
+    try {
+      const person = draft.signataireRole === SIGNATAIRES.GUICHETIERE
+        ? await validationRepository.guichetiere(point.guichetiereMatricule).catch(() => null)
+        : await validationRepository.chefAgence(point.agenceNom, point.agenceCodePDV).catch(() => null);
+      const panne = pannes.find((code) => code.code === draft.codePanne);
+      const request = requestMobi({
+        point,
+        payload: interventionPayload(pointDraft, technicien),
+        planningId: draft.planningId || null,
+        codeLabel: panne ? `${panne.code} · ${panne.libelle}` : '',
+        destinataire: {
+          role: draft.signataireRole,
+          nom: draft.signataireNom,
+          id: person?.id ?? null,
+          matricule: draft.signataireRole === SIGNATAIRES.GUICHETIERE ? point.guichetiereMatricule : (person?.matricule || null),
+        },
+      });
+      request.fiche = { codeLabel: panne ? `${panne.code} - ${panne.libelle}` : '', techMatricule: technicien?.matricule || '' };
+      const { id } = await validationRepository.demander(request);
+      notifyValidation('demande', { ...request, id });
+      toast({
+        title: 'Intervention envoyée pour validation',
+        description: `${draft.signataireNom} doit la signer et la valider. L'intervention et la fiche seront enregistrées à sa validation.`,
+        className: 'bg-success text-success-foreground',
+      });
+      setDraft(EMPTY_DRAFT);
+      setPadKey((value) => value + 1);
+      load();
+    } catch (failure) {
+      toast({ title: 'Envoi impossible', description: describeError(failure, 'InterventionMobiPanel'), variant: 'destructive' });
     } finally {
       setSaving(false);
     }
@@ -254,12 +324,18 @@ const InterventionMobiPanel = ({ technicien }) => {
                   {row.notes ? <p className="text-xs text-muted-foreground">{row.notes}</p> : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <StatusBadge tone={PLANNING_ETAT_META[etat].tone}>
-                    {etat === PLANNING_ETATS.EN_RETARD ? <AlertTriangle className="mr-1 inline h-3 w-3" /> : null}{PLANNING_ETAT_META[etat].label}
-                  </StatusBadge>
-                  <Button type="button" size="sm" onClick={() => startPlanned(row)} disabled={saving || draft.planningId === row.id}>
-                    <PlayCircle className="mr-1.5 h-4 w-4" /> Réaliser
-                  </Button>
+                  {awaiting.has(String(row.id)) ? (
+                    <StatusBadge tone="warning">En attente de validation</StatusBadge>
+                  ) : (
+                    <>
+                      <StatusBadge tone={PLANNING_ETAT_META[etat].tone}>
+                        {etat === PLANNING_ETATS.EN_RETARD ? <AlertTriangle className="mr-1 inline h-3 w-3" /> : null}{PLANNING_ETAT_META[etat].label}
+                      </StatusBadge>
+                      <Button type="button" size="sm" onClick={() => startPlanned(row)} disabled={saving || draft.planningId === row.id}>
+                        <PlayCircle className="mr-1.5 h-4 w-4" /> Réaliser
+                      </Button>
+                    </>
+                  )}
                 </div>
               </div>
             );
@@ -267,10 +343,16 @@ const InterventionMobiPanel = ({ technicien }) => {
         </CardContent>
       </Card>
 
+      {remoteValidation ? <MesDemandesValidation cible="mobi" technicien={technicien} /> : null}
+
       <Card id="mobi-intervention-form">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2"><Wrench className="h-5 w-5 text-primary" /> Fiche d'intervention</CardTitle>
-          <CardDescription>Choisissez le point de vente, décrivez l'intervention puis faites signer.</CardDescription>
+          <CardDescription>
+            {remoteValidation
+              ? "Choisissez le point de vente, décrivez l'intervention, signez puis envoyez-la pour validation."
+              : "Choisissez le point de vente, décrivez l'intervention puis faites signer."}
+          </CardDescription>
           {planned ? (
             <p className="mt-2 rounded-lg border border-info/30 bg-info-muted px-3 py-2 text-sm text-info-muted-foreground">
               <span>Intervention planifiée</span> : <span translate="no">{planned.code_point_vente}</span> · <span>{CRENEAU_LABELS[planned.creneau]}</span>
@@ -292,7 +374,8 @@ const InterventionMobiPanel = ({ technicien }) => {
                   </div>
                 </div>
                 {/* Filtres : région et agence côte à côte, puis le point de vente (liste filtrée, avec recherche). */}
-                <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] max-sm:[&_.combobox-value-prefix]:hidden">
+                {/* Une valeur choisie s'affiche seule : le nom du champ n'apparaît qu'à vide. */}
+                <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] [&_.combobox-value-prefix]:hidden">
                   <FormField inline label="Région" id="mobi-region">
                     <Combobox
                       options={[{ value: '', label: 'Toutes' }, ...regionOptions]}
@@ -313,18 +396,17 @@ const InterventionMobiPanel = ({ technicien }) => {
                       disabled={saving}
                     />
                   </FormField>
-                <div className="col-span-2 min-w-0 space-y-1.5 lg:col-span-1">
-                  <Label htmlFor="mobi-point">Point de vente</Label>
-                  <Combobox
-                    id="mobi-point"
-                    options={pointOptions}
-                    value={draft.pointUid}
-                    onSelect={(value) => set({ pointUid: value, planningId: null, remplacer: false, nouveauTerminal: '' })}
-                    placeholder="Choisir un point de vente"
-                    searchPlaceholder="Code, agence, terminal ou guichetière..."
-                    emptyText="Aucun point de vente actif."
-                    disabled={saving}
-                  />
+                <div className="col-span-2 min-w-0 lg:col-span-1">
+                  <FormField inline label="Point de vente" id="mobi-point">
+                    <Combobox
+                      options={pointOptions}
+                      value={draft.pointUid}
+                      onSelect={(value) => set({ pointUid: value, planningId: null, remplacer: false, nouveauTerminal: '' })}
+                      searchPlaceholder="Code, agence, terminal ou guichetière..."
+                      emptyText="Aucun point de vente actif."
+                      disabled={saving}
+                    />
+                  </FormField>
                 </div>
                 </div>
                 {point ? (
@@ -405,7 +487,17 @@ const InterventionMobiPanel = ({ technicien }) => {
               </div>
 
               <div className="space-y-3 rounded-2xl border bg-card p-4 shadow-sm sm:p-5" data-signature="agence">
-                <SignatureHeader title="Signature de l'agence" name={draft.signataireNom || SIGNATAIRE_LABELS[draft.signataireRole]} signed={Boolean(draft.signature)} />
+                {remoteValidation ? (
+                  <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
+                    <div className="min-w-0">
+                      <h4 className="font-medium text-primary">Validation par l'agence</h4>
+                      <p className="truncate text-sm text-muted-foreground" translate="no">{draft.signataireNom || SIGNATAIRE_LABELS[draft.signataireRole]}</p>
+                    </div>
+                    <StatusBadge tone="info">À distance</StatusBadge>
+                  </div>
+                ) : (
+                  <SignatureHeader title="Signature de l'agence" name={draft.signataireNom || SIGNATAIRE_LABELS[draft.signataireRole]} signed={Boolean(draft.signature)} />
+                )}
                 <Choice
                   label="Signataire"
                   value={draft.signataireRole}
@@ -415,25 +507,34 @@ const InterventionMobiPanel = ({ technicien }) => {
                 />
                 <div className="space-y-1">
                   <Label htmlFor="mobi-signataire">Nom du signataire</Label>
-                  <Input id="mobi-signataire" value={draft.signataireNom} onChange={(event) => set({ signataireNom: event.target.value })} disabled={saving || !point} />
+                  {/* Non modifiable : le signataire est celui du point de vente (guichetière) ou de son agence (chef). */}
+                  <Input id="mobi-signataire" value={draft.signataireNom} readOnly aria-readonly="true" tabIndex={-1} className="cursor-default bg-muted/40" disabled={!point} />
                   <p className="px-1 text-xs text-muted-foreground" data-signataire-aide>
                     {!point
                       ? 'Choisissez d’abord le point de vente : le nom se remplit automatiquement.'
                       : signataireLookup === 'loading'
                         ? 'Recherche du signataire…'
                         : signataireLookup === 'missing'
-                          ? (draft.signataireRole === SIGNATAIRES.GUICHETIERE ? 'Guichetière introuvable : saisissez son nom.' : 'Chef d’agence introuvable : saisissez son nom.')
-                          : 'Rempli d’après le point de vente ; modifiable si besoin.'}
+                          ? (draft.signataireRole === SIGNATAIRES.GUICHETIERE ? 'Aucune guichetière rattachée à ce point de vente : faites compléter sa fiche.' : 'Aucun chef d’agence rattaché à cette agence : faites compléter sa fiche.')
+                          : 'Rempli d’après le point de vente.'}
                   </p>
                 </div>
-                <SignaturePad key={padKey} value={draft.signature} onChange={(signature) => set({ signature })} label={`Signature : ${SIGNATAIRE_LABELS[draft.signataireRole]}`} disabled={saving} bottomActions />
+                {remoteValidation ? (
+                  <p className="rounded-lg border border-info/30 bg-info-muted px-3 py-2 text-sm text-info-muted-foreground" data-validation-distance>
+                    {draft.signataireRole === SIGNATAIRES.GUICHETIERE
+                      ? "La guichetière reçoit l'intervention dans son espace (Mes points de vente Mobi), la signe et la valide. L'intervention, le remplacement éventuel et la fiche sont enregistrés à sa validation."
+                      : "Le chef d'agence reçoit l'intervention dans son espace (Planning Maintenance), la signe et la valide. L'intervention, le remplacement éventuel et la fiche sont enregistrés à sa validation."}
+                  </p>
+                ) : (
+                  <SignaturePad key={padKey} value={draft.signature} onChange={(signature) => set({ signature })} label={`Signature : ${SIGNATAIRE_LABELS[draft.signataireRole]}`} disabled={saving} bottomActions />
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-end gap-3">
                 {error && point ? <p className="text-sm text-muted-foreground">{error}</p> : null}
                 <Button type="button" onClick={submit} disabled={saving || Boolean(error)}>
                   {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ClipboardCheck className="mr-2 h-4 w-4" />}
-                  Enregistrer l'intervention
+                  {remoteValidation ? 'Envoyer pour validation' : "Enregistrer l'intervention"}
                 </Button>
               </div>
             </>

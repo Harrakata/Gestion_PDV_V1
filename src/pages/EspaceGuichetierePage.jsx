@@ -227,6 +227,7 @@ const EspaceGuichetierePage = () => {
     'cloture-caisse': useFeature('cloture-caisse'),
   };
   const offlineEnabled = useFeature('offline_mode');
+  const validationMobiEnabled = useFeature('validation-intervention-mobi');
   // Télémétrie santé synchro (best-effort) quand l'usage hors-ligne est actif.
   useSyncHealthHeartbeat(
     {
@@ -280,6 +281,7 @@ const EspaceGuichetierePage = () => {
       agenceNom: guichetiereInfo?.nomAgence,
       codePrepose: guichetiereDetails?.codePrepose,
       caisse: moduleFeatureEnabled['cloture-caisse'],
+      validation: validationMobiEnabled,
     },
   });
 

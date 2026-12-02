@@ -400,7 +400,7 @@ const MonPlanningGuichetierePage = () => {
           </div>
           <div className="flex items-center gap-0.5 rounded-lg border border-border bg-muted/40 p-0.5">
             <Button size="sm" variant={viewMode === 'month' ? 'default' : 'ghost'} className="h-7 px-3 text-xs" onClick={() => setViewMode('month')} disabled={isLoading}>Mois</Button>
-            <Button size="sm" variant={viewMode === 'week' ? 'default' : 'ghost'} className="h-7 px-3 text-xs" onClick={() => setViewMode('week')} disabled={isLoading}>Semaine</Button>
+            <Button size="sm" variant={viewMode === 'week' ? 'default' : 'ghost'} className="h-7 px-3 text-xs" onClick={() => setViewMode('week')} disabled={isLoading} aria-label="Semaine">Sem.</Button>
           </div>
         </div>
         <CardContent className="relative p-2 md:p-4">

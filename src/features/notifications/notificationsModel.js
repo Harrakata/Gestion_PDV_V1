@@ -15,6 +15,7 @@ import {
   CLOTURE_SETTING_KEY, CLOTURE_STATUTS, addDays, findRecidives, localDay, readClotureSettings, storedFactOf,
 } from '@/features/caisse/clotureCaisseModel';
 import { isForContext } from './messageAudience';
+import { VALIDATION_ROUTES, VALIDATION_STATUTS, VALIDATION_TABLE } from '@/features/validationIntervention/validationInterventionModel';
 
 // ── Mise en forme ────────────────────────────────────────────────────────────
 // Date ISO au format de la langue, ou null si vide.
@@ -148,6 +149,24 @@ const zonesUncoveredSource = {
   },
 };
 
+// ── Validation des interventions ─────────────────────────────────────────────
+// Même principe que les zones : pas d'écoute en temps réel (table absente tant que la migration
+// n'est pas faite), rien n'est lu tant que la fonctionnalité est désactivée (`ctx.validation`).
+// La notification push prévient tout de suite ; la cloche suit à son rythme habituel.
+const validationsSource = (role, scope) => ({
+  key: 'validation-intervention',
+  load: async (repository, ctx) => {
+    if (ctx.validation !== true) return [];
+    return alert(await repository.countRows(VALIDATION_TABLE, [['statut', VALIDATION_STATUTS.EN_ATTENTE], ['destinataire_role', role], scope(ctx)]), {
+      key: 'validation-intervention',
+      title: 'Interventions à valider',
+      description: 'Envoyées par les techniciens : à signer',
+      to: VALIDATION_ROUTES[role],
+      severity: 'amber',
+    });
+  },
+});
+
 /** Sources de la cloche, par espace, dans l'ordre d'affichage. */
 export const SPACE_SOURCES = {
   'espace-exploitation': [
@@ -257,6 +276,7 @@ export const SPACE_SOURCES = {
         ];
       },
     },
+    validationsSource('chef_agence', (ctx) => ['agence_nom', ctx.agenceNom]),
     messagesSource('chef_agence'),
     ticketsSource(
       (ctx) => [['agence_nom', ctx.agenceNom]],
@@ -314,6 +334,7 @@ export const SPACE_SOURCES = {
         });
       },
     },
+    validationsSource('guichetiere', (ctx) => ['destinataire_matricule', ctx.matricule]),
     messagesSource('guichetiere'),
   ],
 
@@ -339,6 +360,32 @@ export const SPACE_SOURCES = {
     refusedSource('interventions_maintenance', 'technicien_id', 'technicienId', {
       title: 'Intervention(s) refusée(s)', description: 'Hors zone agence — annulée(s)', to: '/espace-technicien',
     }),
+    {
+      key: 'validation-refusee',
+      load: async (repository, ctx) => {
+        if (ctx.validation !== true) return [];
+        return alert(await repository.countUnseenRefusals(VALIDATION_TABLE, ctx.technicienId), {
+          key: 'validation-refusee',
+          title: 'Intervention(s) refusée(s)',
+          description: "Refusée(s) à la validation : voir le motif",
+          to: VALIDATION_ROUTES.technicien,
+          severity: 'red',
+        });
+      },
+    },
+    {
+      key: 'validation-validee',
+      load: async (repository, ctx) => {
+        if (ctx.validation !== true) return [];
+        return alert(await repository.countUnseenValidations(VALIDATION_TABLE, ctx.technicienId), {
+          key: 'validation-validee',
+          title: 'Intervention(s) validée(s)',
+          description: "Signée(s) par l'agence : la fiche d'intervention est disponible",
+          to: VALIDATION_ROUTES.technicien,
+          severity: 'blue',
+        });
+      },
+    },
     messagesSource('technicien'),
     ticketsSource(
       (ctx) => [['assigne_a_id', ctx.technicienId != null ? String(ctx.technicienId) : '']],

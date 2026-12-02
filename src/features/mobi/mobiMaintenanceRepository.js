@@ -85,6 +85,18 @@ export function createMobiMaintenanceRepository(client) {
         return next;
       }));
     },
+    /** Interventions faites hors planning entre deux dates (AAAA-MM-JJ, incluses), éventuellement d'un technicien. */
+    async listUnplannedInterventions({ from, to, technicienId = null } = {}) {
+      const columns = 'id, type, point_vente_uid, code_point_vente, agence_nom, region, terminal_reference, code_panne, panne_libelle, commentaire, remplacement, nouveau_terminal_reference, technicien_id, technicien_nom, date_intervention, planning_id';
+      const read = (cols) => fetchAllSupabaseRows(client, MOBI_TABLES.INTERVENTIONS, cols, [['date_intervention', true], ['id', true]], 500, (query) => {
+        let next = query.is('planning_id', null).gte('date_intervention', from).lte('date_intervention', `${to}T23:59:59`);
+        if (technicienId != null) next = next.eq('technicien_id', String(technicienId));
+        return next;
+      });
+      // La fiche (fiche_url) n'existe qu'avec la validation des interventions.
+      const withFiche = await read(`${columns}, fiche_url`);
+      return check(withFiche.error ? await read(columns) : withFiche);
+    },
     /** Agences en cours (adresse : position sur la carte). */
     async listAgences() {
       return check(await client.from('agences').select('id, nom, codePDV, region, secteur, adresse').eq('is_current', true).order('nom', { ascending: true }));

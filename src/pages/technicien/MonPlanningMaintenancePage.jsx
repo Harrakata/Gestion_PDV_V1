@@ -750,7 +750,7 @@ const MonPlanningMaintenancePage = ({ technicien, view, hideTitle = false }) => 
           </div>
           <div className="flex items-center gap-0.5 rounded-lg border border-border bg-muted/40 p-0.5">
             <Button size="sm" variant={viewMode === 'month' ? 'default' : 'ghost'} className="h-7 px-2.5 text-xs sm:px-3" onClick={() => setViewMode('month')} disabled={isLoading}>Mois</Button>
-            <Button size="sm" variant={viewMode === 'week' ? 'default' : 'ghost'} className="h-7 px-2.5 text-xs sm:px-3" onClick={() => setViewMode('week')} disabled={isLoading}>Semaine</Button>
+            <Button size="sm" variant={viewMode === 'week' ? 'default' : 'ghost'} className="h-7 px-2.5 text-xs sm:px-3" onClick={() => setViewMode('week')} disabled={isLoading} aria-label="Semaine">Sem.</Button>
           </div>
         </div>
         <CardContent className="relative p-2 md:p-4">

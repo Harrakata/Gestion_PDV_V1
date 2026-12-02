@@ -1,5 +1,6 @@
 import { CheckCircle2, Smartphone, Wrench } from 'lucide-react';
 import { PLANNING_ETATS, PLANNING_STATUTS, localDate, planningEtat } from '@/features/mobi/mobiPlanningModel';
+import { extractMaintenancePlanningDateKey, getMaintenanceShiftFromDateTime } from '@/lib/maintenancePlanning';
 
 // Éléments du tableau de planning (PlanningBoard) pour les plannings MOBI et 20XX.
 
@@ -14,6 +15,9 @@ export const PLANNING_LEGEND = [
   { etat: 'realisee', label: 'Réalisée', dot: 'bg-success', pin: 'bg-success text-success-foreground' },
   { etat: 'annulee', label: 'Annulée', dot: 'bg-muted-foreground/60', pin: 'bg-muted-foreground text-background' },
 ];
+
+/** Intervention faite, en attente de la validation du chef d'agence ou de la guichetière. */
+export const PLANNING_LEGEND_A_VALIDER = { etat: 'a_valider', label: 'À valider', dot: 'bg-warning', pin: 'bg-warning text-warning-foreground' };
 
 /** Ligne de mobi_planning. */
 export const mobiPlanningItem = (row, today = localDate()) => {
@@ -37,6 +41,54 @@ export const mobiPlanningItem = (row, today = localDate()) => {
     raw: row,
   };
 };
+
+// ── Interventions réalisées hors planning ───────────────────────────────────
+// Le jour et le créneau sont ceux du passage du technicien (même règle que l'exécution du planning).
+const realisedAt = (value) => ({
+  date: extractMaintenancePlanningDateKey(value),
+  creneau: getMaintenanceShiftFromDateTime(value),
+});
+const doneIcon = <CheckCircle2 className="h-2.5 w-2.5" />;
+
+/** Intervention MOBI (mobi_interventions) faite sans planning. */
+export const mobiInterventionItem = (row) => ({
+  key: `mobi-int-${row.id}`,
+  ...realisedAt(row.date_intervention),
+  cible: 'mobi',
+  titre: `${row.code_point_vente} · ${row.agence_nom}`,
+  region: row.region,
+  agenceNom: row.agence_nom,
+  technicienId: String(row.technicien_id ?? ''),
+  technicienNom: row.technicien_nom,
+  pointVente: row.code_point_vente || '',
+  campagneId: null,
+  etat: PLANNING_ETATS.REALISEE,
+  recherche: [row.terminal_reference, row.panne_libelle, row.commentaire].filter(Boolean).join(' '),
+  editable: false,
+  icon: doneIcon,
+  raw: { ...row, horsPlanning: true },
+});
+
+/**
+ * Intervention 20XX (interventions_maintenance) faite sans planning.
+ * terminal : { reference, agence_id } ; agence : { nom, region } ; technicienNom : nom affiché.
+ */
+export const maintenanceInterventionItem = (intervention, { terminal = null, agence = null, technicienNom = '' } = {}) => ({
+  key: `20xx-int-${intervention.id}`,
+  ...realisedAt(intervention.date_intervention),
+  cible: '20xx',
+  titre: [agence?.nom, terminal?.reference].filter(Boolean).join(' · ') || 'Intervention 20XX',
+  region: agence?.region,
+  agenceNom: agence?.nom || '',
+  technicienId: String(intervention.technicien_id ?? ''),
+  technicienNom,
+  campagneId: null,
+  etat: PLANNING_ETATS.REALISEE,
+  recherche: [terminal?.reference, intervention.sous_ensemble].filter(Boolean).join(' '),
+  editable: false,
+  icon: doneIcon,
+  raw: { ...intervention, type: intervention.type_intervention, terminal_reference: terminal?.reference, horsPlanning: true },
+});
 
 /**
  * Ligne de planning_maintenance (20XX) déjà enrichie par buildMaintenancePlanningRows

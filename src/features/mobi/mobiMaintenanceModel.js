@@ -56,8 +56,9 @@ export const pointMatches = (point, query) => {
 /**
  * Erreurs d'une intervention avant envoi (null si complète).
  * draft : { type, point, codePanne, remplacer, nouveauTerminal, signataireRole, signataireNom, signature, signatureTechnicien }
+ * remote : validation à distance (le signataire signe depuis son espace, pas sur cet appareil).
  */
-export function interventionError(draft, { availableReferences = [] } = {}) {
+export function interventionError(draft, { availableReferences = [], remote = false } = {}) {
   if (!draft?.point) return 'Choisissez le point de vente.';
   if (!Object.values(INTERVENTION_TYPES).includes(draft.type)) return "Choisissez le type d'intervention.";
   if (draft.type === INTERVENTION_TYPES.CURATIVE && !text(draft.codePanne)) return 'Une intervention curative demande un code de panne.';
@@ -70,7 +71,7 @@ export function interventionError(draft, { availableReferences = [] } = {}) {
   if (!Object.values(SIGNATAIRES).includes(draft.signataireRole)) return 'Choisissez qui signe : chef d’agence ou guichetière.';
   if (!text(draft.signataireNom)) return 'Indiquez le nom du signataire.';
   if (!String(draft.signatureTechnicien || '').startsWith('data:image/')) return 'Signez l’intervention (technicien).';
-  if (!String(draft.signature || '').startsWith('data:image/')) return "Faites signer l'intervention.";
+  if (!remote && !String(draft.signature || '').startsWith('data:image/')) return "Faites signer l'intervention.";
   return null;
 }
 

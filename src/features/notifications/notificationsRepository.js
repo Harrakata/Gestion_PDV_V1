@@ -49,6 +49,22 @@ export const createNotificationsRepository = (client, { now = () => Date.now() }
       return data || [];
     },
 
+    /** Interventions refusées à la validation que le technicien n'a pas encore vues. */
+    async countUnseenRefusals(table, technicienId) {
+      if (isEmpty(technicienId)) return 0;
+      const { count } = await read(client.from(table).select('id', { count: 'exact', head: true })
+        .eq('technicien_id', String(technicienId)).eq('statut', 'refusee').is('refus_vu_le', null));
+      return count || 0;
+    },
+
+    /** Interventions validées que le technicien n'a pas encore vues. */
+    async countUnseenValidations(table, technicienId) {
+      if (isEmpty(technicienId)) return 0;
+      const { count } = await read(client.from(table).select('id', { count: 'exact', head: true })
+        .eq('technicien_id', String(technicienId)).eq('statut', 'validee').is('validation_vue_le', null));
+      return count || 0;
+    },
+
     /** Enregistrements refusés (hors zone, ou visage refusé par le chef d'agence) que l'intéressé n'a pas encore vus. */
     async countRefused(table, column, value) {
       if (isEmpty(value)) return 0;

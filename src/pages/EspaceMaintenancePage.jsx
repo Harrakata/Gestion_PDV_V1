@@ -48,6 +48,7 @@ const MaZonePanel = lazy(() => import('@/components/zones/MaZonePanel'));
 const InterventionMobiPanel = lazy(() => import('@/components/mobi/InterventionMobiPanel'));
 const CampagnesTechnicienPanel = lazy(() => import('@/components/campagnes/CampagnesTechnicienPanel'));
 const MonPlanningTechnicien = lazy(() => import('@/components/planning/MonPlanningTechnicien'));
+const MesDemandesValidation = lazy(() => import('@/components/validationIntervention/MesDemandesValidation'));
 const ABSENCE_ROLE_TECHNICIEN = 'technicien';
 // Noms courts de la barre d'onglets du téléphone.
 const TECHNICIEN_TAB_LABELS = { 'ma-zone': 'Zone', 'mon-planning': 'Planning', maintenance: '20XX', mobi: 'MOBI', campagnes: 'Campagnes', 'demandes-absence': 'Absences' };
@@ -204,10 +205,12 @@ const EspaceMaintenancePage = () => {
   // Déconnexion automatique après inactivité (durée : Paramètres > session).
   useSessionTimeout(null, () => handleLogout(), 'pmuTechnicienAuth', { enabled: isAuthenticated });
 
+  const validation20xxEnabled = useFeature('validation-intervention-20xx');
+  const validationMobiEnabled = useFeature('validation-intervention-mobi');
   const { notifications: technicienNotifications, totalCount: technicienNotifCount } = useSpaceNotifications({
     spaceKey: 'espace-technicien',
     enabled: isAuthenticated,
-    context: { technicienId: userData?.id },
+    context: { technicienId: userData?.id, validation: validation20xxEnabled || validationMobiEnabled },
   });
 
   // Acquitte les interventions refusées (hors zone) une fois le technicien dans son espace.
@@ -445,7 +448,11 @@ const EspaceMaintenancePage = () => {
         ) : currentSection === 'mobi' ? (
           <InterventionMobiPanel technicien={userData} />
         ) : currentSection === 'mon-planning' ? (
-          <MonPlanningTechnicien technicien={userData} />
+          <div className="space-y-6">
+            {/* Validation des interventions : suivi des demandes (validées, refusées, en attente) à l'arrivée. */}
+            {validation20xxEnabled || validationMobiEnabled ? <MesDemandesValidation technicien={userData} hideWhenEmpty /> : null}
+            <MonPlanningTechnicien technicien={userData} />
+          </div>
         ) : currentSection === 'campagnes' ? (
           <CampagnesTechnicienPanel technicien={userData} />
         ) : currentSection === 'demandes-absence' ? (

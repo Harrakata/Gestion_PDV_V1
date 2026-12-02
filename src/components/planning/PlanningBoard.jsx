@@ -151,7 +151,7 @@ const PlanningBoard = ({
         <div className="flex min-w-0 flex-[1_1_14rem] flex-wrap items-center gap-1.5 md:flex-auto lg:flex-nowrap">
           <div className="inline-flex shrink-0 items-center divide-x divide-border overflow-hidden rounded-lg border border-border">
             <Button type="button" size="sm" variant="ghost" className={segment(view === 'month')} onClick={() => setView('month')}>Mois</Button>
-            <Button type="button" size="sm" variant="ghost" className={segment(view === 'week')} onClick={() => setView('week')}>Semaine</Button>
+            <Button type="button" size="sm" variant="ghost" className={segment(view === 'week')} onClick={() => setView('week')} aria-label="Semaine">Sem.</Button>
           </div>
           <div className="flex min-w-0 flex-1 items-center gap-0.5 md:rounded-lg md:border md:border-border md:bg-muted/20 md:px-1 md:py-0.5">
             <Button aria-label="Période précédente" variant="ghost" size="icon" className="hidden h-7 w-7 shrink-0 md:inline-flex" onClick={() => shift(-1)}><ChevronLeft className="h-4 w-4" /></Button>

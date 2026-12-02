@@ -77,9 +77,26 @@ const loadSpaceUserProfilesSettings = async () => {
   return normalizeAppSpaceUserProfiles(data?.value);
 };
 
-const resolveCurrentAgenceName = async ({ agenceName, codePDV } = {}) => {
+/**
+ * Agence en cours du chef : { nom, codePDV }.
+ * L'agence en charge (nom choisi dans la fiche du chef) fait foi : son code PDV peut être resté
+ * l'ancien quand le code de l'agence a changé, et désigner alors une AUTRE agence. Le code ne sert
+ * qu'à suivre une agence renommée (nom de la fiche absent des agences en cours).
+ */
+const resolveCurrentAgence = async ({ agenceName, codePDV } = {}) => {
   const cleanCode = String(codePDV || '').trim();
   const cleanName = String(agenceName || '').trim();
+  const current = (agence) => ({ nom: agence.nom, codePDV: agence.codePDV ?? cleanCode });
+
+  if (cleanName) {
+    const { data: currentByName } = await publicSupabase
+      .from('agences')
+      .select('nom, codePDV')
+      .eq('nom', cleanName)
+      .eq('is_current', true)
+      .maybeSingle();
+    if (currentByName?.nom) return current(currentByName);
+  }
 
   if (cleanCode) {
     const { data } = await publicSupabase
@@ -88,18 +105,10 @@ const resolveCurrentAgenceName = async ({ agenceName, codePDV } = {}) => {
       .eq('codePDV', cleanCode)
       .eq('is_current', true)
       .maybeSingle();
-    if (data?.nom) return data.nom;
+    if (data?.nom) return current(data);
   }
 
-  if (!cleanName) return cleanName;
-
-  const { data: currentByName } = await publicSupabase
-    .from('agences')
-    .select('nom, codePDV')
-    .eq('nom', cleanName)
-    .eq('is_current', true)
-    .maybeSingle();
-  if (currentByName?.nom) return currentByName.nom;
+  if (!cleanName) return { nom: cleanName, codePDV: cleanCode };
 
   const { data: historicalRows } = await publicSupabase
     .from('agences')
@@ -107,16 +116,16 @@ const resolveCurrentAgenceName = async ({ agenceName, codePDV } = {}) => {
     .eq('nom', cleanName)
     .limit(1);
   const historicalCode = historicalRows?.[0]?.codePDV;
-  if (!historicalCode) return cleanName;
+  if (!historicalCode) return { nom: cleanName, codePDV: cleanCode };
 
   const { data: currentByCode } = await publicSupabase
     .from('agences')
-    .select('nom')
+    .select('nom, codePDV')
     .eq('codePDV', historicalCode)
     .eq('is_current', true)
     .maybeSingle();
 
-  return currentByCode?.nom || cleanName;
+  return currentByCode?.nom ? current(currentByCode) : { nom: cleanName, codePDV: cleanCode };
 };
 
 const LoginPageChef = ({ onLogin }) => {
@@ -475,6 +484,7 @@ const EspaceChefAgencePage = () => {
       chefId: chefDetails?.id || chefAgenceInfo?.id,
       agenceNom: chefAgenceInfo?.nomAgence,
       caisse: spaceFunctionalities['cloture-caisse'] === true,
+      validation: spaceFunctionalities['validation-intervention-20xx'] === true || spaceFunctionalities['validation-intervention-mobi'] === true,
     },
   });
 
@@ -511,18 +521,19 @@ const EspaceChefAgencePage = () => {
           
         if (!error && data) {
           let resolvedAgence = data.agenceEnCharge || chefAgenceInfo?.nomAgence;
+          let resolvedCode = data.codePDV;
           try {
-            resolvedAgence = await resolveCurrentAgenceName({
+            ({ nom: resolvedAgence, codePDV: resolvedCode } = await resolveCurrentAgence({
               agenceName: resolvedAgence,
               codePDV: data.codePDV,
-            });
+            }));
           } catch {}
-          const enrichedData = { ...data, agenceEnCharge: resolvedAgence };
+          const enrichedData = { ...data, agenceEnCharge: resolvedAgence, codePDV: resolvedCode };
           const enrichedInfo = {
             nomAgence: resolvedAgence || 'Agence non renseignée',
             nomChef: `${data.prenom} ${data.nom}`,
             matricule: data.matricule,
-            codePDV: data.codePDV,
+            codePDV: resolvedCode,
             id: data.id,
             photo_url: data.photo_url,
           };
@@ -591,20 +602,21 @@ const EspaceChefAgencePage = () => {
     setIsAuthenticated(status);
     if (status && chefData) {
       let resolvedAgence = chefData.agenceEnCharge;
+      let resolvedCode = chefData.codePDV;
       try {
-        resolvedAgence = await resolveCurrentAgenceName({
+        ({ nom: resolvedAgence, codePDV: resolvedCode } = await resolveCurrentAgence({
           agenceName: resolvedAgence,
           codePDV: chefData.codePDV,
-        });
+        }));
       } catch {}
-      const enrichedChefData = { ...chefData, agenceEnCharge: resolvedAgence };
+      const enrichedChefData = { ...chefData, agenceEnCharge: resolvedAgence, codePDV: resolvedCode };
       const authData = { 
         isAuthenticated: true, 
         chefInfo: { 
           nomAgence: resolvedAgence || 'Agence non renseignée',
           nomChef: `${chefData.prenom} ${chefData.nom}`, 
           matricule: chefData.matricule, 
-          codePDV: chefData.codePDV,
+          codePDV: resolvedCode,
           id: chefData.id,
           photo_url: chefData.photo_url
         } 
@@ -662,16 +674,17 @@ const EspaceChefAgencePage = () => {
           await supabase.auth.signOut();
           return;
         }
+        const resolved = await resolveCurrentAgence({
+          agenceName: chef.agenceEnCharge,
+          codePDV: chef.codePDV,
+        }).catch(() => ({ nom: chef.agenceEnCharge, codePDV: chef.codePDV }));
         const authData = {
           isAuthenticated: true,
           chefInfo: {
-            nomAgence: await resolveCurrentAgenceName({
-              agenceName: chef.agenceEnCharge,
-              codePDV: chef.codePDV,
-            }).catch(() => chef.agenceEnCharge),
+            nomAgence: resolved.nom,
             nomChef: `${chef.prenom} ${chef.nom}`,
             matricule: chef.matricule,
-            codePDV: chef.codePDV,
+            codePDV: resolved.codePDV,
             id: chef.id,
             photo_url: chef.photo_url,
           },
@@ -680,7 +693,7 @@ const EspaceChefAgencePage = () => {
         localStorage.setItem(APP_SPACE_USER_PROFILES_SETTINGS_KEY, JSON.stringify(profileSettings));
         setIsAuthenticated(true);
         setChefAgenceInfo(authData.chefInfo);
-        setChefDetails({ ...chef, agenceEnCharge: authData.chefInfo.nomAgence, appSpaceProfile: effectiveProfile });
+        setChefDetails({ ...chef, agenceEnCharge: authData.chefInfo.nomAgence, codePDV: authData.chefInfo.codePDV, appSpaceProfile: effectiveProfile });
         localStorage.setItem('pmuChefAuth', JSON.stringify(authData));
       } else {
         // Session orpheline (aucun chef lié) → on déconnecte

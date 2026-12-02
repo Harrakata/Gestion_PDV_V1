@@ -38,6 +38,8 @@ Le technicien voit ses interventions planifiées (en retard et 14 prochains jour
 | Stock défectueux | Terminaux défectueux, avec l'intervention qui les a retirés (date, point de vente, panne, technicien) |
 | Réparer | 1. Diagnostic (panne constatée, observations) → 2. actions réalisées (au moins une si réparé) → 3. résultat : *réparé* (retour au stock disponible) ou *hors service* (terminal désactivé). Historique des réparations |
 
+**Interventions faites hors planning** : tous les calendriers (Planification MOBI de chaque espace, Mon planning, Planning Maintenance) les affichent aussi, à l'état *Réalisée* (« Hors planning » dans le détail, avec la fiche si elle existe). Elles sont relues à un rythme espacé (`resources.blockedDevices`) et à chaque changement de période. Le Planning 20XX de l'Exploitation les affichait déjà.
+
 **Planning MOBI hors Exploitation** (même composant `PlanificationMobi`, en lecture) :
 - **Chef d'agence** : Point de Vente Mobi → sous-onglet « Planification » (activable : `points-vente-mobi.planification`), limité aux points de vente de son agence.
 - **Technicien** : Terminaux MOBI → sous-onglet « Mon planning Terminaux MOBI » (activable : `mobi.planning`), limité à ses interventions. Un clic sur une intervention à venir ouvre « Réaliser ».
@@ -80,5 +82,5 @@ Tests : `tests/unit/mobiMaintenance.test.js`, `tests/unit/mobiPlanning.test.js`,
 ## Limites connues
 
 - Pas de saisie hors-ligne de l'intervention MOBI.
-- La signature est faite sur l'appareil du technicien (pas de validation à distance par l'agence).
+- La signature est faite sur l'appareil du technicien, sauf avec la fonctionnalité « Validation des interventions MOBI » (validation à distance par le chef d'agence ou la guichetière, voir `docs/SPEC-VALIDATION-INTERVENTIONS.md`).
 - Pas encore de contrôle des écritures par rôle en base (comme le reste des tables Mobi).

@@ -29,6 +29,9 @@ const signInChef = async (page: Page) => {
   await page.getByLabel(/^Mot de passe/).first().fill('motdepasse-test');
   await page.locator('form button[type="submit"]').first().click();
   await expect(page.getByRole('navigation', { name: /^Menu · / })).toBeVisible();
+  // Connexion enregistrée sur l'appareil avant d'ouvrir Paiement Gros Gain (sinon la page demande de se connecter).
+  await page.waitForFunction(() => Boolean(localStorage.getItem('pmuChefAuth')));
+  await backend.settle();
   return backend;
 };
 

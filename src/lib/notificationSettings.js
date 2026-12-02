@@ -16,7 +16,8 @@ export const NOTIFICATION_TYPES = [
   { key: 'message',               label: "Messages de l'exploitation",   description: 'Messages ciblés envoyés aux guichetières / techniciens (y compris « à tous »).' },
   { key: 'ticket_assigne',        label: 'Assignation de ticket',        description: 'Prévenir le technicien quand un ticket / incident lui est assigné (avec le sous-ensemble à réparer).' },
   { key: 'intervention_assignee', label: "Planning d'intervention",      description: "Prévenir le technicien d'une intervention planifiée qui lui est assignée." },
-  { key: 'zone_affectation',      label: 'Affectation de zone',          description: "Prévenir le technicien quand une zone lui est confiée, ou qu'un remplacement lui est programmé." },
+  { key: 'validation_intervention', label: "Validation d'intervention", description: "Prévenir le chef d'agence ou la guichetière d'une intervention à signer (et des rappels du technicien), puis le technicien de la validation ou du refus." },
+  { key: 'zone_affectation',      label: 'Affectation de zone',         description: "Prévenir le technicien quand une zone lui est confiée, ou qu'un remplacement lui est programmé." },
   { key: 'rappel_pointage',       label: 'Rappel de pointage',           description: 'Rappeler à la guichetière de pointer selon son planning (déclenché côté serveur).' },
   { key: 'rappel_planning',       label: 'Rappel de planning',           description: 'Rappeler au technicien son intervention planifiée à venir (déclenché côté serveur).' },
 ];

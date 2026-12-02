@@ -67,3 +67,4 @@ add_operational_assistant.sql
 202612021200_campagnes.sql
 202612031200_campagnes_interventions.sql
 202612041200_pointage_visage.sql
+202612051200_validation_interventions.sql
