@@ -11,7 +11,11 @@
 //   2. Les secrets Twilio et la service_role ne vivent QUE côté serveur.
 //
 // Corps attendu (POST JSON) :
-//   { "demandeId": <number>, "event": "authorized" | "rejected" | "paid" }
+//   { "demandeId": <number>, "event": <étape> }
+//   Étapes : submitted, chef_validated, regional_validated, general_validated, authorized, rejected, paid.
+//   Paramètres → Notification SMS (app_settings/sms_parieur) : étape active ou non, texte du message
+//   avec variables {prenom} {nom} {montant} {code} {agence}. Sans réglage : seuls authorized,
+//   rejected et paid sont envoyés, avec les messages ci-dessous.
 //
 // Variables d'environnement requises :
 //   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY   (déjà fournies par Supabase)
@@ -33,7 +37,11 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const VALID_EVENTS = ["authorized", "rejected", "paid"] as const;
+const VALID_EVENTS = [
+  "submitted", "chef_validated", "regional_validated", "general_validated", "authorized", "rejected", "paid",
+] as const;
+// Actives sans réglage (comportement historique).
+const DEFAULT_ACTIVE: SmsEvent[] = ["authorized", "rejected", "paid"];
 type SmsEvent = (typeof VALID_EVENTS)[number];
 
 function jsonResponse(body: Record<string, unknown>, status = 200) {
@@ -80,6 +88,14 @@ function buildMessage(event: SmsEvent, demande: Record<string, any>, english: bo
 
   if (english) {
     switch (event) {
+      case "submitted":
+        return `${civilite}your win payout request of ${montant} (request ${code}) has been registered. It is being validated.`;
+      case "chef_validated":
+        return `${civilite}your win payout request ${code} has been approved by your branch. It continues its validation process.`;
+      case "regional_validated":
+        return `${civilite}your win payout request ${code} has been approved by the regional management.`;
+      case "general_validated":
+        return `${civilite}your win payout request ${code} has been approved by the general management.`;
       case "authorized":
         return (
           `${civilite}your win of ${montant} (request ${code}) is authorised. ` +
@@ -100,6 +116,14 @@ function buildMessage(event: SmsEvent, demande: Record<string, any>, english: bo
   }
 
   switch (event) {
+    case "submitted":
+      return `${civilite}votre demande de paiement de gain de ${montant} (demande ${code}) a bien été enregistrée. Elle est en cours de validation.`;
+    case "chef_validated":
+      return `${civilite}votre demande de paiement de gain ${code} a été validée par votre agence. Elle poursuit son circuit de validation.`;
+    case "regional_validated":
+      return `${civilite}votre demande de paiement de gain ${code} a été validée par la direction régionale.`;
+    case "general_validated":
+      return `${civilite}votre demande de paiement de gain ${code} a été validée par la direction générale.`;
     case "authorized":
       return (
         `${civilite}votre gain de ${montant} (demande ${code}) est autorisé. ` +
@@ -117,6 +141,22 @@ function buildMessage(event: SmsEvent, demande: Record<string, any>, english: bo
         `Veuillez vous rapprocher de votre agence pour plus d'informations.`
       );
   }
+}
+
+// Message personnalisé : variables {prenom} {nom} {montant} {code} {agence} remplacées.
+function renderTemplate(template: string, demande: Record<string, any>, english: boolean): string {
+  const values: Record<string, string> = {
+    prenom: demande.prenomGagnant ? String(demande.prenomGagnant).trim() : "",
+    nom: demande.nomGagnant ? String(demande.nomGagnant).trim() : "",
+    montant: formatAmount(demande.montantGain, english),
+    code: demande.codeDemande || "",
+    agence: demande.agencePaiementNom || (english ? "designated" : "désignée"),
+  };
+  return String(template)
+    .replace(/\{(\w+)\}/g, (match, key) => (key in values ? values[key] : match))
+    .replace(/^\s*,\s*/, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }
 
 async function sendTwilioSms(params: {
@@ -200,9 +240,16 @@ Deno.serve(async (req: Request) => {
     if (demandeErr) return jsonResponse({ error: demandeErr.message }, 400);
     if (!demande) return jsonResponse({ error: "Demande introuvable" }, 404);
 
-    const { data: languageRow } = await adminClient
-      .from("app_settings").select("value").eq("key", "app_language").maybeSingle();
-    const message = buildMessage(event, demande, languageRow?.value?.language === "en");
+    const { data: settingRows } = await adminClient
+      .from("app_settings").select("key, value").in("key", ["app_language", "sms_parieur"]);
+    const settingOf = (key: string) => (settingRows || []).find((row: any) => row.key === key)?.value;
+    const english = settingOf("app_language")?.language === "en";
+    // Étape active ? (Paramètres → Notification SMS ; sinon comportement historique.)
+    const step = settingOf("sms_parieur")?.etapes?.[event];
+    const active = typeof step?.actif === "boolean" ? step.actif : DEFAULT_ACTIVE.includes(event);
+    if (!active) return jsonResponse({ ok: false, skipped: true, reason: "disabled" });
+    const custom = typeof step?.message === "string" && step.message.trim() ? step.message : null;
+    const message = custom ? renderTemplate(custom, demande, english) : buildMessage(event, demande, english);
     const defaultCountryCode = Deno.env.get("SMS_DEFAULT_COUNTRY_CODE") || "+226";
     const toNumber = normalizePhone(demande.telephoneGagnant || "", defaultCountryCode);
 

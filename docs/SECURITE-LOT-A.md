@@ -39,6 +39,8 @@ Dans Profil et Fonctionnalité, un profil Exploitation peut être réglé sectio
 | Profil et Fonctionnalité · Structure organisationnelle | `org_structure` |
 | Profil et Fonctionnalité · Fonctionnalités et espaces | `functionalites_espaces`, `functionalites_espaces_onglets` |
 
+Depuis la séparation des menus, « Utilisateurs » (Profils et comptes, Profils types) et « Fonctionnalités » (Identité client, Structure organisationnelle, Fonctionnalités et espaces) partagent le droit `profils-exploitation` et ses sections, libellé « Utilisateurs et Fonctionnalités » dans l'éditeur de profil : la base contrôle les mêmes clés qu'avant, sans migration.
+
 Les sections de Profil et Fonctionnalité ne se désactivent pas pour tous (c'est là qu'on réactive les sous-onglets) : elles se règlent seulement par profil. Attention à ne pas retirer à tous les administrateurs l'écriture sur « Profils et comptes » : seul l'éditeur SQL permettrait alors de la rendre.
 
 ## Mettre en service

@@ -14,6 +14,9 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import ModelesSousEnsemblesPanel from '@/components/maintenance/ModelesSousEnsemblesPanel';
+import { useModelesTerminal } from '@/features/sousEnsembles/useTypesTerminal';
+import { typesTerminalConfigures } from '@/features/sousEnsembles/sousEnsemblesModel';
 import { useToast } from '@/components/ui/use-toast';
 import { buildRegionOptions, fetchRegions, normalizeRegionText } from '@/lib/regions';
 import { fetchSecteurs, buildSecteurOptions } from '@/lib/secteurs';
@@ -307,6 +310,7 @@ const ConfigurationTab = ({
   lockedAgenceName = '',
   showTerminalConfiguration = true,
   showEquipmentManagement = true,
+  showModeles = false,
   readOnlyMessage = '',
 }) => {
   const { toast } = useToast();
@@ -339,6 +343,12 @@ const ConfigurationTab = ({
   const [showAllStockRows, setShowAllStockRows] = useState(false);
   const [historyTerminalReference, setHistoryTerminalReference] = useState(null);
   const [formData, setFormData] = useState(DEFAULT_FORM_DATA);
+  // Types de terminal : ceux des modèles configurés (+ type en cours / types présents au parc).
+  const modelesTerminal = useModelesTerminal();
+  const typeTerminalOptions = useMemo(
+    () => typesTerminalConfigures(modelesTerminal, formData.type).map((type) => ({ value: type, label: type })),
+    [modelesTerminal, formData.type],
+  );
   const [showValidationErrors, setShowValidationErrors] = useState(false);
   const [configurationMode, setConfigurationMode] = useState('manual');
   const [selectedAssembledTerminalId, setSelectedAssembledTerminalId] = useState('');
@@ -664,6 +674,10 @@ const ConfigurationTab = ({
   const regionSource = regions.length > 0 ? regions : derivedRegionsFromAgences;
 
   const regionOptions = useMemo(() => buildRegionOptions(regionSource), [regionSource]);
+  const parkTypeOptions = useMemo(
+    () => typesTerminalConfigures(modelesTerminal, ...terminaux.map((terminal) => terminal.type_terminal)).map((type) => ({ value: type, label: type })),
+    [modelesTerminal, terminaux],
+  );
   const parkRegionOptions = useMemo(
     () => buildRegionOptions(regionSource, { includeAllLabel: 'Régions' }),
     [regionSource]
@@ -1752,10 +1766,7 @@ const ConfigurationTab = ({
 
             <FormField inline label="Type de terminal" required error={formErrors.type}>
               <Combobox
-                options={[
-                  { value: '2020', label: '2020' },
-                  { value: '2031', label: '2031' },
-                ]}
+                options={typeTerminalOptions}
                 value={formData.type}
                 onSelect={(value) => setFormData((previousState) => ({ ...previousState, type: value }))}
                 placeholder="Type"
@@ -2304,8 +2315,7 @@ const ConfigurationTab = ({
                 multi
                 options={[
                   { value: ALL_FILTER_VALUE, label: 'Types' },
-                  { value: '2020', label: '2020' },
-                  { value: '2031', label: '2031' },
+                  ...parkTypeOptions,
                 ]}
                 value={parkFilters.type}
                 onSelect={(arr) =>
@@ -2497,7 +2507,7 @@ const ConfigurationTab = ({
             </FormField>
             <FormField label="Type de terminal" required error={formErrors.type}>
               <Combobox
-                options={[{ value: '2020', label: '2020' }, { value: '2031', label: '2031' }]}
+                options={typeTerminalOptions}
                 value={formData.type}
                 onSelect={(value) => setFormData((s) => ({ ...s, type: value }))}
                 placeholder="Type"
@@ -2599,39 +2609,29 @@ const ConfigurationTab = ({
     />
   );
 
-  if (!showEquipmentManagement) {
-    if (!showTerminalConfiguration) return null;
-    return (
-      <>
-        {configurationContent}
-        {editDialog}
-        {historyDialog}
-      </>
-    );
-  }
-
-  if (!showTerminalConfiguration) {
-    return <EquipmentManager canManage={canManage} readOnlyMessage={readOnlyMessage} />;
-  }
+  // Sous-onglets affichés : configuration des terminaux, gestion des sous-ensembles (stock),
+  // modèles et catalogue des sous-ensembles.
+  const sections = [
+    showTerminalConfiguration && { value: 'terminaux', label: 'Configuration Terminaux', content: configurationContent },
+    showEquipmentManagement && { value: 'equipements', label: 'Gestion de sous-ensembles', content: <EquipmentManager canManage={canManage} readOnlyMessage={readOnlyMessage} /> },
+    showModeles && { value: 'modeles', label: 'Modèles et sous-ensembles', content: <ModelesSousEnsemblesPanel canWrite={canManage} /> },
+  ].filter(Boolean);
+  if (!sections.length) return null;
 
   return (
     <>
       <div className="space-y-6">
-        <Tabs defaultValue="terminaux" className="space-y-4">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="terminaux">Configuration Terminaux</TabsTrigger>
-            <TabsTrigger value="equipements">Gestion de sous-ensembles</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="terminaux">{configurationContent}</TabsContent>
-
-          <TabsContent value="equipements">
-            <EquipmentManager canManage={canManage} readOnlyMessage={readOnlyMessage} />
-          </TabsContent>
-        </Tabs>
+        {sections.length === 1 ? sections[0].content : (
+          <Tabs defaultValue={sections[0].value} className="space-y-4">
+            <TabsList className="grid w-full" style={{ gridTemplateColumns: `repeat(${sections.length}, minmax(0, 1fr))` }}>
+              {sections.map((section) => <TabsTrigger key={section.value} value={section.value}>{section.label}</TabsTrigger>)}
+            </TabsList>
+            {sections.map((section) => <TabsContent key={section.value} value={section.value}>{section.content}</TabsContent>)}
+          </Tabs>
+        )}
       </div>
-      {editDialog}
-      {historyDialog}
+      {showTerminalConfiguration ? editDialog : null}
+      {showTerminalConfiguration ? historyDialog : null}
     </>
   );
 };

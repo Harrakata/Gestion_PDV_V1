@@ -2,12 +2,12 @@
 
 Une zone regroupe des agences (avec leurs terminaux) et/ou des points de vente Mobi. Elle est confiée à un technicien sur des périodes : un **titulaire**, et au besoin un **remplaçant** ponctuel (congé, absence) qui prend la main pendant sa période. Les périodes se programment à l'avance et se changent à tout moment. L'Exploitation suit l'état des maintenances par zone et relance le technicien ; les agences voient leur technicien et le contactent ; le technicien a un tableau de bord de sa zone.
 
-Fonctionnalité `zones-techniciens`, **désactivée par défaut** (Profil et Fonctionnalité).
+Fonctionnalité `zones-techniciens`, **désactivée par défaut** (Fonctionnalités).
 
 ## Mise en service chez un client
 
 1. Exécuter `supabase/migrations/202611301200_zones_techniciens.sql`, **après** le lot A (`202611261200_securite_lot_a.sql`) et les tickets (`add_tickets_incidents.sql`, `add_tickets_intervention_link.sql`). Résultat attendu : `Zones techniciens installées, écritures contrôlées par le lot A`.
-2. Activer « Zones techniciens » dans Espace Exploitation → Profil et Fonctionnalité. L'onglet « Ma zone » (technicien) et le menu Exploitation « Zones techniciens » (groupe Suivi et maintenance Terminaux) s'activent avec elle.
+2. Activer « Zones techniciens » dans Espace Exploitation → Fonctionnalités. L'onglet « Ma zone » (technicien) et le menu Exploitation « Zones techniciens » (groupe Suivi et maintenance Terminaux) s'activent avec elle.
 3. Régler au besoin le droit « Zones techniciens » des profils Exploitation (non réglé, il reprend le plus haut droit des menus de son groupe, comme Maintenance Terminaux). Créer les zones (Zones techniciens → Nouvelle zone), puis confier chacune à un technicien.
 
 Le contrôle des zones est un déclencheur à part (`aa_app_security_zones`) : relancer le lot A ne l'annule pas. Sans lot A, les tables sont créées sans contrôle ; installer le lot A puis relancer cette migration.

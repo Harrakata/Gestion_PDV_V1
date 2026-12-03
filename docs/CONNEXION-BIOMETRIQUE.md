@@ -13,7 +13,7 @@ C'est une **clé d'accès** (WebAuthn / passkey) gérée par Supabase Auth :
 ## Mise en service (par client)
 
 1. **Supabase** (projet du client) : activer les clés d'accès dans Authentication (*Passkeys* / *WebAuthn*), puis vérifier que l'identifiant de l'application (*RP ID*) est bien le **domaine du déploiement** (ex. `gpdv.client.com`) et que l'origine `https://…` est autorisée. Une clé créée sur un domaine ne fonctionne pas sur un autre : changer de domaine oblige chacun à réactiver la méthode.
-2. **Application** : Espace Exploitation → Profil et Fonctionnalité → activer « Connexion par empreinte ou visage ». La fonctionnalité est désactivée par défaut. Elle peut aussi être coupée au déploiement : `VITE_FEATURES_DISABLED=connexion-biometrique`.
+2. **Application** : Espace Exploitation → Fonctionnalités → activer « Connexion par empreinte ou visage ». La fonctionnalité est désactivée par défaut. Elle peut aussi être coupée au déploiement : `VITE_FEATURES_DISABLED=connexion-biometrique`.
 3. Chaque utilisateur l'active ensuite lui-même, sur son téléphone : **Profil → Sécurité → interrupteur « Connexion par empreinte ou visage »**.
 
 ## Côté utilisateur

@@ -1,30 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { describeError } from '@/lib/errors';
-import { AnimatePresence, motion } from 'framer-motion';
+import { describeError, reportError } from '@/lib/errors';
+import { motion } from 'framer-motion';
 import { usePageState } from '@/hooks/usePageState';
 import {
-  addMonths,
-  addWeeks,
-  eachDayOfInterval,
   endOfMonth,
   endOfWeek,
   format,
-  getDay,
-  isSameDay,
-  isSameMonth,
   parseISO,
   startOfMonth,
   startOfWeek,
-  subMonths,
-  subWeeks,
 } from 'date-fns';
-import { fr } from 'date-fns/locale';
 import {
   AlertTriangle,
   CalendarDays,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   ChevronDown,
   ChevronUp,
   Edit3,
@@ -33,7 +21,12 @@ import {
   Package,
   Wrench,
 } from 'lucide-react';
-import MobilePlanningCalendar from '@/components/planning/MobilePlanningCalendar';
+import PlanningBoard from '@/components/planning/PlanningBoard';
+import { PLANNING_LEGEND, maintenanceInterventionItem, maintenancePlanningItem } from '@/components/planning/planningItems';
+import MobileDetailsList from '@/components/ui/mobile-details-list';
+import { createTechnicienPlanningRepository } from '@/features/planning/technicienPlanningRepository';
+import { EMPTY_BOARD_FILTERS } from '@/lib/planningBoard';
+import { buildMaintenancePlanningRows } from '@/lib/maintenancePlanning';
 import PhotoGallery from '@/components/photos/PhotoGallery';
 import { useInterventionPhotos } from '@/hooks/useInterventionPhotos';
 import { useIsPhone } from '@/hooks/useIsPhone';
@@ -75,7 +68,6 @@ import {
   getMaintenancePlanningRequestTypeLabel,
 } from '@/lib/maintenancePlanningRequests';
 import { translateHtml } from '@/i18n/translate';
-import { WEEKDAYS_SHORT } from '@/i18n/language';
 
 const defaultRequestForm = {
   type_demande: MAINTENANCE_REQUEST_TYPES.UNAVAILABILITY,
@@ -141,74 +133,12 @@ const MonPlanningMaintenancePage = ({ technicien, view, hideTitle = false }) => 
   const [defectueuxPannes, setDefectueuxPannes] = useState([]);
   const [defectueuxProcedures, setDefectueuxProcedures] = useState([]);
 
-  const monthStart = useMemo(() => startOfMonth(currentMonth), [currentMonth]);
-  const monthEnd = useMemo(() => endOfMonth(currentMonth), [currentMonth]);
+  // Période lue : le mois affiché ; en vue semaine, la semaine entière (elle peut chevaucher deux mois).
+  const monthStart = useMemo(() => (viewMode === 'week' ? startOfWeek(currentMonth, { weekStartsOn: 1 }) : startOfMonth(currentMonth)), [currentMonth, viewMode]);
+  const monthEnd = useMemo(() => (viewMode === 'week' ? endOfWeek(currentMonth, { weekStartsOn: 1 }) : endOfMonth(currentMonth)), [currentMonth, viewMode]);
   const todayDate = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
 
-  const days = useMemo(() => {
-    const start = viewMode === 'month' ? monthStart : startOfWeek(currentMonth, { weekStartsOn: 1 });
-    const end = viewMode === 'month' ? monthEnd : endOfWeek(currentMonth, { weekStartsOn: 1 });
-    return eachDayOfInterval({ start, end });
-  }, [currentMonth, viewMode, monthStart, monthEnd]);
-
-  // Jour affiché par le calendrier compact ; le sélecteur de date le pilote aussi.
-  const [focusedDay, setFocusedDay] = useState(null);
-  const pickerDate = (focusedDay && days.find((day) => isSameDay(day, focusedDay))) || currentMonth;
-  const goToDate = (value) => {
-    if (!value) return;
-    const date = parseISO(value);
-    setFocusedDay(date);
-    setCurrentMonth(date);
-  };
   const isPhone = useIsPhone();
-  const getMobileItems = (day) => {
-    const dateStr = format(day, 'yyyy-MM-dd');
-    const planned = (planningByDate[dateStr] || []).map((entry) => {
-      const linkedRequest = requestByPlanningId[String(entry.id)];
-      const isPast = isPastPlanningDate(entry.date_planification);
-      const isPending = linkedRequest?.statut === MAINTENANCE_REQUEST_STATUSES.PENDING_CHEF
-        || linkedRequest?.statut === MAINTENANCE_REQUEST_STATUSES.PENDING_EXPLOITATION;
-      return {
-        key: `plan-${entry.id}`,
-        title: entry.agence_nom || 'Agence',
-        subtitle: getMaintenancePlanningShiftLabel(entry.creneau),
-        badge: <Wrench className="h-3 w-3" />,
-        badgeClass: isPast ? 'bg-muted text-muted-foreground' : undefined,
-        dot: linkedRequest ? 'bg-warning' : isPast ? 'bg-muted-foreground' : 'bg-primary',
-        alert: linkedRequest ? 'Demande' : undefined,
-        onClick: isPending || isPast ? undefined : () => openRequestDialog(entry),
-      };
-    });
-    const performed = (performedByDate[dateStr] || []).map((group) => {
-      const realized = group.interventions.filter((i) => i.geo_refused !== true).length;
-      const refused = group.interventions.length - realized;
-      return {
-        key: `fait-${group.agenceNom}`,
-        title: group.agenceNom,
-        subtitle: `${realized} réalisée(s)${refused ? ` · ${refused} refusée(s)` : ''}`,
-        badge: <CheckCircle2 className="h-3 w-3" />,
-        badgeClass: realized ? 'bg-success text-success-foreground' : 'bg-destructive text-destructive-foreground',
-        dot: realized ? 'bg-success' : 'bg-destructive',
-        onClick: () => setSelectedGroup(group),
-      };
-    });
-    return [...planned, ...performed];
-  };
-
-  const colStartClasses = useMemo(() => {
-    const firstDayOfWeek = getDay(monthStart);
-    const adjustedFirstDayOfWeek = firstDayOfWeek === 0 ? 6 : firstDayOfWeek - 1;
-    const classes = [
-      'col-start-1',
-      'col-start-2',
-      'col-start-3',
-      'col-start-4',
-      'col-start-5',
-      'col-start-6',
-      'col-start-7',
-    ];
-    return classes[adjustedFirstDayOfWeek];
-  }, [monthStart]);
 
   const loadPlanning = useCallback(async () => {
     if (!technicien?.id) return;
@@ -270,7 +200,7 @@ const MonPlanningMaintenancePage = ({ technicien, view, hideTitle = false }) => 
       setAssignedDefectueux(defData || []);
     }
 
-    // Interventions effectuées par le technicien ce mois (statut Validée / Refusée)
+    // Interventions effectuées par le technicien sur la période affichée (statut Validée / Refusée)
     try {
       // On récupère toutes les interventions du technicien puis on filtre par mois
       // côté client sur une DATE EFFECTIVE (date_fin, sinon date_intervention, sinon created_at),
@@ -306,6 +236,8 @@ const MonPlanningMaintenancePage = ({ technicien, view, hideTitle = false }) => 
         const term = termMap[i.terminal_id];
         return {
           ...i,
+          technicien_id: String(technicien.id),
+          agenceId: term?.agence_id ?? null,
           terminalRef: term?.reference || '—',
           agenceNom: (term && agMap[term.agence_id]) || 'Agence',
           effectiveDate: effectiveDate(i),
@@ -321,18 +253,6 @@ const MonPlanningMaintenancePage = ({ technicien, view, hideTitle = false }) => 
   useEffect(() => {
     loadPlanning();
   }, [loadPlanning]);
-
-  const planningByDate = useMemo(
-    () =>
-      planningEntries.reduce((accumulator, entry) => {
-        if (!accumulator[entry.date_planification]) {
-          accumulator[entry.date_planification] = [];
-        }
-        accumulator[entry.date_planification].push(entry);
-        return accumulator;
-      }, {}),
-    [planningEntries]
-  );
 
   // Interventions réalisées regroupées par jour PUIS par agence (clé = date locale)
   const performedByDate = useMemo(() => {
@@ -387,6 +307,104 @@ const MonPlanningMaintenancePage = ({ technicien, view, hideTitle = false }) => 
     (dateValue) => Boolean(dateValue) && String(dateValue) < todayDate,
     [todayDate]
   );
+
+  // ── Calendrier (PlanningBoard, comme la Planification MOBI) ──
+  const [boardFilters, setBoardFilters] = useState(EMPTY_BOARD_FILTERS);
+  const [boardSearch, setBoardSearch] = useState('');
+  const [boardAgences, setBoardAgences] = useState([]);
+  useEffect(() => {
+    let active = true;
+    createTechnicienPlanningRepository(supabase).reference()
+      .then((ref) => { if (active) setBoardAgences(ref.agences || []); })
+      .catch((error) => reportError(error, { where: 'MonPlanningMaintenancePage.reference' }));
+    return () => { active = false; };
+  }, []);
+  // Créneaux planifiés (état d'exécution : règle de la Planification 20XX) puis interventions faites hors planning.
+  const boardItems = useMemo(() => {
+    const done = performedInterventions.filter((intervention) => intervention.geo_refused !== true);
+    const terminauxById = Object.fromEntries(done.map((intervention) => [String(intervention.terminal_id), { agence_id: intervention.agenceId }]));
+    const rows = buildMaintenancePlanningRows({ planningEntries, terminauxById, interventions: done });
+    const matched = new Set(rows.flatMap((row) => (row.matchedInterventions || []).map((intervention) => String(intervention.id))));
+    const agenceOf = (nom) => boardAgences.find((agence) => agence.nom === nom) || { nom };
+    const planned = rows.map((row) => {
+      const item = maintenancePlanningItem(row, todayDate);
+      const request = requestByPlanningId[String(row.id)];
+      const pending = request?.statut === MAINTENANCE_REQUEST_STATUSES.PENDING_CHEF || request?.statut === MAINTENANCE_REQUEST_STATUSES.PENDING_EXPLOITATION;
+      return {
+        ...item,
+        editable: item.etat === 'realisee' || (!pending && !isPastPlanningDate(row.date_planification)),
+      };
+    });
+    const horsPlanning = done
+      .filter((intervention) => !matched.has(String(intervention.id)))
+      .map((intervention) => ({
+        ...maintenanceInterventionItem({ ...intervention, date_intervention: intervention.date_intervention || intervention.effectiveDate }, {
+          terminal: { reference: intervention.terminalRef },
+          agence: agenceOf(intervention.agenceNom),
+          technicienNom: [technicien?.prenom, technicien?.nom].filter(Boolean).join(' '),
+        }),
+        editable: true,
+      }));
+    return [...planned, ...horsPlanning];
+  }, [planningEntries, performedInterventions, requestByPlanningId, boardAgences, todayDate, isPastPlanningDate, technicien?.prenom, technicien?.nom]);
+  // Clic : intervention réalisée → détail des interventions de l'agence ce jour ; créneau à venir → demande de modification.
+  const openBoardItem = (item) => {
+    if (item.etat === 'realisee') {
+      const group = (performedByDate[item.date] || []).find((entry) => entry.agenceNom === item.agenceNom);
+      if (group) setSelectedGroup(group);
+      return;
+    }
+    openRequestDialog(item.raw);
+  };
+  const boardListView = (visibleItems) => {
+    const sorted = [...visibleItems].sort((a, b) => a.date.localeCompare(b.date) || String(a.creneau).localeCompare(String(b.creneau)));
+    const etatOf = (item) => PLANNING_LEGEND.find((entry) => entry.etat === item.etat) || PLANNING_LEGEND[0];
+    const tone = { a_venir: 'info', aujourdhui: 'info', en_retard: 'destructive', realisee: 'success', annulee: 'neutral' };
+    if (!sorted.length) return <p className="py-6 text-center text-sm text-muted-foreground">Aucune intervention sur cette période</p>;
+    return isPhone ? (
+      <MobileDetailsList
+        data-planning-20xx-technicien
+        items={sorted}
+        getKey={(item) => item.key}
+        title={(item) => <span>{formatDisplayDate(item.date)} · <span translate="no">{item.agenceNom}</span></span>}
+        status={(item) => ({ label: etatOf(item).label, tone: tone[item.etat] || 'neutral' })}
+        date={(item) => getMaintenancePlanningShiftLabel(item.creneau)}
+        details={(item) => [
+          ['Région', item.region || null],
+          ['Terminal', item.raw?.terminal_reference ? <span key="t" translate="no">{item.raw.terminal_reference}</span> : null],
+          ['Notes', item.raw?.notes || null],
+          item.editable ? ['Actions', <Button key="o" type="button" size="sm" variant="outline" onClick={() => openBoardItem(item)}>{item.etat === 'realisee' ? 'Voir' : 'Demander une modification'}</Button>] : null,
+        ].filter(Boolean)}
+      />
+    ) : (
+      <Table className="responsive-cards">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Date</TableHead>
+            <TableHead>Agence</TableHead>
+            <TableHead>Suivi</TableHead>
+            <TableHead>État</TableHead>
+            <TableHead className="text-right">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {sorted.map((item) => (
+            <TableRow key={item.key} data-planning-20xx={item.agenceNom}>
+              <TableCell data-label="Date">{formatDisplayDate(item.date)}<span className="block text-xs text-muted-foreground">{getMaintenancePlanningShiftLabel(item.creneau)}</span></TableCell>
+              <TableCell data-label="Agence"><span translate="no">{item.agenceNom}</span>{item.raw?.terminal_reference ? <span className="block text-xs text-muted-foreground" translate="no">{item.raw.terminal_reference}</span> : null}</TableCell>
+              <TableCell data-label="Suivi" className="text-muted-foreground">{item.raw?.horsPlanning ? 'Hors planning' : item.raw?.executionMeta?.label || '—'}</TableCell>
+              <TableCell data-label="État"><StatusBadge tone={tone[item.etat] || 'neutral'}>{etatOf(item).label}</StatusBadge></TableCell>
+              <TableCell data-label="" className="text-right">
+                {item.editable ? (
+                  <Button type="button" size="sm" variant="ghost" onClick={() => openBoardItem(item)}>{item.etat === 'realisee' ? 'Voir' : 'Demander une modification'}</Button>
+                ) : null}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    );
+  };
 
   const openRequestDialog = (planningEntry) => {
     if (isPastPlanningDate(planningEntry?.date_planification)) {
@@ -710,188 +728,47 @@ const MonPlanningMaintenancePage = ({ technicien, view, hideTitle = false }) => 
 
       <Card variant="accent">
         <CardHeader className="relative px-3 pb-0 pt-3 sm:px-6 sm:pt-6">
-          <CardTitle className="flex items-center gap-2 text-base font-semibold text-primary sm:text-xl">
-            <CalendarDays className="h-4 w-4 sm:h-5 sm:w-5" />
-            Calendrier de maintenance
+          <CardTitle className="flex items-center gap-2 text-primary">
+            <CalendarDays className="h-5 w-5 shrink-0" />
+            Planification des interventions 20XX
           </CardTitle>
           <CardDescription className="hidden sm:block">
             Naviguez par mois ou par semaine. Cliquez sur une intervention planifiée pour envoyer une demande de modification.
           </CardDescription>
         </CardHeader>
-        {/* Barre de contrôle unifiée */}
-        <div className="relative flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
-          <div className="flex items-center gap-1 sm:gap-1.5">
-            <Button aria-label={viewMode === 'month' ? 'Mois précédent' : 'Semaine précédente'}
-              variant="ghost" size="icon" className="hidden h-8 w-8 md:inline-flex"
-              onClick={() => setCurrentMonth((prev) => viewMode === 'month' ? subMonths(prev, 1) : subWeeks(prev, 1))}
-              disabled={isLoading}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <span className="hidden min-w-[120px] text-center text-sm font-semibold capitalize text-foreground whitespace-nowrap md:inline">
-              {format(currentMonth, viewMode === 'month' ? 'MMMM yyyy' : "'Sem.' dd MMM", { locale: fr })}
-            </span>
-            <Button aria-label={viewMode === 'month' ? 'Mois suivant' : 'Semaine suivante'}
-              variant="ghost" size="icon" className="hidden h-8 w-8 md:inline-flex"
-              onClick={() => setCurrentMonth((prev) => viewMode === 'month' ? addMonths(prev, 1) : addWeeks(prev, 1))}
-              disabled={isLoading}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-            <input
-              type="date"
-              disabled={isLoading}
-              value={format(pickerDate, 'yyyy-MM-dd')}
-              onChange={(e) => goToDate(e.target.value)}
-              className="h-7 rounded-md border border-input bg-card px-2 text-xs text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-              title="Aller à une date"
-              aria-label="Aller à une date"
-            />
-          </div>
-          <div className="flex items-center gap-0.5 rounded-lg border border-border bg-muted/40 p-0.5">
-            <Button size="sm" variant={viewMode === 'month' ? 'default' : 'ghost'} className="h-7 px-2.5 text-xs sm:px-3" onClick={() => setViewMode('month')} disabled={isLoading}>Mois</Button>
-            <Button size="sm" variant={viewMode === 'week' ? 'default' : 'ghost'} className="h-7 px-2.5 text-xs sm:px-3" onClick={() => setViewMode('week')} disabled={isLoading} aria-label="Semaine">Sem.</Button>
-          </div>
-        </div>
-        <CardContent className="relative p-2 md:p-4">
-          {isLoading && !isPhone && planningEntries.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">Chargement du planning...</p>
-          ) : isPhone ? (
-            <MobilePlanningCalendar
-              days={days}
-              getItems={getMobileItems}
-              selectedDate={focusedDay}
-              onSelectDate={setFocusedDay}
-              periodLabel={format(currentMonth, viewMode === 'month' ? 'MMMM yyyy' : "'Semaine du' dd MMMM", { locale: fr })}
-              onPrev={() => setCurrentMonth((prev) => viewMode === 'month' ? subMonths(prev, 1) : subWeeks(prev, 1))}
-              onNext={() => setCurrentMonth((prev) => viewMode === 'month' ? addMonths(prev, 1) : addWeeks(prev, 1))}
-              emptyLabel={isLoading ? 'Chargement du planning…' : 'Aucune intervention ce jour.'}
-              itemNoun="intervention"
-            />
-          ) : (
-            <div className="planning-calendar overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-              {/* En-tête jours */}
-              <div className="grid grid-cols-7 bg-muted/60">
-                {(viewMode === 'week'
-                  ? days.map((d) => format(d, 'EEE', { locale: fr }))
-                  : WEEKDAYS_SHORT
-                ).map((dayName, i) => (
-                  <div key={i} className="py-2 text-center text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                    {dayName}
-                  </div>
-                ))}
-              </div>
-              {/* Grille unifiée mois + semaine */}
-              <div className="grid grid-cols-7 divide-x divide-y divide-border">
-                {days.map((day, dayIdx) => {
-                  const dateStr = format(day, 'yyyy-MM-dd');
-                  const dayPlanning = planningByDate[dateStr] || [];
-                  const isCurrentMonthDay = viewMode === 'month' ? isSameMonth(day, currentMonth) : true;
-                  const isToday = isSameDay(day, new Date());
-                  const isWeekend = [0, 6].includes(getDay(day));
-                  const requestCount = dayPlanning.reduce((count, entry) => {
-                    const linkedRequest = requestByPlanningId[String(entry.id)];
-                    return linkedRequest ? count + 1 : count;
-                  }, 0);
-
-                  return (
-                    <div
-                      key={dateStr}
-                      className={`group flex min-h-[90px] flex-col
-                        ${viewMode === 'month' && dayIdx === 0 ? colStartClasses : ''}
-                        ${!isCurrentMonthDay ? 'bg-muted/10' : isWeekend ? 'bg-muted/50' : 'bg-card'}
-                      `}
-                    >
-                      {/* Header compact */}
-                      <div className={`flex items-center justify-between px-1.5 py-1 ${isToday ? 'bg-primary text-primary-foreground' : isWeekend && isCurrentMonthDay ? 'bg-muted/20' : ''}`}>
-                        <time dateTime={dateStr} className={`text-xs font-bold ${isToday ? 'text-primary-foreground' : !isCurrentMonthDay ? 'text-muted-foreground/30' : 'text-foreground'}`}>
-                          {format(day, 'd')}
-                        </time>
-                        {requestCount > 0 && (
-                          <span className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-bold ${isToday ? 'bg-card text-primary' : 'bg-warning-muted text-warning-muted-foreground'}`}>
-                            {requestCount}
-                          </span>
-                        )}
-                      </div>
-                      {/* Corps compact */}
-                      <div className="flex-1 space-y-0.5 px-1.5 py-1">
-                        <AnimatePresence>
-                          {dayPlanning.map((entry) => {
-                            const linkedRequest = requestByPlanningId[String(entry.id)];
-                            const isPast = isPastPlanningDate(entry.date_planification);
-                            const isPending =
-                              linkedRequest?.statut === MAINTENANCE_REQUEST_STATUSES.PENDING_CHEF ||
-                              linkedRequest?.statut === MAINTENANCE_REQUEST_STATUSES.PENDING_EXPLOITATION;
-
-                            return (
-                              <motion.div
-                                key={entry.id}
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                exit={{ opacity: 0 }}
-                                className="flex cursor-pointer items-center gap-1 transition-opacity hover:opacity-70"
-                                onClick={() => !isPending && !isPast && openRequestDialog(entry)}
-                              >
-                                <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold
-                                  ${isPast ? 'bg-muted-foreground/40 text-foreground' : isToday ? 'bg-card/90 text-primary' : 'bg-primary text-primary-foreground'}
-                                `}>
-                                  <Wrench className="h-2.5 w-2.5" />
-                                </span>
-                                <div className="min-w-0 flex-1">
-                                  <p className={`truncate text-xs font-medium leading-tight ${!isCurrentMonthDay ? 'text-muted-foreground/40' : 'text-foreground'}`}>
-                                    {entry.agence_nom || 'Agence'}
-                                  </p>
-                                  <p className="text-xs leading-tight text-muted-foreground/70">
-                                    {getMaintenancePlanningShiftLabel(entry.creneau)}
-                                  </p>
-                                </div>
-                                {linkedRequest && <span className="ml-auto shrink-0 text-xs text-warning-muted-foreground">!</span>}
-                              </motion.div>
-                            );
-                          })}
-                        </AnimatePresence>
-                        {/* Interventions réalisées ce jour, regroupées par agence */}
-                        {(performedByDate[dateStr] || []).map((grp) => {
-                          const realizedCount = grp.interventions.filter((i) => i.geo_refused !== true).length;
-                          const refusedCount = grp.interventions.length - realizedCount;
-                          const hasRealized = realizedCount > 0;
-                          return (
-                            <div
-                              key={`grp-${grp.agenceNom}`}
-                              className="flex cursor-pointer items-center gap-1 transition-opacity hover:opacity-70"
-                              onClick={() => setSelectedGroup(grp)}
-                            >
-                              <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${hasRealized ? 'bg-success text-success-foreground' : 'bg-destructive text-destructive-foreground'}`}>
-                                <CheckCircle2 className="h-2.5 w-2.5" />
-                              </span>
-                              <div className="min-w-0 flex-1">
-                                <p className={`truncate text-xs font-medium leading-tight ${!isCurrentMonthDay ? 'text-muted-foreground/40' : 'text-foreground'}`}>{grp.agenceNom}</p>
-                                <p className="truncate text-xs font-semibold leading-tight text-success-muted-foreground">
-                                  {realizedCount} réalisée(s)
-                                  {refusedCount ? <span className="text-destructive"> · {refusedCount} refusée(s)</span> : null}
-                                </p>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+        <CardContent className="p-3 sm:p-6">
+          <PlanningBoard
+            items={boardItems}
+            legend={PLANNING_LEGEND}
+            filters={boardFilters}
+            setFilters={setBoardFilters}
+            search={boardSearch}
+            setSearch={setBoardSearch}
+            view={viewMode}
+            setView={setViewMode}
+            day={format(currentMonth, 'yyyy-MM-dd')}
+            setDay={(value) => setCurrentMonth(parseISO(value))}
+            agences={boardAgences}
+            loading={isLoading && planningEntries.length === 0}
+            listView={boardListView}
+            onItemClick={openBoardItem}
+            filterKeys={['region', 'agence', 'creneau', 'etat']}
+            mapTitle="Mes interventions 20XX"
+            mapDescription={(label) => `Agences où vous intervenez le ${label}.`}
+            mapEmpty="Aucune intervention 20XX ce jour avec les filtres actuels."
+            emptyLabel="Aucune intervention ce jour."
+          />
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
           <CardTitle className="text-2xl text-primary">Mes interventions effectuées</CardTitle>
-          <CardDescription>Interventions réalisées ce mois et leur statut de contrôle (présence sur site).</CardDescription>
+          <CardDescription>Interventions réalisées sur la période affichée et leur statut de contrôle (présence sur site).</CardDescription>
         </CardHeader>
         <CardContent>
           {performedInterventions.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Aucune intervention effectuée ce mois.</p>
+            <p className="text-sm text-muted-foreground">Aucune intervention effectuée sur la période affichée.</p>
           ) : (
             <div className="overflow-x-auto rounded-xl border">
               <Table>

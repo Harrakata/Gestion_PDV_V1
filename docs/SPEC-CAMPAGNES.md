@@ -7,7 +7,7 @@ Fonctionnalité `campagnes`, **désactivée par défaut**. Menu Exploitation « 
 ## Mise en service
 
 1. Exécuter `supabase/migrations/202612021200_campagnes.sql`, **après** `202612011200_mobi_maintenance.sql` et la table `planning_maintenance` (`database_setup.md`). Résultat attendu : `Campagnes installées`.
-2. Activer « Campagnes » dans Profil et Fonctionnalité. Le mode « techniciens des zones » demande aussi Zones techniciens.
+2. Activer « Campagnes » dans Fonctionnalités. Le mode « techniciens des zones » demande aussi Zones techniciens.
 
 ## Règles
 

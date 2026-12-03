@@ -146,7 +146,7 @@ const normAgence = (value) => String(value ?? '').trim().toLowerCase().normalize
  * Terminaux MOBI → Planification : interventions prévues sur les points de vente Mobi (date,
  * créneau, technicien), en calendrier (mois, semaine), sur la carte ou en liste, avec les mêmes
  * options que la Planification 20XX ; le technicien les réalise depuis son espace.
- * @param agenceNom    limite le planning aux points de vente d'une agence (chef d'agence, lecture seule)
+ * @param agenceNom    limite le planning (et le formulaire) aux points de vente d'une agence (chef d'agence)
  * @param technicienId limite le planning aux interventions d'un technicien (espace technicien)
  * @param onItemOpen   (ligne) => action au clic sur une intervention planifiée, en lecture seule
  * @param agenceNoms   limite le planning aux agences d'un périmètre (secteur, région), en lecture seule
@@ -401,6 +401,9 @@ const PlanificationMobi = ({ canWrite = false, actor, agenceNom = null, technici
     </Table>
   ));
 
+  // Points de vente proposés au formulaire : ceux de l'agence quand le planning lui est limité.
+  const formPoints = agenceNom ? reference.points.filter((point) => normAgence(point.agenceNom) === normAgence(agenceNom)) : reference.points;
+
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -412,9 +415,18 @@ const PlanificationMobi = ({ canWrite = false, actor, agenceNom = null, technici
 
       <Card variant="accent">
         <CardHeader className="space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <CardTitle className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-primary" /> Planification des interventions MOBI</CardTitle>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-3">
+              <CardTitle className="flex min-w-0 items-center gap-2 text-primary">
+                <CalendarDays className="h-5 w-5 shrink-0" />
+                {agenceNom ? <span>Planification des interventions MOBI - <span translate="no">{agenceNom}</span></span> : 'Planification des interventions MOBI'}
+              </CardTitle>
+              {scoped && !(agenceNom && canWrite) ? null : (
+                <Button type="button" className="shrink-0" onClick={() => openCreate(addDays(today, 1))} disabled={!canWrite} title="Planifier une intervention">
+                  <CalendarPlus className="h-4 w-4 sm:mr-2" /><span className="sr-only sm:not-sr-only">Planifier une intervention</span>
+                </Button>
+              )}
+            </div>
               <CardDescription>
                 {agenceNom
                   ? <>Interventions prévues sur les points de vente Mobi de <span translate="no">{agenceNom}</span> : le technicien les réalise sur place.</>
@@ -424,12 +436,6 @@ const PlanificationMobi = ({ canWrite = false, actor, agenceNom = null, technici
                     ? 'Vos interventions MOBI planifiées ; cliquez sur une intervention à venir pour la réaliser.'
                     : 'Le technicien voit ses interventions dans son espace et les réalise depuis son planning.'}
               </CardDescription>
-            </div>
-            {scoped ? null : (
-              <Button type="button" onClick={() => openCreate(addDays(today, 1))} disabled={!canWrite}>
-                <CalendarPlus className="mr-2 h-4 w-4" /> Planifier une intervention
-              </Button>
-            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -476,7 +482,7 @@ const PlanificationMobi = ({ canWrite = false, actor, agenceNom = null, technici
         onClose={() => setDraft(null)}
         onSave={save}
         saving={saving}
-        points={draft?.id ? [...reference.points, ...rows.filter((row) => row.id === draft.id).map((row) => ({ pointVenteUid: row.point_vente_uid, codePointVente: row.code_point_vente, agenceNom: row.agence_nom, terminalReference: row.terminal_reference, region: row.region }))].filter((point, index, list) => list.findIndex((other) => other.pointVenteUid === point.pointVenteUid) === index) : reference.points}
+        points={draft?.id ? [...formPoints, ...rows.filter((row) => row.id === draft.id).map((row) => ({ pointVenteUid: row.point_vente_uid, codePointVente: row.code_point_vente, agenceNom: row.agence_nom, terminalReference: row.terminal_reference, region: row.region }))].filter((point, index, list) => list.findIndex((other) => other.pointVenteUid === point.pointVenteUid) === index) : formPoints}
         techniciens={reference.techniciens}
         existing={rows}
         zoneHint={zoneHint}

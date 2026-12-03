@@ -68,3 +68,9 @@ add_operational_assistant.sql
 202612031200_campagnes_interventions.sql
 202612041200_pointage_visage.sql
 202612051200_validation_interventions.sql
+202612061200_mobi_geolocalisation.sql
+202612071200_mobi_planning_demandes.sql
+202612081200_sms_parieur.sql
+202612091200_super_utilisateurs.sql
+202612101200_sous_ensembles_catalogue.sql
+202612121200_modeles_terminal_rattachements.sql

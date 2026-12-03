@@ -42,12 +42,13 @@ export function createMobiMaintenanceRepository(client) {
         'id, pointVenteUid, codePointVente, region, agenceNom, agenceCodePDV, terminalReference, terminalModele, guichetiereMatricule, guichetiereNom, statut, dateDebutValidite, dateFinValidite',
         [['codePointVente', true], ['id', true]], 500, (query) => query.eq('statut', 'Actif')));
     },
-    async listInterventions({ technicienId = null, since = null, remplacementsOnly = false, limit = 200 } = {}) {
+    async listInterventions({ technicienId = null, pointVenteUid = null, since = null, remplacementsOnly = false, limit = 200 } = {}) {
       let query = client.from(MOBI_TABLES.INTERVENTIONS)
         .select('id, type, point_vente_uid, code_point_vente, agence_nom, region, terminal_reference, code_panne, panne_libelle, commentaire, remplacement, nouveau_terminal_reference, technicien_id, technicien_nom, signataire_role, signataire_nom, date_intervention')
         .order('date_intervention', { ascending: false })
         .limit(limit);
       if (technicienId != null) query = query.eq('technicien_id', String(technicienId));
+      if (pointVenteUid) query = query.eq('point_vente_uid', pointVenteUid);
       if (since) query = query.gte('date_intervention', since);
       if (remplacementsOnly) query = query.eq('remplacement', true);
       return check(await query);
@@ -98,6 +99,18 @@ export function createMobiMaintenanceRepository(client) {
       return check(withFiche.error ? await read(columns) : withFiche);
     },
     /** Agences en cours (adresse : position sur la carte). */
+    /** Coordonnées de référence d'une agence (par nom, sinon par code PDV) ; null si inconnues. */
+    async agencePosition(agenceNom, agenceCodePDV = null) {
+      const nom = String(agenceNom || '').trim();
+      if (nom) {
+        const rows = check(await client.from('agences').select('latitude, longitude').eq('is_current', true).eq('nom', nom).limit(1));
+        if (rows?.[0]) return rows[0];
+      }
+      const code = String(agenceCodePDV || '').trim();
+      if (!code) return null;
+      const byCode = check(await client.from('agences').select('latitude, longitude').eq('is_current', true).eq('codePDV', code).limit(1));
+      return byCode?.[0] || null;
+    },
     async listAgences() {
       return check(await client.from('agences').select('id, nom, codePDV, region, secteur, adresse').eq('is_current', true).order('nom', { ascending: true }));
     },

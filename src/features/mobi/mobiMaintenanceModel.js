@@ -58,9 +58,14 @@ export const pointMatches = (point, query) => {
  * draft : { type, point, codePanne, remplacer, nouveauTerminal, signataireRole, signataireNom, signature, signatureTechnicien }
  * remote : validation à distance (le signataire signe depuis son espace, pas sur cet appareil).
  */
-export function interventionError(draft, { availableReferences = [], remote = false } = {}) {
+// Fiche d'intervention en trois étapes, comme la fiche 20XX : 1. point de vente et type,
+// 2. détails (panne, commentaire, remplacement), 3. signatures.
+const selectionError = (draft) => {
   if (!draft?.point) return 'Choisissez le point de vente.';
   if (!Object.values(INTERVENTION_TYPES).includes(draft.type)) return "Choisissez le type d'intervention.";
+  return null;
+};
+const detailsError = (draft, availableReferences) => {
   if (draft.type === INTERVENTION_TYPES.CURATIVE && !text(draft.codePanne)) return 'Une intervention curative demande un code de panne.';
   if (draft.remplacer) {
     const nouveau = key(draft.nouveauTerminal);
@@ -68,11 +73,25 @@ export function interventionError(draft, { availableReferences = [], remote = fa
     if (nouveau === key(draft.point.terminalReference)) return 'Choisissez un autre terminal pour le remplacement.';
     if (!availableReferences.map(key).includes(nouveau)) return "Ce terminal n'est plus disponible.";
   }
+  return null;
+};
+const signaturesError = (draft, remote) => {
   if (!Object.values(SIGNATAIRES).includes(draft.signataireRole)) return 'Choisissez qui signe : chef d’agence ou guichetière.';
   if (!text(draft.signataireNom)) return 'Indiquez le nom du signataire.';
   if (!String(draft.signatureTechnicien || '').startsWith('data:image/')) return 'Signez l’intervention (technicien).';
   if (!remote && !String(draft.signature || '').startsWith('data:image/')) return "Faites signer l'intervention.";
   return null;
+};
+
+/** Ce qui manque pour quitter l'étape `step` (1, 2 ou 3) ; null si l'étape est complète. */
+export function interventionStepError(draft, step, { availableReferences = [], remote = false } = {}) {
+  return selectionError(draft)
+    || (step >= 2 ? detailsError(draft, availableReferences) : null)
+    || (step >= 3 ? signaturesError(draft, remote) : null);
+}
+
+export function interventionError(draft, options = {}) {
+  return interventionStepError(draft, 3, options);
 }
 
 /** Corps envoyé à mobi_enregistrer_intervention. */
@@ -91,6 +110,14 @@ export function interventionPayload(draft, technicien) {
     signature: draft.signature,
     signature_technicien: draft.signatureTechnicien,
     planning_id: draft.planningId || null,
+    // Vérification GPS sur site (si activée) : position, distance à l'agence, justification hors rayon.
+    ...(draft.geo ? {
+      latitude: draft.geo.latitude ?? null,
+      longitude: draft.geo.longitude ?? null,
+      geo_distance_m: draft.geo.geo_distance_m ?? null,
+      geo_verified: draft.geo.geo_verified ?? null,
+      geo_justification: text(draft.geo.geo_justification) || null,
+    } : {}),
   };
 }
 

@@ -196,7 +196,7 @@ const Layout = () => {
     if (spaceFunctionalities[matchedFeature.key] === false) {
       toast({
         title: 'Espace désactivé',
-        description: `${matchedFeature.label} est actuellement désactivé depuis Profil et Fonctionnalité.`,
+        description: `${matchedFeature.label} est actuellement désactivé depuis Fonctionnalités.`,
         variant: 'destructive',
       });
       navigate('/', { replace: true });

@@ -2,12 +2,13 @@
 
 L'Exploitation **planifie** les interventions (date, créneau, technicien). Le technicien intervient sur un point de vente Mobi (préventive ou curative) et peut **remplacer** le terminal par un terminal du stock disponible. L'intervention est signée par le **technicien** et par le **chef d'agence ou la guichetière**. Le terminal retiré part au **stock défectueux**, que l'Exploitation répare à l'**atelier**.
 
-Fonctionnalité : celle des points de vente Mobi (`point-de-vente-mobi`). Écrans désactivables un à un dans Profil et Fonctionnalité.
+Fonctionnalité : celle des points de vente Mobi (`point-de-vente-mobi`). Écrans désactivables un à un dans Fonctionnalités → Espaces.
 
 ## Mise en service
 
 1. Exécuter `supabase/migrations/202612011200_mobi_maintenance.sql` (après la création de `terminaux_mobi` et `points_vente_mobi`, cf. `database_setup.md`). Résultat attendu : `Maintenance MOBI installée`. Migration relançable : la relancer ajoute la planification si une version précédente avait déjà été appliquée.
 2. Compléter si besoin les codes dans Terminaux MOBI → Atelier → Code panne (codes de départ : 6 pannes, 2 actions de réparation).
+3. Demandes de modification du planning : exécuter `supabase/migrations/202612071200_mobi_planning_demandes.sql` (résultat : `Demandes de modification du planning MOBI installées`). Sans elle, un clic du technicien sur une intervention planifiée ouvre directement la fiche, et les cartes de demandes affichent « non installées ».
 
 Avant la migration, les écrans affichent « non installé » ; le parc et la configuration des points de vente fonctionnent comme avant.
 
@@ -29,6 +30,13 @@ Avec remplacement, la base fait tout ou rien (`mobi_enregistrer_intervention`) :
 **Planification** (Exploitation → Terminaux MOBI → Planification) : une intervention prévue par point de vente, jour et créneau (matin, après-midi), confiée à un technicien, préventive ou curative, avec consignes. Plusieurs points de vente se planifient d'un coup (même jour, même technicien). Avec Zones techniciens, le technicien de la zone de l'agence est proposé. Un point de vente n'a qu'une intervention planifiée par jour (garanti par la base). États : à venir, aujourd'hui, **en retard** (date passée sans intervention), réalisée, annulée. Seule une intervention encore planifiée se modifie ou s'annule. Le technicien est prévenu (notification « Planning d'intervention ») à la création, à la modification et à l'annulation.
 
 Le technicien voit ses interventions planifiées (en retard et 14 prochains jours) en tête de son onglet Terminaux MOBI ; « Réaliser » préremplit l'intervention. À l'enregistrement, la base passe la planification à *réalisée* (même opération ; refusé si elle est déjà réalisée, annulée ou concerne un autre point de vente).
+
+**Demandes de modification du planning** (même circuit que le 20XX) :
+- **Technicien** (Terminaux MOBI) : un clic sur une intervention planifiée propose « Réaliser l'intervention » ou, si elle est à venir et sans demande en cours, « Demander une modification » : indisponibilité ou changement de date (date à venir, différente), avec un motif. Sous le calendrier : « Mes interventions effectuées » (ce mois-ci) et « Mes demandes de modification » (suivi).
+- **Chef d'agence** (Terminaux MOBI → Planification) : demandes de son agence ; Valider la transmet à l'Exploitation, Refuser la clôt.
+- **Exploitation** (Terminaux MOBI → Planification) : Valider applique la modification au planning (intervention annulée, ou déplacée à la date souhaitée si le point de vente n'a rien ce jour-là) ; Refuser la clôt.
+- **Cloche** : « Demandes de planning MOBI » chez le chef d'agence (à valider pour son agence) et l'Exploitation (en attente exploitation) ; « Vos demandes de planning MOBI » chez le technicien (en cours). Arrivée en temps réel ; sans temps réel, relue au rythme espacé `resources.blockedDevices` (budget de `tests/34`).
+- Une seule demande en cours par intervention (garanti par la base). Le traitement passe par `mobi_demande_traiter` : la demande et le planning changent ensemble. Statuts : ceux du 20XX (`src/lib/maintenancePlanningRequests.js`).
 
 **Atelier** (Exploitation → Terminaux MOBI → Atelier) :
 
@@ -64,6 +72,7 @@ Le technicien voit ses interventions planifiées (en retard et 14 prochains jour
 | `mobi_codes` | Codes `panne` et `reparation` |
 | `mobi_interventions` | Interventions, remplacement, signataire et signatures (technicien et agence, images PNG) |
 | `mobi_reparations` | Réparations : diagnostic, actions, résultat |
+| `mobi_planning_demandes` | Demandes de modification du planning : type, date souhaitée, motif, statut, traitements du chef et de l'Exploitation |
 
 Écritures de l'application : codes par l'Exploitation (droit d'écriture sur Terminaux MOBI, contrôlé par l'application) ; interventions et réparations par les deux fonctions de la base. Les tables sont ouvertes aux comptes connectés (RLS), comme `terminaux_mobi` et `points_vente_mobi` : pas encore de contrôle par rôle en base (lot de sécurité à venir).
 
@@ -74,6 +83,7 @@ Le technicien voit ses interventions planifiées (en retard et 14 prochains jour
 | `src/features/mobi/mobiMaintenanceModel.js` | Règles pures : contrôles d'intervention et de réparation, stock défectueux, codes |
 | `src/features/mobi/mobiMaintenanceRepository.js` | Seul accès aux tables et fonctions de maintenance MOBI |
 | `src/features/mobi/mobiPlanningModel.js` | Règles pures de planification : état (en retard…), contrôles, lignes créées, à faire du technicien |
+| `src/features/mobi/mobiDemandesModel.js` / `mobiDemandesRepository.js` | Demandes de modification du planning : règles et seul accès (`mobi_planning_demandes`, `mobi_demande_traiter`) |
 | `src/lib/mobiParc.js` | État d'un terminal dans le parc, stock disponible |
 | `src/components/mobi/` | Parc, Atelier, intervention du technicien, zone de signature |
 

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { describeError } from '@/lib/errors';
 import { motion } from 'framer-motion';
-import { addMonths, addWeeks, endOfMonth, endOfWeek, eachDayOfInterval, format, getDay, isSameDay, isSameMonth, parseISO, startOfMonth, startOfWeek, subMonths, subWeeks } from 'date-fns';
+import { addDays, addMonths, addWeeks, endOfMonth, endOfWeek, eachDayOfInterval, format, getDay, isSameDay, isSameMonth, parseISO, startOfMonth, startOfWeek, subMonths, subWeeks } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Copy, FileText, MapPinned, Pencil, PlusCircle, Search, ShieldAlert, TimerReset, Wrench } from 'lucide-react';
+import { CalendarDays, CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Copy, FileText, List, MapPinned, Pencil, PlusCircle, Search, ShieldAlert, TimerReset, Wrench } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import MobileDetailsList from '@/components/ui/mobile-details-list';
 import MobilePlanningCalendar from '@/components/planning/MobilePlanningCalendar';
 import MobileFilterBar, { filterLabels } from '@/components/ui/mobile-filter-bar';
 import PhotoGallery from '@/components/photos/PhotoGallery';
@@ -25,6 +27,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import FormField from '@/components/ui/form-field';
+import { PLANNING_LEGEND, maintenanceEtat } from '@/components/planning/planningItems';
 import { Combobox } from '@/components/ui/Combobox';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/use-toast';
@@ -52,14 +55,8 @@ import { WEEKDAYS_SHORT } from '@/i18n/language';
 
 const ALL_FILTER_VALUE = '__all__';
 
-// Couleur de la pastille du calendrier selon l'état de réalisation du créneau,
-// pour distinguer d'un coup d'œil les maintenances planifiées des effectuées.
-const EXECUTION_PIN_STYLES = {
-  planifiee: 'bg-primary text-primary-foreground',
-  effectuee: 'bg-success text-success-foreground',
-  non_effectuee: 'bg-destructive text-destructive-foreground',
-  annulee: 'bg-muted-foreground text-background',
-};
+// Ton d'un état de la légende commune (badges de la liste).
+const ETAT_TONES = { a_venir: 'info', aujourdhui: 'info', en_retard: 'destructive', realisee: 'success', annulee: 'neutral' };
 
 const CALENDAR_LEGEND = [
   { status: 'planifiee', label: 'Planifiée', dot: 'bg-primary' },
@@ -134,18 +131,11 @@ const MaintenancePlanningSection = ({
   };
 
   // Catégories de la légende actuellement affichées sur le calendrier.
-  const [activeLegendStatuses, setActiveLegendStatuses] = useState(
+  // Tous les suivis affichés (le filtre par état passe par « États », comme MOBI).
+  const [activeLegendStatuses] = useState(
     () => new Set(CALENDAR_LEGEND.map((item) => item.status))
   );
 
-  const toggleLegendStatus = (status) => {
-    setActiveLegendStatuses((previous) => {
-      const next = new Set(previous);
-      if (next.has(status)) next.delete(status);
-      else next.add(status);
-      return next;
-    });
-  };
   const [formData, setFormData] = useState(
     buildDefaultFormData({
       lockedAgency: null,
@@ -357,7 +347,7 @@ const MaintenancePlanningSection = ({
             : filters.region.some((r) => normalizeMaintenanceText(r) === normalizeMaintenanceText(row.regionNom))
       )
       .filter((row) => (filters.creneau.length === 0 ? true : filters.creneau.includes(row.creneau)))
-      .filter((row) => (filters.statut.length === 0 ? true : filters.statut.includes(row.executionStatus)))
+      .filter((row) => (filters.statut.length === 0 ? true : filters.statut.includes(maintenanceEtat(row))))
       .filter((row) => !normalizedSearch || row.searchBlob.includes(normalizedSearch));
   }, [filters.agenceId, filters.creneau, filters.region, filters.statut, filters.technicienId, lockedRegion, lockedTechnicienId, planningRows, resolvedLockedAgency, searchTerm]);
 
@@ -389,6 +379,8 @@ const MaintenancePlanningSection = ({
   }, [currentCalendarDate, viewMode]);
 
   const isPhone = useIsPhone();
+  const [display, setDisplay] = useState('calendrier');
+  const legendOf = (row) => PLANNING_LEGEND.find((entry) => entry.etat === maintenanceEtat(row)) || PLANNING_LEGEND[0];
   const getMobileItems = (day) => {
     const dateKey = extractMaintenancePlanningDateKey(day);
     const planned = (filteredRowsByDate[dateKey] || [])
@@ -398,8 +390,8 @@ const MaintenancePlanningSection = ({
         title: showAgenceColumn ? row.agenceNom : row.technicienNom,
         subtitle: [row.creneauLabel, showAgenceColumn ? row.technicienNom : null, row.executionMeta.label].filter(Boolean).join(' • '),
         badge: row.executionStatus === 'effectuee' ? <CheckCircle2 className="h-3 w-3" /> : <Wrench className="h-3 w-3" />,
-        badgeClass: EXECUTION_PIN_STYLES[row.executionStatus] || 'bg-success text-success-foreground',
-        dot: CALENDAR_LEGEND.find((item) => item.status === row.executionStatus)?.dot || 'bg-primary',
+        badgeClass: legendOf(row).pin,
+        dot: legendOf(row).dot,
         onClick: () => setSelectedPlanningId(row.id),
         action: canManage ? {
           label: `Modifier la planification de ${row.agenceNom}`,
@@ -423,6 +415,66 @@ const MaintenancePlanningSection = ({
     });
     return [...planned, ...realized];
   };
+
+  // Liste (comme MOBI) : créneaux de la période affichée, triés par date puis créneau.
+  const periodStartKey = extractMaintenancePlanningDateKey(calendarDays[0]);
+  const periodEndKey = extractMaintenancePlanningDateKey(calendarDays[calendarDays.length - 1]);
+  const periodRows = filteredRows
+    .filter((row) => {
+      const key = extractMaintenancePlanningDateKey(row.date_planification);
+      return key >= periodStartKey && key <= periodEndKey;
+    })
+    .sort((a, b) => String(a.date_planification).localeCompare(String(b.date_planification)) || (a.creneau === b.creneau ? 0 : a.creneau === 'matin' ? -1 : 1));
+  const editButton = (row) => (canManage ? (
+    <Button type="button" size="icon" variant="ghost" aria-label={`Modifier la planification de ${row.agenceNom}`} onClick={() => openDialog(row)} disabled={isLoading}>
+      <Pencil className="h-4 w-4" />
+    </Button>
+  ) : null);
+  // Fonction (et non valeur) : utilise des variables déclarées plus bas (colonnes visibles).
+  const renderPlanningList = () => (periodRows.length === 0 ? (
+    <p className="py-6 text-center text-sm text-muted-foreground">{emptyTitle}</p>
+  ) : isPhone ? (
+    <MobileDetailsList
+      data-planning-20xx-liste
+      items={periodRows}
+      getKey={(row) => row.id}
+      title={(row) => <span>{formatMaintenancePlanningDate(row.date_planification)} · <span translate="no">{row.agenceNom}</span></span>}
+      status={(row) => ({ label: legendOf(row).label, tone: ETAT_TONES[legendOf(row).etat] || 'neutral' })}
+      date={(row) => row.creneauLabel}
+      details={(row) => [
+        ['Technicien', <span key="t" translate="no">{row.technicienNom || '—'}</span>],
+        ['Région', row.regionNom || null],
+        ['Suivi', row.executionMeta?.label || null],
+        ['Notes', row.notes || null],
+        canManage ? ['Actions', editButton(row)] : null,
+      ].filter(Boolean)}
+    />
+  ) : (
+    <Table className="responsive-cards" containerClassName="max-h-[560px]">
+      <TableHeader className="sticky top-0 z-10">
+        <TableRow>
+          <TableHead>Date</TableHead>
+          {showAgenceColumn ? <TableHead>Agence</TableHead> : null}
+          {showTechnicienColumn ? <TableHead>Technicien</TableHead> : null}
+          <TableHead>Suivi</TableHead>
+          <TableHead>État</TableHead>
+          {canManage ? <TableHead className="text-right">Actions</TableHead> : null}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {periodRows.map((row) => (
+          <TableRow key={row.id} data-planning-20xx={row.agenceNom}>
+            <TableCell data-label="Date">{formatMaintenancePlanningDate(row.date_planification)}<span className="block text-xs text-muted-foreground">{row.creneauLabel}</span></TableCell>
+            {showAgenceColumn ? <TableCell data-label="Agence" translate="no">{row.agenceNom}</TableCell> : null}
+            {showTechnicienColumn ? <TableCell data-label="Technicien" translate="no">{row.technicienNom || '—'}</TableCell> : null}
+            <TableCell data-label="Suivi" className="text-muted-foreground">{row.executionMeta?.label || '—'}</TableCell>
+            <TableCell data-label="État"><StatusBadge tone={ETAT_TONES[legendOf(row).etat] || 'neutral'}>{legendOf(row).label}</StatusBadge></TableCell>
+            {canManage ? <TableCell data-label="" className="text-right">{editButton(row)}</TableCell> : null}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  ));
 
   const colStartClass = useMemo(() => {
     const firstDayOfMonth = startOfMonth(currentCalendarDate);
@@ -884,12 +936,10 @@ const MaintenancePlanningSection = ({
 
   const agenceFilterOptions = [{ value: ALL_FILTER_VALUE, label: 'Agences' }, ...visibleAgences.map((agence) => ({ value: String(agence.id), label: agence.nom }))];
   const creneauFilterOptions = [{ value: ALL_FILTER_VALUE, label: 'Créneaux' }, ...MAINTENANCE_SHIFT_OPTIONS];
+  // Mêmes états que la planification MOBI (légende commune), calculés par maintenanceEtat.
   const statutFilterOptions = [
-    { value: ALL_FILTER_VALUE, label: 'Suivis' },
-    { value: 'planifiee', label: 'Planifiée' },
-    { value: 'effectuee', label: 'Effectuée' },
-    { value: 'non_effectuee', label: 'Non effectuée' },
-    { value: 'annulee', label: 'Annulée' },
+    { value: ALL_FILTER_VALUE, label: 'États' },
+    ...PLANNING_LEGEND.map((entry) => ({ value: entry.etat, label: entry.label })),
   ];
   // Un périmètre verrouillé (région, agence, technicien) est une chaîne, pas un choix de l'utilisateur.
   const activeFilterLabels = [
@@ -965,13 +1015,52 @@ const MaintenancePlanningSection = ({
 
   return (
     <div className="space-y-6">
+      {/* Indicateurs hors de la carte, comme la planification MOBI. */}
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <KpiStatCard
+        icon={ClipboardList}
+        label="Plannings actifs"
+        value={planningStats.totalCount}
+        helper="Créneaux de maintenance actuellement visibles sur la période."
+        tone="primary"
+      />
+      <KpiStatCard
+        icon={CheckCircle2}
+        label="Maintenances effectuées"
+        value={planningStats.completedCount}
+        helper="Créneaux couverts par une intervention réalisée."
+        tone="emerald"
+      />
+      <KpiStatCard
+        icon={ShieldAlert}
+        label="Maintenances non effectuées"
+        value={planningStats.missedCount}
+        helper="Créneaux échus sans intervention constatée."
+        tone="red"
+      />
+      <KpiStatCard
+        icon={TimerReset}
+        label="Taux de réalisation"
+        value={`${planningStats.completionRate}%`}
+        helper="Pourcentage de créneaux réellement exécutés."
+        tone="blue"
+      />
+    </div>
+
       <Card>
         <CardHeader className="space-y-4">
-          <div>
-            <CardTitle className="flex items-center text-2xl font-bold text-primary">
-              <ClipboardList className="mr-3 h-7 w-7" />
-              {title}
-            </CardTitle>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-3">
+              <CardTitle className="flex min-w-0 items-center gap-2 text-primary">
+                <ClipboardList className="h-5 w-5 shrink-0" />
+                {title}
+              </CardTitle>
+              {canManage ? (
+                <Button type="button" className="shrink-0" onClick={() => openCreateDialogForDate(addDays(new Date(), 1))} disabled={isLoading} title="Planifier une intervention">
+                  <CalendarPlus className="h-4 w-4 sm:mr-2" /><span className="sr-only sm:not-sr-only">Planifier une intervention</span>
+                </Button>
+              ) : null}
+            </div>
             <CardDescription>
               {shortDescription ? (
                 <>
@@ -987,37 +1076,6 @@ const MaintenancePlanningSection = ({
               {readOnlyMessage}
             </div>
           )}
-
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <KpiStatCard
-              icon={ClipboardList}
-              label="Plannings actifs"
-              value={planningStats.totalCount}
-              helper="Créneaux de maintenance actuellement visibles sur la période."
-              tone="primary"
-            />
-            <KpiStatCard
-              icon={CheckCircle2}
-              label="Maintenances effectuées"
-              value={planningStats.completedCount}
-              helper="Créneaux couverts par une intervention réalisée."
-              tone="emerald"
-            />
-            <KpiStatCard
-              icon={ShieldAlert}
-              label="Maintenances non effectuées"
-              value={planningStats.missedCount}
-              helper="Créneaux échus sans intervention constatée."
-              tone="red"
-            />
-            <KpiStatCard
-              icon={TimerReset}
-              label="Taux de réalisation"
-              value={`${planningStats.completionRate}%`}
-              helper="Pourcentage de créneaux réellement exécutés."
-              tone="blue"
-            />
-          </div>
 
           {/* Même barre compacte que le planning partagé (PlanningBoard) : une ligne dès que la place le permet,
               le champ date rétrécit, le cadre des actions s'ajuste à ses boutons. */}
@@ -1073,6 +1131,18 @@ const MaintenancePlanningSection = ({
             {/* Actions — barre intégrée */}
             <div className="flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-muted/20 px-0.5 py-0.5 sm:px-1">
               <div className="inline-flex items-center divide-x divide-border overflow-hidden rounded-md border border-input">
+                {[['calendrier', CalendarDays, 'Calendrier'], ['liste', List, 'Liste']].map(([value, Icon, label]) => (
+                  <Button
+                    key={value}
+                    size="sm"
+                    variant="ghost"
+                    className={`h-7 rounded-none px-2 text-xs ${display === value ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : ''}`}
+                    onClick={() => setDisplay(value)}
+                    title={label}
+                  >
+                    <Icon className="h-4 w-4" /><span className="sr-only sm:not-sr-only sm:ml-1.5">{label}</span>
+                  </Button>
+                ))}
                 {hideMap ? null : (
                   <Button
                     size="sm"
@@ -1135,6 +1205,9 @@ const MaintenancePlanningSection = ({
               </div>
             </div>
           )}
+          <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground" data-legende-planning>
+            {PLANNING_LEGEND.map((entry) => <span key={entry.etat} className="inline-flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-full ${entry.dot}`} />{entry.label}</span>)}
+          </div>
         </CardHeader>
 
         <CardContent>
@@ -1153,6 +1226,8 @@ const MaintenancePlanningSection = ({
 
           {isLoading && !isPhone && filteredRows.length === 0 ? (
             <p className="py-8 text-center text-muted-foreground">Chargement du planning maintenance...</p>
+          ) : display === 'liste' ? (
+            renderPlanningList()
           ) : isPhone ? (
             <MobilePlanningCalendar
               days={calendarDays}
@@ -1236,7 +1311,7 @@ const MaintenancePlanningSection = ({
                             className="flex cursor-pointer items-center gap-1 transition-opacity hover:opacity-70"
                           >
                             <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold
-                              ${EXECUTION_PIN_STYLES[row.executionStatus] || 'bg-success text-success-foreground'}
+                              ${legendOf(row).pin}
                               ${String(selectedPlanningId) === String(row.id) ? 'ring-2 ring-offset-1 ring-primary/50' : ''}
                             `}>
                               {row.executionStatus === 'effectuee'
@@ -1310,30 +1385,6 @@ const MaintenancePlanningSection = ({
               </div>
             </div>
           )}
-
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span className="font-semibold uppercase tracking-wide">Légende / filtre</span>
-            {CALENDAR_LEGEND.map((item) => {
-              const active = activeLegendStatuses.has(item.status);
-              return (
-                <button
-                  key={item.status}
-                  type="button"
-                  onClick={() => toggleLegendStatus(item.status)}
-                  aria-pressed={active}
-                  title={active ? `Masquer « ${item.label} »` : `Afficher « ${item.label} »`}
-                  className={`flex items-center gap-1.5 rounded-pill border px-2 py-0.5 transition-colors ${
-                    active
-                      ? 'border-border bg-card text-foreground'
-                      : 'border-transparent bg-transparent text-muted-foreground/40 line-through'
-                  }`}
-                >
-                  <span className={`h-2.5 w-2.5 rounded-full ${item.dot} ${active ? '' : 'opacity-30'}`} />
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
 
           {!isLoading && filteredRows.length === 0 && (
             <p className="pt-4 text-center text-sm text-muted-foreground">{emptyTitle}</p>

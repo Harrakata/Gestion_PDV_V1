@@ -27,7 +27,8 @@ const EXPLOITATION_PAGES = [
   ['tickets', 'Tickets et incidents', 'support'],
   ['performance', 'Performance', 'mesures'],
   ['parametres', 'Paramètres', 'configuration'],
-  ['profils-exploitation', 'Profil et fonctionnalité', 'droits espaces utilisateurs'],
+  ['profils-exploitation', 'Utilisateurs', 'droits espaces utilisateurs profils comptes'],
+  ['fonctionnalites', 'Fonctionnalités', 'espaces identité client structure organisationnelle'],
 ];
 
 const CHEF_AGENCE_PAGES = [

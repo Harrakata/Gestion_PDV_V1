@@ -94,11 +94,17 @@ export const maintenanceInterventionItem = (intervention, { terminal = null, age
  * Ligne de planning_maintenance (20XX) déjà enrichie par buildMaintenancePlanningRows
  * (executionStatus : planifiee, effectuee, non_effectuee, annulee).
  */
-export const maintenancePlanningItem = (row, today = localDate()) => {
+/** État d'un créneau 20XX dans la légende commune (À venir, Aujourd'hui, En retard, Réalisée, Annulée). */
+export const maintenanceEtat = (row, today = localDate()) => {
   const date = String(row.date_planification).slice(0, 10);
-  const etat = {
+  return {
     effectuee: 'realisee', non_effectuee: 'en_retard', annulee: 'annulee',
   }[row.executionStatus] || (date === today ? 'aujourdhui' : date < today ? 'en_retard' : 'a_venir');
+};
+
+export const maintenancePlanningItem = (row, today = localDate()) => {
+  const date = String(row.date_planification).slice(0, 10);
+  const etat = maintenanceEtat(row, today);
   return {
     key: `20xx-${row.id}`,
     date,

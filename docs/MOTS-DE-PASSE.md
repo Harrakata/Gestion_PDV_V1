@@ -13,7 +13,7 @@ Règles dans `supabase/functions/_shared/accountManager.js`, testées par `tests
 
 | Action | Condition |
 |---|---|
-| Toute action | Profil Exploitation actif, en **écriture** sur le menu de **chaque** fiche liée au compte. Compte Exploitation : Profil et Fonctionnalité |
+| Toute action | Profil Exploitation actif, en **écriture** sur le menu de **chaque** fiche liée au compte. Compte Exploitation : Utilisateurs (droit « Utilisateurs et Fonctionnalités ») |
 | Créer | E-mail libre. Compte déjà lié à une fiche du même type : refus. Personne ayant un autre rôle : le compte est réutilisé, **sans changer son mot de passe**, si l'appelant gère aussi cet autre rôle |
 | Changer l'e-mail | En plus : l'e-mail ne doit pas être celui d'une fiche que l'appelant ne gère pas |
 | Supprimer | Jamais son propre compte. Compte utilisé par une autre fiche : il est conservé |

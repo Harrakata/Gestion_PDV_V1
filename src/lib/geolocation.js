@@ -3,6 +3,22 @@
 export const GEO_DEFAULT_RADIUS_M = 200; // rayon de tolérance par défaut (mètres)
 export const GEO_FEATURE_KEY = 'geolocation_verification';
 
+// Vérification activable écran par écran, sous l'interrupteur principal (Profil et Fonctionnalité).
+export const GEO_SCREEN_FEATURE_KEYS = {
+  pointage: 'geolocation_verification_pointage',
+  maintenance: 'geolocation_verification_maintenance',
+  mobi: 'geolocation_verification_mobi',
+};
+
+/**
+ * Vérification GPS active pour un écran : interrupteur principal ET celui de l'écran.
+ * @param functionalities fonctionnalités normalisées (valeurs par défaut appliquées)
+ */
+export const isGeoEnabledForScreen = (functionalities, screen) => {
+  const childKey = GEO_SCREEN_FEATURE_KEYS[screen];
+  return Boolean(childKey) && functionalities?.[GEO_FEATURE_KEY] === true && functionalities?.[childKey] === true;
+};
+
 /**
  * Récupère la position GPS actuelle (Promise).
  * @returns {Promise<{ latitude:number, longitude:number, accuracy:number }>}

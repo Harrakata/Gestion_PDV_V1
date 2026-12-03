@@ -6,6 +6,7 @@ import { isMobiPointCurrent, mobiPointDisplayStatus, mobiToday } from '@/lib/mob
 import { motion } from 'framer-motion';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import PlanificationMobi from '@/components/mobi/PlanificationMobi';
+import MobiDemandesCard from '@/components/mobi/MobiDemandesCard';
 import { useSpaceTabEnabled } from '@/hooks/useSpaceTabEnabled';
 import { rowEntrance } from '@/lib/rowEntrance';
 import {
@@ -509,7 +510,12 @@ const PointsVenteMobiChefPage = () => {
       ) : null}
 
       {showPlanification && activeTab === 'planification' ? (
-        <PlanificationMobi canWrite={false} agenceNom={nomAgence} />
+        // Planification complète (planifier, modifier, annuler, copier) limitée aux points de vente de son agence.
+        <div className="space-y-6">
+          <PlanificationMobi canWrite agenceNom={nomAgence} actor={{ nom: [chefDetails?.prenom, chefDetails?.nom].filter(Boolean).join(' ') || 'Chef d’agence' }} />
+          {/* Demandes de modification du planning MOBI de ses techniciens (avant l'Exploitation). */}
+          <MobiDemandesCard niveau="chef" agenceNom={nomAgence} auteur={[chefDetails?.prenom, chefDetails?.nom].filter(Boolean).join(' ') || 'Chef d’agence'} />
+        </div>
       ) : (
       <>
 

@@ -2,12 +2,12 @@
 
 Chaque soir, la guichetière déclare le montant qu'elle remet. Le chef d'agence confirme ce qu'il a reçu. Une fois l'état du système importé, l'application calcule l'écart avec le montant dû. Un écart hors tolérance doit être justifié, puis validé ou refusé par le chef d'agence. Les écarts négatifs répétés sont signalés au chef de secteur et à l'Exploitation.
 
-Fonctionnalité `cloture-caisse`, **désactivée par défaut** (Profil et Fonctionnalité).
+Fonctionnalité `cloture-caisse`, **désactivée par défaut** (Fonctionnalités).
 
 ## Mise en service chez un client
 
 1. Exécuter `supabase/migrations/202611281200_clotures_caisse.sql`, **après** le lot A (`202611261200_securite_lot_a.sql`). Résultat attendu : `Clôture de caisse installée, contrôlée par le lot A`.
-2. Activer « Clôture de caisse » dans Espace Exploitation → Profil et Fonctionnalité. Les onglets des quatre espaces s'activent avec elle.
+2. Activer « Clôture de caisse » dans Espace Exploitation → Fonctionnalités. Les onglets des quatre espaces s'activent avec elle.
 3. Régler la tolérance et l'alerte dans Paramètres → Clôture de caisse.
 
 Si le lot A est relancé plus tard, relancer aussi cette migration : elle ajoute la clôture à la garde commune.

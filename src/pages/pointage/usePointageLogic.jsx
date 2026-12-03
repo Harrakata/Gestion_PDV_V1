@@ -5,8 +5,8 @@ import { format, parseISO, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { supabase } from '@/lib/supabaseClient';
 import { isSupabaseAuthError } from '@/lib/guichetiereSpace';
-import { APP_SPACE_SETTINGS_KEY } from '@/lib/exploitationProfiles';
-import { getCurrentPosition, checkAgencyProximity, formatDistance, GEO_DEFAULT_RADIUS_M, GEO_FEATURE_KEY } from '@/lib/geolocation';
+import { APP_SPACE_SETTINGS_KEY, normalizeAppSpaceFunctionalities } from '@/lib/exploitationProfiles';
+import { getCurrentPosition, checkAgencyProximity, formatDistance, GEO_DEFAULT_RADIUS_M, isGeoEnabledForScreen } from '@/lib/geolocation';
 import { enqueueOffline, isOfflineEnabledForScreen, getCache, putCache } from '@/lib/offlineQueue';
 import { cachedQuery, isOnline } from '@/lib/offlineCache';
 import { useFeature } from '@/hooks/useFeatureFlags';
@@ -47,7 +47,7 @@ export const usePointageLogic = () => {
       () => supabase.from('app_settings').select('value').eq('key', APP_SPACE_SETTINGS_KEY).maybeSingle(),
     )
       .then(({ data }) => {
-        setGeoEnabled(data?.value?.[GEO_FEATURE_KEY] === true);
+        setGeoEnabled(isGeoEnabledForScreen(normalizeAppSpaceFunctionalities(data?.value), 'pointage'));
         setOfflineEnabled(isOfflineEnabledForScreen(data?.value, 'pointage'));
       })
       .catch(() => {});

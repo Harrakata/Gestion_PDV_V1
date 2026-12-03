@@ -10,7 +10,8 @@ export const notifyExploitationProfilesUpdated = () => {
 
 /** Profil Exploitation de la personne connectée (droits à jour). */
 export const fetchOwnExploitationProfile = (client, profileId) =>
-  client.from('profils_exploitation').select('id, statut, permissions').eq('id', profileId).maybeSingle();
+  // Tout le profil : l'indicateur super_utilisateur n'existe qu'après la migration 202612091200.
+  client.from('profils_exploitation').select('*').eq('id', profileId).maybeSingle();
 export const fetchProfilesAndTemplates = (client) => Promise.all([
   client.from('profils_exploitation').select('*').order('created_at', { ascending: false }),
   client.from('profil_utilisateur_templates').select('*').order('nom', { ascending: true }),

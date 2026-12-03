@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CODE_TYPES, INTERVENTION_TYPES, REPARATION_RESULTATS, SIGNATAIRES,
-  activeCodes, activePoints, codeError, defectiveStock, etatTechnique, interventionError, interventionPayload, pointMatches, reparationError,
+  activeCodes, activePoints, codeError, defectiveStock, etatTechnique, interventionError, interventionPayload, interventionStepError, pointMatches, reparationError,
 } from '../../src/features/mobi/mobiMaintenanceModel.js';
 
 const point = { pointVenteUid: 'pv-1', codePointVente: 'PV-001', agenceNom: 'Gombe', terminalReference: 'MOB-1', guichetiereNom: 'Fanta Keita', statut: 'Actif', dateDebutValidite: '2026-02-01' };
@@ -24,6 +24,19 @@ test('intervention : contrôles avant envoi', () => {
   assert.match(interventionError(draft({ signataireNom: ' ' }), options), /nom du signataire/);
   assert.match(interventionError(draft({ signature: null }), options), /signer/);
   assert.match(interventionError(draft({ signatureTechnicien: null }), options), /technicien/);
+});
+
+test('intervention : étapes de la fiche (comme la 20XX)', () => {
+  const options = { availableReferences: ['MOB-2'] };
+  // Étape 1 : seulement le point de vente et le type.
+  assert.match(interventionStepError(draft({ point: null }), 1, options), /point de vente/);
+  assert.equal(interventionStepError(draft({ codePanne: '', signature: null }), 1, options), null);
+  // Étape 2 : panne et remplacement, pas encore les signatures.
+  assert.match(interventionStepError(draft({ codePanne: '' }), 2, options), /code de panne/);
+  assert.equal(interventionStepError(draft({ signature: null, signatureTechnicien: null }), 2, options), null);
+  // Étape 3 : tout, signatures comprises (celle de l'agence attend la validation à distance).
+  assert.match(interventionStepError(draft({ signatureTechnicien: null }), 3, options), /technicien/);
+  assert.equal(interventionStepError(draft({ signature: null }), 3, { ...options, remote: true }), null);
 });
 
 test('intervention : corps envoyé à la base', () => {

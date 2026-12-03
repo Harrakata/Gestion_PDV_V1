@@ -2,7 +2,7 @@
 
 Le technicien signe seul l'intervention et l'**envoie pour validation**. Le chef d'agence (Terminaux 20XX), ou le chef d'agence ou la guichetière au choix du technicien (Terminaux MOBI), la **signe et la valide** depuis son espace, ou la **refuse** avec un motif. Tant qu'elle n'est pas validée, rien n'est enregistré : ni l'intervention, ni le remplacement (pièce ou terminal), ni la fiche.
 
-Deux fonctionnalités indépendantes (Profil et Fonctionnalité), désactivées par défaut :
+Deux fonctionnalités indépendantes (menu Fonctionnalités), désactivées par défaut :
 
 | Fonctionnalité | Clé | Destinataire |
 |---|---|---|
@@ -14,7 +14,7 @@ Désactivée : fonctionnement d'avant, les deux signatures se font sur l'apparei
 ## Mise en service
 
 1. Exécuter `supabase/migrations/202612051200_validation_interventions.sql` (après `202612011200_mobi_maintenance.sql`). Résultat attendu : `Validation des interventions installée`. Migration relançable.
-2. Activer une ou les deux fonctionnalités dans Espace Exploitation → Profil et Fonctionnalité.
+2. Activer une ou les deux fonctionnalités dans Espace Exploitation → Fonctionnalités.
 3. Facultatif : Notifications → type « Validation d'intervention » (activé par défaut).
 
 ## Parcours

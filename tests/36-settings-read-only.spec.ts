@@ -30,7 +30,7 @@ const open = async (page: Page, level: string) => {
   return backend;
 };
 
-const SECTIONS = [/^Pointage/, /^Paramètre Formule/, /^Rapports Power BI/, /^Langue/, /^Mode de ressources/, /^Personnalisation —/, /^Personnalisation App Mobile/];
+const SECTIONS = [/^Pointage/, /^Paramètre Formule/, /^Rapports Power BI/, /^Langue/, /^Mode de ressources/, /^Notification SMS/, /^Personnalisation —/, /^Personnalisation App Mobile/];
 const FORMULAS = [/^Salaire Guichetière/, /^Rélicat Différence/, /^Prime Formule/, /^Pénalité/, /^Prélèvements/, /^Transport/];
 const main = (page: Page) => page.locator('.app-space-main');
 const openAll = async (page: Page) => {

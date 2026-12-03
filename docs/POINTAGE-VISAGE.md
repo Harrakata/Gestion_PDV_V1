@@ -40,7 +40,7 @@ Validation sur place : le mot de passe est vérifié sur le compte du chef conne
 ## Mise en service (par client)
 
 1. Appliquer la migration `supabase/migrations/202612041200_pointage_visage.sql`.
-2. Activer « Vérification du visage au pointage » dans Exploitation → Profil et Fonctionnalité. Elle est désactivée par défaut. **Désactivée, le pointage passe du matricule directement à la signature.**
+2. Activer « Vérification du visage au pointage » dans Exploitation → Fonctionnalités. Elle est désactivée par défaut. **Désactivée, le pointage passe du matricule directement à la signature.**
 3. Choisir l'option et l'exigence dans Paramètres → Pointage.
 4. Vérifier que chaque guichetière a une **photo de profil récente, de face et nette**. Sans photo, l'option choisie s'applique directement.
 5. **Recommandé** : un essai sur site avant la généralisation (quelques guichetières, appareils réels), pour régler l'exigence.

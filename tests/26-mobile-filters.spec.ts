@@ -33,7 +33,7 @@ const open = async (page: Page, screen: string) => {
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 const screens = [
   { screen: 'ccope', search: 'Rechercher une opération', filters: ['Région', 'Agences', 'Guichetière', 'Préposé'] },
-  { screen: 'planification', search: /Rechercher une agence/, filters: ['Régions', 'Agences', 'Techniciens', 'Créneaux', 'Suivis'] },
+  { screen: 'planification', search: /Rechercher une agence/, filters: ['Régions', 'Agences', 'Techniciens', 'Créneaux', 'États'] },
   { screen: 'ccopeglob', search: 'Rechercher une opération détaillée', filters: ['Région', 'Agences', 'Guichetière', 'Tous les paris', 'Préposé'] },
   { screen: 'mobi', search: 'Rechercher une agence', filters: ['Région', 'Conformité'] },
   { screen: 'maintenance', search: /Rechercher un terminal/, filters: ['Régions', 'Agences', 'Terminaux', 'Suivi'] },
@@ -262,16 +262,16 @@ test.describe('téléphone', () => {
     await open(page, 'planification');
     const bar = page.locator('[data-mobile-filters]');
     await bar.getByRole('button', { name: 'Filtres' }).tap();
-    await bar.getByRole('combobox').filter({ hasText: 'Suivis' }).tap();
-    await page.getByRole('option', { name: 'Planifiée' }).tap();
+    await bar.getByRole('combobox').filter({ hasText: 'États' }).tap();
+    await page.getByRole('option', { name: 'À venir' }).tap();
     await page.getByRole('option', { name: 'Annulée' }).tap();
     await page.keyboard.press('Escape');
     const toggle = bar.getByRole('button', { name: 'Filtres, 1 actif(s)' });
     await toggle.tap();
-    await expect(bar).toContainText('Planifiée, Annulée');
+    await expect(bar).toContainText('À venir, Annulée');
     await toggle.tap();
     await bar.getByRole('button', { name: 'Effacer les filtres' }).tap();
-    await expect(bar.getByRole('combobox').filter({ hasText: 'Suivis' })).toBeVisible();
+    await expect(bar.getByRole('combobox').filter({ hasText: 'États' })).toBeVisible();
   });
 });
 

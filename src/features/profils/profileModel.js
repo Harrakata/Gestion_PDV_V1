@@ -81,8 +81,9 @@ export const getManagedUserSubtitle = (spaceKey, user) => {
  * Droits d'un profil : écriture, lecture, autorisés, et total des onglets réglables.
  * @param extraKeys clés hors catalogue à compter (rapports Power BI existants) : le total est le même
  *   pour tous les profils, et une clé d'un rapport supprimé n'est plus comptée.
+ * @param isGrantable clé comptée dans le total (onglets que le client peut accorder : plafond des droits).
  */
-export const countSpaceAccessLevels = (spaceKey, permissions, extraKeys = []) => {
+export const countSpaceAccessLevels = (spaceKey, permissions, extraKeys = [], isGrantable = () => true) => {
   const normalized = normalizeAppSpaceProfilePermissions(spaceKey, permissions, EXPLOITATION_ACCESS_LEVELS.NONE);
   const keys = [...Object.keys(buildDefaultAppSpaceProfilePermissions(spaceKey, EXPLOITATION_ACCESS_LEVELS.NONE)), ...extraKeys];
   const values = keys.map((key) => normalized[key] || EXPLOITATION_ACCESS_LEVELS.NONE);
@@ -91,12 +92,12 @@ export const countSpaceAccessLevels = (spaceKey, permissions, extraKeys = []) =>
     writeCount: values.filter((value) => value === EXPLOITATION_ACCESS_LEVELS.WRITE).length,
     readCount: values.filter((value) => value === EXPLOITATION_ACCESS_LEVELS.READ).length,
     allowedCount: values.filter((value) => value !== EXPLOITATION_ACCESS_LEVELS.NONE).length,
-    // Nombre total d'onglets et sous-onglets réglables pour l'espace (rapports Power BI fournis compris).
-    totalCount: values.length,
+    // Nombre total d'onglets et sous-onglets que le client peut accorder (rapports Power BI fournis compris).
+    totalCount: keys.filter(isGrantable).length,
   };
 };
 
-export const countAccessLevels = (permissions, extraKeys = []) => countSpaceAccessLevels(EXPLOITATION_SPACE_KEY, permissions, extraKeys);
+export const countAccessLevels = (permissions, extraKeys = [], isGrantable) => countSpaceAccessLevels(EXPLOITATION_SPACE_KEY, permissions, extraKeys, isGrantable);
 export const getProfileStatusTone = (status) => status === 'Actif' ? 'success' : 'neutral';
 
 export const getTabAndDescendantKeys = (items, tabKey) =>

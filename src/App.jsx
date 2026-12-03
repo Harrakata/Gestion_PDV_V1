@@ -180,6 +180,7 @@ const App = () => (
             <Route path="chiffres-daffaires"          element={<LazyRoute><ChiffresDaffairesPage /></LazyRoute>} />
             <Route path="parametres"                  element={<LazyRoute><ParametresPage /></LazyRoute>} />
             <Route path="profils-exploitation"              element={<LazyRoute><ProfilsExploitationPage /></LazyRoute>} />
+            <Route path="fonctionnalites"                   element={<LazyRoute><ProfilsExploitationPage page="fonctionnalites" /></LazyRoute>} />
             <Route path="notifications-exploitation"        element={<LazyRoute><NotificationsExploitationPage /></LazyRoute>} />
             <Route path="rapports"                          element={<LazyRoute><RapportsPage /></LazyRoute>} />
             <Route path="absences"                          element={<LazyRoute><AbsencesExploitationPage /></LazyRoute>} />

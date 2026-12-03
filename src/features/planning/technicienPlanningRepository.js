@@ -108,6 +108,30 @@ export function createTechnicienPlanningRepository(client) {
       return { interventions, terminaux, mobiInterventions, techniciens };
     },
 
+    /**
+     * Interventions 20XX d'un technicien depuis une date (« Mes interventions 20XX »), les plus récentes
+     * d'abord, avec la référence et l'agence de leur terminal.
+     */
+    async interventionsOfTechnicien({ technicienId, since, limit = 30 }) {
+      const tech = String(technicienId ?? '').trim();
+      if (!tech) return [];
+      const interventions = check(await client.from('interventions_maintenance')
+        .select('id, terminal_id, technicien_id, type_intervention, sous_ensemble, code_panne_id, code_intervention_id, commentaire, statut, date_intervention, date_fin, geo_refused')
+        .eq('technicien_id', tech)
+        .gte('date_intervention', since)
+        .order('date_intervention', { ascending: false })
+        .limit(limit)) || [];
+      const terminaux = await fetchTerminauxOf(client, interventions, 'id, agence_id, reference').catch(() => []);
+      const agenceIds = [...new Set(terminaux.map((row) => row.agence_id).filter((id) => id != null))];
+      const agences = agenceIds.length ? await optional(client.from('agences').select('id, nom').in('id', agenceIds)) : [];
+      const terminalById = new Map(terminaux.map((row) => [String(row.id), row]));
+      const agenceById = new Map(agences.map((row) => [String(row.id), row.nom]));
+      return interventions.map((row) => {
+        const terminal = terminalById.get(String(row.terminal_id));
+        return { ...row, terminal_reference: terminal?.reference || '', agence_nom: terminal ? agenceById.get(String(terminal.agence_id)) || '' : '' };
+      });
+    },
+
     /** Noms des campagnes (lus une fois : ils ne changent pas d'une minute à l'autre). */
     async campagnes() {
       return optional(client.from('campagnes').select('id, nom, date_debut, statut').order('date_debut', { ascending: true }));

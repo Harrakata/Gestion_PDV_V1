@@ -40,6 +40,22 @@ const maintenanceFrom = (row, options) => ({
   corps: maintenanceBody(row, options),
   envoye_par_nom: row.technicien_nom || row.technicien_matricule || null,
 });
+// Demandes de modification du planning MOBI (mobi_planning_demandes), comme celles du 20XX.
+const MOBI_DEMANDES = 'mobi_planning_demandes';
+// Lectures de sécurité espacées (budget de la cloche, tests/34) : un changement arrive en temps réel.
+const MOBI_DEMANDES_INTERVAL = resources.blockedDevices;
+const mobiDemandeBody = (row, { withAgence = true } = {}) => lines(
+  row.code_point_vente ? `Point de vente : ${row.code_point_vente}` : null,
+  withAgence && row.agence_nom ? `Agence : ${row.agence_nom}` : null,
+  row.date_prevue ? `Planning du ${fmtDate(row.date_prevue)}` : null,
+  row.date_souhaitee ? `Date souhaitée → ${fmtDate(row.date_souhaitee)}` : null,
+  row.motif ? `« ${row.motif} »` : null,
+);
+const mobiDemandeFrom = (row, options) => ({
+  titre: `${row.technicien_nom || row.technicien_matricule || 'Technicien'} — ${getMaintenancePlanningRequestTypeLabel(row.type_demande)} (MOBI)`,
+  corps: mobiDemandeBody(row, options),
+  envoye_par_nom: row.technicien_nom || row.technicien_matricule || null,
+});
 const pdvBody = (row) => lines(
   row.requested_region ? `Région → ${row.requested_region}` : null,
   row.requested_agence_nom ? `Agence → ${row.requested_agence_nom}` : null,
@@ -192,6 +208,16 @@ export const SPACE_SOURCES = {
         (row) => maintenanceFrom(row),
       ), { key: 'maint', title: 'Demandes de maintenance', description: 'En attente exploitation', to: '/espace-exploitation/maintenance-terminaux', severity: 'amber' }),
     },
+    {
+      key: 'maint-mobi',
+      tables: [MOBI_DEMANDES],
+      minInterval: MOBI_DEMANDES_INTERVAL,
+      load: async (repository) => alertList(toMessages(
+        await repository.fetchDemandes(MOBI_DEMANDES, [['statut', MAINTENANCE_REQUEST_STATUSES.PENDING_EXPLOITATION]]),
+        'mobid',
+        (row) => mobiDemandeFrom(row),
+      ), { key: 'maint-mobi', title: 'Demandes de planning MOBI', description: 'En attente exploitation', to: '/espace-exploitation/points-vente-mobi', severity: 'amber' }),
+    },
     paymentsSource(
       () => [['statutGlobal', DEMANDE_STATUSES.PENDING_EXPLOITATION]],
       { title: 'Paiements de gain à autoriser', description: 'En attente exploitation', to: '/espace-exploitation/autorisation-paiement-gain' },
@@ -236,6 +262,17 @@ export const SPACE_SOURCES = {
         'maint',
         (row) => maintenanceFrom(row, { withAgence: false }),
       ), { key: 'maint', title: 'Demandes de maintenance', description: 'À valider pour votre agence', to: '/espace-chef-agence/maintenance-terminaux', severity: 'amber' }),
+    },
+    {
+      key: 'maint-mobi',
+      tables: [MOBI_DEMANDES],
+      minInterval: MOBI_DEMANDES_INTERVAL,
+      concerns: sameAs('agence_nom', 'agenceNom'),
+      load: async (repository, ctx) => alertList(toMessages(
+        await repository.fetchDemandes(MOBI_DEMANDES, [['statut', MAINTENANCE_REQUEST_STATUSES.PENDING_CHEF], ['agence_nom', ctx.agenceNom]]),
+        'mobid',
+        (row) => mobiDemandeFrom(row, { withAgence: false }),
+      ), { key: 'maint-mobi', title: 'Demandes de planning MOBI', description: 'À valider pour votre agence', to: '/espace-chef-agence/points-vente-mobi', severity: 'amber' }),
     },
     {
       key: 'planning',
@@ -356,6 +393,25 @@ export const SPACE_SOURCES = {
         }),
         'info',
       ), { key: 'demande', title: 'Vos demandes de planning', description: 'En cours de traitement', to: '/espace-technicien', ctaLabel: 'Voir le suivi', severity: 'amber' }),
+    },
+    {
+      key: 'demande-mobi',
+      tables: [MOBI_DEMANDES],
+      minInterval: MOBI_DEMANDES_INTERVAL,
+      concerns: sameAs('technicien_id', 'technicienId'),
+      load: async (repository, ctx) => alertList(toMessages(
+        await repository.fetchDemandes(MOBI_DEMANDES, [
+          ['technicien_id', ctx.technicienId],
+          ['statut', [MAINTENANCE_REQUEST_STATUSES.PENDING_CHEF, MAINTENANCE_REQUEST_STATUSES.PENDING_EXPLOITATION]],
+        ]),
+        (row) => (row.statut === MAINTENANCE_REQUEST_STATUSES.PENDING_CHEF ? 'mobic' : 'mobie'),
+        (row) => ({
+          titre: `${getMaintenancePlanningRequestTypeLabel(row.type_demande)} (MOBI) — ${row.statut}`,
+          corps: mobiDemandeBody(row),
+          envoye_par_nom: null,
+        }),
+        'info',
+      ), { key: 'demande-mobi', title: 'Vos demandes de planning MOBI', description: 'En cours de traitement', to: '/espace-technicien', ctaLabel: 'Voir le suivi', severity: 'amber' }),
     },
     refusedSource('interventions_maintenance', 'technicien_id', 'technicienId', {
       title: 'Intervention(s) refusée(s)', description: 'Hors zone agence — annulée(s)', to: '/espace-technicien',

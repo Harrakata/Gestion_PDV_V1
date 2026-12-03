@@ -1,6 +1,8 @@
 import { supabase } from '@/lib/supabaseClient';
 import { STORAGE_BUCKET } from '@/lib/clientConfig';
 import { lightenDocument } from '@/lib/photos';
+import { smsStepOfTransition } from '@/features/paiementGain/smsParieurModel';
+import { DEMANDE_STATUSES } from '@/lib/paiementGainUtils';
 
 export const buildFullName = (prenom, nom) => [prenom, nom].filter(Boolean).join(' ').trim();
 
@@ -39,7 +41,7 @@ export const recordPaiementGainEvent = async ({
     return { error: new Error('Informations insuffisantes pour journaliser l’événement.') };
   }
 
-  return supabase.from('paiement_gain_workflow_events').insert({
+  const result = await supabase.from('paiement_gain_workflow_events').insert({
     demandeId,
     codeDemande,
     actionType,
@@ -51,6 +53,15 @@ export const recordPaiementGainEvent = async ({
     statusAfter,
     commentaire,
   });
+
+  // SMS au parieur pour les étapes réglables (soumission, validations, refus hors chef d'agence) :
+  // la fonction serveur l'envoie seulement si l'étape est active (Paramètres → Notification SMS).
+  const step = smsStepOfTransition({ actionType, actorType, statusBefore, statusAfter }, {
+    REJECTED: DEMANDE_STATUSES.REJECTED, AUTHORIZED: DEMANDE_STATUSES.AUTHORIZED_FOR_PAYMENT, PAID: DEMANDE_STATUSES.PAID,
+  });
+  if (step) notifyParieurBySms(demandeId, step);
+
+  return result;
 };
 
 /**

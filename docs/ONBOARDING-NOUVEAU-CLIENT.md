@@ -209,11 +209,11 @@ La base est vide de profils → l'app passe en **mode bootstrap** :
    temporaire (cf. logique de `EspaceExploitationPage`). Il n'est accordé que si la base
    confirme qu'aucun profil n'est encore lié à un compte ; une erreur de lecture vaut refus.
 3. Dans l'app, créer immédiatement votre **profil Exploitation** et le lier à ce
-   compte (onglet « Profil et Fonctionnalité »).
+   compte (menu « Utilisateurs »).
 
 ### Étape 3.2 — Définir l'identité du client
 
-Espace Exploitation → **Profil et Fonctionnalité** → carte **« Identité client »** :
+Espace Exploitation → **Fonctionnalités** → carte **« Identité client »** :
 - Nom affiché (ex. `PMU Niger`), devise et URL du logo.
 - (L'identifiant technique `pmu-niger` est figé par `VITE_CLIENT_ID`.)
 → Le header, le pied de page et l'accueil reprennent automatiquement nom + logo ;
@@ -226,7 +226,7 @@ modules selon le périmètre vendu au client (CCOPE, Power BI, Audit, Notificati
 Planning, Maintenance, PDV mobi, Pointage, Paiement gros gain, **Tickets / Incidents**,
 **Demandes d'absence**, espaces…).
 
-> Nouveaux onglets exploitation livrés (gérés via **« Profil et Fonctionnalité »**
+> Nouveaux onglets exploitation livrés (gérés via **« Utilisateurs »** et **« Fonctionnalités »**
 > → droits par profil) : **Rapports**, **Tickets / Incidents**, **Demandes d'absence**,
 > **Santé synchro** (visible si « Usage hors-ligne » actif), **Performance**. Activés
 > par défaut pour l'admin ; à accorder aux autres profils si nécessaire. Les tables

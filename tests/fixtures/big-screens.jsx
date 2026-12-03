@@ -41,7 +41,7 @@ const SCREENS = {
   ccopeglob: () => import('@/pages/exploitation/CcopeGlobPage').then(({ default: C }) => <C />),
   performance: () => import('@/pages/exploitation/PerformancePage').then(({ default: C }) => <C />),
   regional: () => import('@/components/directeur_regional/RegionalMaintenanceSection').then(({ default: C }) => <C regionName="Kinshasa" />),
-  planification: () => import('@/components/maintenance/MaintenancePlanningSection').then(({ default: C }) => <C title="Planification de Maintenance" canManage />),
+  planification: () => import('@/components/maintenance/MaintenancePlanningSection').then(({ default: C }) => <C title="Planification des interventions 20XX" canManage />),
   maintenance: () => {
     try { localStorage.setItem('ps:maintenance-terminaux:outerTab', '"suivi"'); } catch { /* stockage indisponible */ }
     return import('@/pages/exploitation/MaintenanceTerminauxPage').then(({ default: C }) => <C />);

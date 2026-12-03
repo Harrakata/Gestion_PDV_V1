@@ -6,7 +6,8 @@
 import { canWriteExploitationPath, normalizeExploitationPermissions } from '../../../src/lib/exploitationProfiles.js';
 
 const CARD_TABLES = {
-  profils_exploitation: { menu: () => 'profils-exploitation' },
+  // super_utilisateur : compte réservé aux super utilisateurs (migration 202612091200 ; colonne absente avant).
+  profils_exploitation: { menu: () => 'profils-exploitation', extra: 'super_utilisateur' },
   chefs_agence: { menu: () => 'chefs-agence', extra: 'is_current' },
   guichetieres: { menu: () => 'guichetieres', extra: 'is_current' },
   chefs_secteur: { menu: () => 'chefs-secteur', extra: 'is_current' },
@@ -24,6 +25,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MIN_PASSWORD = 8;
 const PAGE = 1000;
 const MISSING_TABLE = new Set(['42P01', 'PGRST205']); // niveau secteur non installé, par exemple
+const MISSING_COLUMN = new Set(['42703', 'PGRST204']); // super utilisateurs pas encore installés
 
 class Refusal extends Error {
   constructor(message, status) { super(message); this.status = status; }
@@ -40,7 +42,9 @@ const asObject = (value) => { try { return typeof value === 'string' ? JSON.pars
 const MENU_SECTIONS = { 'profils-exploitation': 'profils-exploitation.profils' };
 
 const readRights = async (admin, callerId) => {
-  const { data, error } = await admin.from('profils_exploitation').select('id, permissions').eq('auth_user_id', callerId).eq('statut', 'Actif');
+  const own = (columns) => admin.from('profils_exploitation').select(columns).eq('auth_user_id', callerId).eq('statut', 'Actif');
+  let { data, error } = await own('id, permissions, super_utilisateur');
+  if (error && MISSING_COLUMN.has(error.code)) ({ data, error } = await own('id, permissions'));
   if (error) throw error;
   if (data.length) {
     const profiles = data.map((profile) => asObject(profile.permissions) || {});
@@ -50,23 +54,32 @@ const readRights = async (admin, callerId) => {
       const section = MENU_SECTIONS[menu];
       return !section || !Object.hasOwn(raw, section) || raw[section] === 'write';
     };
-    return (menu) => profiles.some((raw) => canWriteExploitationPath(normalizeExploitationPermissions(raw), menu) && sectionAllows(raw, menu));
+    const canWrite = (menu) => profiles.some((raw) => canWriteExploitationPath(normalizeExploitationPermissions(raw), menu) && sectionAllows(raw, menu));
+    // Seul un super utilisateur agit sur le compte d'un super utilisateur.
+    canWrite.isSuper = data.some((profile) => profile.super_utilisateur === true);
+    return canWrite;
   }
   // Mise en service : le tout premier compte, créé dans Supabase, tant qu'aucun profil n'existe.
   const first = await admin.from('profils_exploitation').select('id', { count: 'exact', head: true });
   if (first.error) throw first.error;
   if (first.count !== 0) refuse('Compte non autorisé à gérer les utilisateurs.');
-  return () => true;
+  const all = () => true;
+  all.isSuper = true;
+  return all;
 };
 
 // ── Fiches auxquelles un compte donne accès ─────────────────────────────────
 const readCards = async (admin, refine) => (await Promise.all(Object.entries(CARD_TABLES).map(async ([table, { menu, extra }]) => {
-  const { data, error } = await refine(admin.from(table).select(['id', 'auth_user_id', 'email', extra].filter(Boolean).join(', ')));
+  const select = (columns) => refine(admin.from(table).select(columns.filter(Boolean).join(', ')));
+  let { data, error } = await select(['id', 'auth_user_id', 'email', extra]);
+  if (error && extra && MISSING_COLUMN.has(error.code)) ({ data, error } = await select(['id', 'auth_user_id', 'email']));
   if (error) {
     if (MISSING_TABLE.has(error.code)) return [];
     throw error;
   }
-  return data.filter((card) => card.is_current !== false).map((card) => ({ table, id: card.id, userId: card.auth_user_id, email: normalizeEmail(card.email), menu: menu(card) }));
+  return data.filter((card) => card.is_current !== false).map((card) => ({
+    table, id: card.id, userId: card.auth_user_id, email: normalizeEmail(card.email), menu: menu(card), superUser: card.super_utilisateur === true,
+  }));
 }))).flat();
 
 const cardsOfAccount = (admin, userId) => readCards(admin, (query) => query.eq('auth_user_id', userId));
@@ -78,8 +91,9 @@ const cardsOfEmail = async (admin, email) => {
 };
 const distinct = (cards) => [...new Map(cards.map((card) => [`${card.table}:${card.id}`, card])).values()];
 
+const allowedCard = (canWrite, card) => canWrite(card.menu) && (!card.superUser || canWrite.isSuper === true);
 const requireCards = (canWrite, cards) => {
-  if (!cards.every((card) => canWrite(card.menu))) refuse(NOT_ALLOWED);
+  if (!cards.every((card) => allowedCard(canWrite, card))) refuse(NOT_ALLOWED);
 };
 
 // ── Comptes ─────────────────────────────────────────────────────────────────
@@ -137,7 +151,7 @@ const create = async ({ admin, canWrite, body }) => {
   const linked = await cardsOfAccount(admin, existing.id);
   if (linked.length) {
     // Une personne, plusieurs rôles : le compte sert aussi à la nouvelle fiche, sans changer son mot de passe.
-    if (!table || linked.some((card) => card.table === table) || !linked.every((card) => canWrite(card.menu))) refuse(EMAIL_TAKEN, 409);
+    if (!table || linked.some((card) => card.table === table) || !linked.every((card) => allowedCard(canWrite, card))) refuse(EMAIL_TAKEN, 409);
     return { user: publicUser(existing), reused: true, passwordKept: true };
   }
   // Compte sans fiche (fiche supprimée, premier compte créé dans Supabase) : repris tel quel.

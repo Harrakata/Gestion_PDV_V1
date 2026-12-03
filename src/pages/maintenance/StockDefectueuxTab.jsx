@@ -17,6 +17,8 @@ import KpiStatCard from '@/components/analytics/KpiStatCard';
 import { getStockDefectueuxRecordIds, regrouperStockDefectueuxActif } from '@/lib/stockDefectueux';
 import { AlertTriangle, Package, UserCheck, Wrench, CheckCircle2, Search } from 'lucide-react';
 import { appLocale } from '@/i18n/language';
+import { useModelesTerminal } from '@/features/sousEnsembles/useTypesTerminal';
+import { typesTerminalConfigures } from '@/features/sousEnsembles/sousEnsemblesModel';
 
 const ALL = '__all__';
 
@@ -56,6 +58,9 @@ const StockDefectueuxTab = ({ canManage = true, technicienId = null }) => {
   const [isLoading, setIsLoading] = useState(false);
   // Filtres multi-select : tableaux de valeurs. Tableau vide = pas de filtre (tout afficher).
   const [filters, setFilters] = useState({ type_sous_ensemble: [], type_terminal: [], statut: [] });
+  // Types de terminal : ceux des modèles configurés et ceux présents dans le stock.
+  const modelesTerminal = useModelesTerminal();
+  const typesTerminal = useMemo(() => typesTerminalConfigures(modelesTerminal, ...stock.map((item) => item.type_terminal)), [modelesTerminal, stock]);
   const [search, setSearch] = useState('');
 
   const [isAssignOpen, setIsAssignOpen] = useState(false);
@@ -241,7 +246,7 @@ const StockDefectueuxTab = ({ canManage = true, technicienId = null }) => {
             <div className="min-w-0 sm:w-28">
               <Combobox
                 multi
-                options={[{ value: ALL, label: 'Terminal' }, { value: '2020', label: '2020' }, { value: '2031', label: '2031' }]}
+                options={[{ value: ALL, label: 'Terminal' }, ...typesTerminal.map((type) => ({ value: type, label: type }))]}
                 value={filters.type_terminal}
                 onSelect={arr => setFilters(f => ({ ...f, type_terminal: arr }))}
                 searchPlaceholder="Rechercher…"

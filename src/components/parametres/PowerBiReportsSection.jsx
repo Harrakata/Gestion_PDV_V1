@@ -46,7 +46,7 @@ export default function PowerBiReportsSection({ readOnly = false, onDenied }) {
     setIsSaving(true);
     try {
       setReports(await repository.save(reports));
-      toast({ title: 'Rapports Power BI enregistrés', description: 'Attribuez-les aux profils dans Profil et Fonctionnalité → États comptables → Rapport Power BI.' });
+      toast({ title: 'Rapports Power BI enregistrés', description: 'Attribuez-les aux profils dans Utilisateurs → États comptables → Rapport Power BI.' });
     } catch (failure) {
       toast({ title: 'Erreur', description: describeError(failure, 'PowerBiReportsSection'), variant: 'destructive' });
     } finally {
@@ -57,7 +57,7 @@ export default function PowerBiReportsSection({ readOnly = false, onDenied }) {
   return (
     <SettingsFields className="space-y-5 border-t px-5 py-5">
       <p className="text-xs text-muted-foreground">
-        Chaque rapport apparaît comme un sous-onglet de « Rapport Power BI » dans Profil et Fonctionnalité : donnez-y accès profil par profil.
+        Chaque rapport apparaît comme un sous-onglet de « Rapport Power BI » dans Utilisateurs : donnez-y accès profil par profil.
         Un lien « Publier sur le web » de Power BI reste public pour qui le connaît : pour des données sensibles, préférez un lien d’intégration sécurisé.
       </p>
 

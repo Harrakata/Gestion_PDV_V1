@@ -7,6 +7,7 @@ import { motion } from 'framer-motion';
 import { rowEntrance } from '@/lib/rowEntrance';
 import { Activity, CalendarClock, ChevronDown, ChevronUp, Search, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import PlanningRequestsTable from '@/components/maintenance/PlanningRequestsTable';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -23,12 +24,10 @@ import KpiStatCard from '@/components/analytics/KpiStatCard';
 import ConfigurationTab from '@/pages/maintenance/ConfigurationTab';
 import MaintenanceAnalyticsSection from '@/components/maintenance/MaintenanceAnalyticsSection';
 import MaintenancePlanningSection from '@/components/maintenance/MaintenancePlanningSection';
-import { formatDisplayDate, formatDisplayDateTime, isSupabaseAuthError } from '@/lib/guichetiereSpace';
+import { formatDisplayDate, isSupabaseAuthError } from '@/lib/guichetiereSpace';
 import {
   isMissingMaintenancePlanningRequestTableError,
   MAINTENANCE_REQUEST_STATUSES,
-  getMaintenancePlanningRequestStatusTone,
-  getMaintenancePlanningRequestTypeLabel,
 } from '@/lib/maintenancePlanningRequests';
 import {
   buildTerminalMonitoringGroups,
@@ -1062,7 +1061,7 @@ const MaintenanceTerminauxPage = () => {
           <div className="space-y-6">
             <MaintenancePlanningSection
               hideMap
-              title={`Planification de Maintenance${agenceRecord?.nom ? ` - ${agenceRecord.nom}` : ''}`}
+              title={`Planification des interventions 20XX${agenceRecord?.nom ? ` - ${agenceRecord.nom}` : ''}`}
               description="Planifiez les passages maintenance de votre agence, affectez les techniciens par matin et après-midi, puis suivez automatiquement les maintenances réellement effectuées."
               shortDescription="Planifiez et suivez les maintenances de votre agence."
               canManage
@@ -1083,77 +1082,27 @@ const MaintenanceTerminauxPage = () => {
               </Card>
             ) : (
               <Card>
-                <CardHeader>
-                  <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                    <div>
-                      <CardTitle className="text-2xl text-primary">Demandes de modification des techniciens</CardTitle>
+                <CardHeader className="pb-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <CardTitle className="text-primary">Demandes de modification des techniciens</CardTitle>
                       <CardDescription>
                         Validez d’abord les demandes de vos techniciens avant leur transmission à l’Exploitation.
                       </CardDescription>
                     </div>
-                    <Badge variant="warning">
+                    <Badge variant="warning" className="shrink-0">
                       En attente chef : {pendingPlanningRequestsCount}
                     </Badge>
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <Table>
-                    <TableCaption>
-                      {planningRequests.length === 0
-                        ? 'Aucune demande de modification maintenance pour cette agence.'
-                        : `${planningRequests.length} demande(s) affichée(s).`}
-                    </TableCaption>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Technicien</TableHead>
-                        <TableHead>Date planifiée</TableHead>
-                        <TableHead>Créneau</TableHead>
-                        <TableHead>Type</TableHead>
-                        <TableHead>Date souhaitée</TableHead>
-                        <TableHead>Statut</TableHead>
-                        <TableHead>Suivi</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {planningRequests.map((request) => (
-                        <TableRow key={request.id}>
-                          <TableCell>{request.technicien_nom || request.technicien_matricule}</TableCell>
-                          <TableCell>{formatDisplayDate(request.date_planification)}</TableCell>
-                          <TableCell>{request.creneau === 'apres_midi' ? 'Après-midi' : 'Matin'}</TableCell>
-                          <TableCell>{getMaintenancePlanningRequestTypeLabel(request.type_demande)}</TableCell>
-                          <TableCell>{formatDisplayDate(request.date_souhaitee)}</TableCell>
-                          <TableCell>
-                            <StatusBadge tone={getMaintenancePlanningRequestStatusTone(request.statut)}>
-                              {request.statut}
-                            </StatusBadge>
-                          </TableCell>
-                          <TableCell className="max-w-[260px] whitespace-normal text-sm text-muted-foreground">
-                            {request.commentaire_chef || request.commentaire_exploitation || request.motif || 'Aucun commentaire'}
-                            <div className="mt-1 text-xs">
-                              {request.date_traitement_chef ? `Chef : ${formatDisplayDateTime(request.date_traitement_chef)}` : ''}
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {request.statut === MAINTENANCE_REQUEST_STATUSES.PENDING_CHEF ? (
-                              <div className="flex justify-end gap-2">
-                                <Button size="touch" className="sm:h-9" onClick={() => handleProcessPlanningRequest(request, true)} disabled={isLoading}>
-                                  Valider
-                                </Button>
-                                <Button size="touch" className="sm:h-9" variant="destructive" onClick={() => handleProcessPlanningRequest(request, false)} disabled={isLoading}>
-                                  Refuser
-                                </Button>
-                              </div>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">
-                                {request.traitee_par_chef || request.traitee_par_exploitation || 'Traitée'}
-                              </span>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                  <PlanningRequestsTable
+                    requests={planningRequests}
+                    canProcess={(request) => request.statut === MAINTENANCE_REQUEST_STATUSES.PENDING_CHEF}
+                    onProcess={handleProcessPlanningRequest}
+                    disabled={isLoading}
+                    emptyText="Aucune demande de modification maintenance pour cette agence."
+                  />
                 </CardContent>
               </Card>
             )}

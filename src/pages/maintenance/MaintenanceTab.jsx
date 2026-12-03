@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { describeError } from '@/lib/errors';
+import { describeError, reportError } from '@/lib/errors';
+import { createTechnicienPlanningRepository } from '@/features/planning/technicienPlanningRepository';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -19,13 +20,13 @@ import { supabase, publicSupabase } from '@/lib/supabaseClient';
 import { STORAGE_BUCKET } from '@/lib/clientConfig';
 import { motion } from 'framer-motion';
 import SignatureCanvas from 'react-signature-canvas';
-import { Building2, CalendarClock, Globe, Wrench, ClipboardList, PlusCircle, Trash2, AlertTriangle, FileText, CheckCircle2, MapPin, History as HistoryIcon } from 'lucide-react';
+import { Building2, CalendarClock, Globe, Wrench, ClipboardList, PlusCircle, Trash2, AlertTriangle, FileText, CheckCircle2, MapPin, History as HistoryIcon, Loader2 } from 'lucide-react';
 import KpiStatCard from '@/components/analytics/KpiStatCard';
 import { ajouterAuStockDefectueux } from '@/lib/stockDefectueux';
 import { fetchRegions, buildRegionOptions, normalizeRegionText } from '@/lib/regions';
 import { fetchSecteurs, buildSecteurOptions } from '@/lib/secteurs';
-import { APP_SPACE_SETTINGS_KEY } from '@/lib/exploitationProfiles';
-import { getCurrentPosition, checkAgencyProximity, formatDistance, GEO_DEFAULT_RADIUS_M, GEO_FEATURE_KEY } from '@/lib/geolocation';
+import { APP_SPACE_SETTINGS_KEY, normalizeAppSpaceFunctionalities } from '@/lib/exploitationProfiles';
+import { getCurrentPosition, checkAgencyProximity, formatDistance, GEO_DEFAULT_RADIUS_M, isGeoEnabledForScreen } from '@/lib/geolocation';
 import { enqueueOffline, isOfflineEnabledForScreen } from '@/lib/offlineQueue';
 import { cachedQuery } from '@/lib/offlineCache';
 import PhotoGallery from '@/components/photos/PhotoGallery';
@@ -238,7 +239,10 @@ const ValidationInfoBlock = ({ label, value, tone = 'default', fullWidth = false
   );
 };
 
-const MaintenanceTab = ({ technicien }) => {
+// hideHeader : carte de titre masquée quand l'écran est déjà titré (Intervention → Terminaux 20XX).
+const MY_INTERVENTIONS_DAYS = 60;
+
+const MaintenanceTab = ({ technicien, hideHeader = false }) => {
   const { toast } = useToast();
   // Validation à distance : le technicien signe seul, le chef d'agence valide depuis son espace.
   const remoteValidation = useFeature(VALIDATION_FEATURES['20xx']);
@@ -305,7 +309,7 @@ const MaintenanceTab = ({ technicien }) => {
       () => supabase.from('app_settings').select('value').eq('key', APP_SPACE_SETTINGS_KEY).maybeSingle(),
     )
       .then(({ data }) => {
-        setGeoEnabled(data?.value?.[GEO_FEATURE_KEY] === true);
+        setGeoEnabled(isGeoEnabledForScreen(normalizeAppSpaceFunctionalities(data?.value), 'maintenance'));
         setOfflineEnabled(isOfflineEnabledForScreen(data?.value, 'maintenance'));
       })
       .catch(() => {});
@@ -316,6 +320,8 @@ const MaintenanceTab = ({ technicien }) => {
   const [piecesRechange, setPiecesRechange] = useState([]);
   const [recentInterventions, setRecentInterventions] = useState([]);
   const [isRecentInterventionsLoading, setIsRecentInterventionsLoading] = useState(false);
+  // « Mes interventions 20XX » : celles du technicien sur les derniers jours (comme « Mes interventions MOBI »).
+  const [myInterventions, setMyInterventions] = useState([]);
   const [chefAgence, setChefAgence] = useState(null);
   const [technicienSignature, setTechnicienSignature] = useState(null);
   const [chefAgenceSignature, setChefAgenceSignature] = useState(null);
@@ -1805,6 +1811,17 @@ const MaintenanceTab = ({ technicien }) => {
     }
   };
 
+  // Relue à l'ouverture et après chaque intervention (récapitulatif affiché puis refermé).
+  useEffect(() => {
+    if (technicien?.id == null || (typeof navigator !== 'undefined' && !navigator.onLine)) return undefined;
+    let active = true;
+    const since = new Date(Date.now() - MY_INTERVENTIONS_DAYS * 24 * 3600 * 1000).toISOString();
+    createTechnicienPlanningRepository(supabase).interventionsOfTechnicien({ technicienId: technicien.id, since })
+      .then((rows) => { if (active) setMyInterventions(rows || []); })
+      .catch((loadError) => reportError(loadError, { where: 'MaintenanceTab.mesInterventions' }));
+    return () => { active = false; };
+  }, [technicien?.id, recap]);
+
   const resetForm = () => {
     clearValidationDraft();
     setForm({
@@ -1934,17 +1951,19 @@ const MaintenanceTab = ({ technicien }) => {
       animate={{ opacity: 1, y: 0 }}
       className="mt-4 space-y-6"
     >
-      <Card variant="accent">
-        <CardHeader className="relative">
-          <CardTitle className="flex items-center text-3xl font-bold text-primary">
-            <ClipboardList className="mr-3 h-8 w-8" />
-            Faire une Maintenance
-          </CardTitle>
-          <CardDescription>
-            Saisissez et archivez une intervention de maintenance sur un terminal.
-          </CardDescription>
-        </CardHeader>
-      </Card>
+      {hideHeader ? null : (
+        <Card variant="accent">
+          <CardHeader className="relative">
+            <CardTitle className="flex items-center text-3xl font-bold text-primary">
+              <ClipboardList className="mr-3 h-8 w-8" />
+              Faire une Maintenance
+            </CardTitle>
+            <CardDescription>
+              Saisissez et archivez une intervention de maintenance sur un terminal.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      )}
 
       <div className="grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-4">
         <KpiStatCard
@@ -1983,7 +2002,7 @@ const MaintenanceTab = ({ technicien }) => {
       <CardHeader>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <CardTitle className="text-xl text-primary">Fiche de Maintenance</CardTitle>
+              <CardTitle className="flex items-center gap-2 text-primary"><Wrench className="h-5 w-5" /> Fiche d'intervention</CardTitle>
               <CardDescription>
                 Étape {step} sur 3 - Préparez, validez et archivez l'intervention avec signatures
               </CardDescription>
@@ -2713,6 +2732,38 @@ const MaintenanceTab = ({ technicien }) => {
             </div>
           )}
       </CardFooter>
+    </Card>
+
+    <Card data-mes-interventions-20xx>
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2"><ClipboardList className="h-5 w-5 text-primary" /> {`Mes interventions 20XX (${myInterventions.length})`}</CardTitle>
+        <CardDescription>{`Sur les ${MY_INTERVENTIONS_DAYS} derniers jours.`}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {myInterventions.length === 0 ? <EmptyState compact plain title="Aucune intervention 20XX récente" /> : myInterventions.map((row) => (
+          <button
+            type="button"
+            key={row.id}
+            onClick={() => downloadHistoryPdf(row)}
+            title="Cliquer pour afficher/télécharger le PDF"
+            className="flex w-full flex-wrap items-start justify-between gap-2 rounded-xl border border-border p-3 text-left text-sm transition-colors hover:bg-primary/5"
+            data-intervention-20xx={row.id}
+          >
+            <div className="min-w-0">
+              <p className="font-medium text-foreground"><span translate="no">{row.terminal_reference || '—'}</span> · <span translate="no">{row.agence_nom || '—'}</span></p>
+              <p className="text-muted-foreground">
+                {[row.sous_ensemble, getInterventionCodeLabel(row) !== 'N/A' ? getInterventionCodeLabel(row) : null].filter(Boolean).join(' · ') || '—'}
+              </p>
+              <p className="text-xs text-muted-foreground">{formatInterventionDate(row.date_intervention || row.date_fin)}{row.statut ? <> · <span>{row.statut}</span></> : null}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {pdfDownloadingId === row.id ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : null}
+              <StatusBadge tone={row.type_intervention === 'curative' ? 'warning' : 'info'}>{getInterventionTypeLabel(row.type_intervention)}</StatusBadge>
+              {row.geo_refused === true ? <StatusBadge tone="destructive">Refusée</StatusBadge> : null}
+            </div>
+          </button>
+        ))}
+      </CardContent>
     </Card>
 
     {geoWarn && (

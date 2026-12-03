@@ -90,3 +90,15 @@ test('rapports Power BI : même total pour tous les profils, rapport supprimé i
   assert.equal(withReports.writeCount, 1, 'le rapport supprimé ne compte pas');
   assert.equal(without.totalCount, Object.keys(createDefaultFormData().permissions).length + 2);
 });
+
+test('total : seulement les onglets que le client peut accorder (plafond)', () => {
+  const all = countSpaceAccessLevels(EXPLOITATION_SPACE_KEY, {}, ['chiffres-daffaires.rapport-bi.fin']);
+  const closed = new Set(['chiffres-daffaires', 'parametres']);
+  const isGrantable = (key) => !closed.has(key.split('.')[0]);
+  const limited = countSpaceAccessLevels(EXPLOITATION_SPACE_KEY, { parametres: 'write' }, ['chiffres-daffaires.rapport-bi.fin'], isGrantable);
+  const keys = Object.keys(createDefaultFormData().permissions);
+  const hidden = keys.filter((key) => closed.has(key.split('.')[0])).length + 1;
+  assert.ok(hidden > 1);
+  assert.equal(limited.totalCount, all.totalCount - hidden);
+  assert.equal(limited.writeCount, 1, 'les droits du profil restent comptés');
+});

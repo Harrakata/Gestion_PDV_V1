@@ -16,6 +16,7 @@
 --    langue           app_language
 --    ressources       resource_mode, activity_retention
 --    cloture-caisse   cloture_caisse
+--    sms              sms_parieur (Notification SMS, ajouté par 202612081200)
 --    theme            theme_colors
 --    mobile           mobile_customization
 --    * aussi modifiable par l'Exploitation en écriture sur État comptable, comme avant.
@@ -61,6 +62,7 @@ BEGIN
         WHEN p_key = 'app_language' THEN 'parametres.langue'
         WHEN p_key IN ('resource_mode', 'activity_retention') THEN 'parametres.ressources'
         WHEN p_key = 'cloture_caisse' THEN 'parametres.cloture-caisse'
+        WHEN p_key = 'sms_parieur' THEN 'parametres.sms'
         WHEN p_key = 'theme_colors' THEN 'parametres.theme'
         WHEN p_key = 'mobile_customization' THEN 'parametres.mobile'
         WHEN p_key = 'profils_espaces_utilisateurs' THEN 'profils-exploitation.profils'

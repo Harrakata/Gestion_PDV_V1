@@ -1,13 +1,30 @@
 # Edge Function : `notify-parieur-sms`
 
-Envoie un SMS au parieur (gagnant) via **Twilio** à trois moments du workflow de
-paiement de gain :
+Envoie un SMS au parieur (gagnant) via **Twilio** aux étapes du circuit de paiement de gain
+choisies dans **Paramètres → Notification SMS** (réglage `app_settings/sms_parieur`) :
 
-| `event`      | Déclenché depuis                                   | Message |
-|--------------|---------------------------------------------------|---------|
-| `authorized` | Exploitation → « Valider l'autorisation »         | Gain autorisé, agence de paiement désignée |
-| `rejected`   | Chef d'agence → « Refuser la demande »            | Demande non validée |
-| `paid`       | Chef d'agence → « Confirmer le paiement final »   | Paiement effectué |
+| `event`              | Déclenché                                            | Actif sans réglage |
+|----------------------|-----------------------------------------------------|--------------------|
+| `submitted`          | Création de la demande par l'agence                 | non |
+| `chef_validated`     | Validation du chef d'agence                         | non |
+| `regional_validated` | Validation du directeur régional                    | non |
+| `general_validated`  | Validation du directeur général                     | non |
+| `authorized`         | Exploitation → « Valider l'autorisation »           | oui |
+| `rejected`           | Refus (chef d'agence, directeur régional ou général)| oui |
+| `paid`               | Chef d'agence → « Confirmer le paiement final »     | oui |
+
+Pour chaque étape, Paramètres → Notification SMS règle l'envoi (actif ou non) et le texte, avec les
+variables `{prenom}` `{nom}` `{montant}` `{code}` `{agence}`. Une étape désactivée répond
+`{ skipped: true, reason: "disabled" }` sans rien envoyer ni journaliser. Sans texte personnalisé,
+le message par défaut (français ou anglais selon la langue du client) est utilisé.
+
+Les étapes de soumission, de validation et de refus hors chef d'agence partent de
+`recordPaiementGainEvent` (`src/lib/paiementGainService.js`, règle `smsStepOfTransition` de
+`src/features/paiementGain/smsParieurModel.js`) ; l'autorisation, le refus du chef et le paiement
+restent envoyés par leur écran.
+
+Droits : écriture sur Paramètres et sur sa section « Notification SMS », contrôlée par la base
+(`supabase/migrations/202612081200_sms_parieur.sql`).
 
 Le numéro de téléphone provient de la colonne `demandes_paiement_gain."telephoneGagnant"`
 (saisi à la création de la demande). Chaque tentative est journalisée dans

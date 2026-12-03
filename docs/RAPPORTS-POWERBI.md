@@ -10,7 +10,7 @@ L'onglet **États comptables → Rapport Power BI** affiche les rapports attribu
   - le lien web, facultatif ;
   - l'option « Ouvrir dans le navigateur » ;
   - deux cases : **Directeurs régionaux** et **Directeur général**.
-- **Attribuer les rapports aux profils Exploitation** dans **Profil et Fonctionnalité → profil → États comptables → Rapport Power BI**. Chaque rapport y apparaît comme un sous-onglet, avec le niveau Aucun accès, Lecture ou Écriture (Lecture et Écriture affichent le rapport).
+- **Attribuer les rapports aux profils Exploitation** dans **Utilisateurs → profil → États comptables → Rapport Power BI**. Chaque rapport y apparaît comme un sous-onglet, avec le niveau Aucun accès, Lecture ou Écriture (Lecture et Écriture affichent le rapport).
   - Un rapport non réglé dans un profil reste invisible pour ce profil.
   - Attribuer un rapport ouvre en lecture « États comptables » et « Rapport Power BI » s'ils étaient fermés.
 - Les modèles de profil fonctionnent de la même manière.

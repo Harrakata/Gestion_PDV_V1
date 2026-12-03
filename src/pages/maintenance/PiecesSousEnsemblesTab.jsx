@@ -25,6 +25,10 @@ import {
 } from 'lucide-react';
 import KpiStatCard from '@/components/analytics/KpiStatCard';
 import { appLocale } from '@/i18n/language';
+import { reportError } from '@/lib/errors';
+import { createRattachementsRepository } from '@/features/sousEnsembles/rattachementsRepository';
+import { TERMINAL_MODELES_UPDATED } from '@/features/sousEnsembles/useTypesTerminal';
+import { rattachementError, typeTerminalOf, typesCommuns, typesTerminalConfigures } from '@/features/sousEnsembles/sousEnsemblesModel';
 
 const SOUS_ENSEMBLE_LABELS = {
   imprimante: 'Imprimante',
@@ -44,6 +48,7 @@ const SOUS_ENSEMBLE_LABELS = {
 
 const DEFAULT_PIECE = { nom: '', reference: '', prix_unitaire_ht: 0, sous_ensemble: 'imprimante', type_terminal: 'tous', commentaire: '', photo_url: '', description_aide: '' };
 const DEFAULT_MODELE = { nom: '', sous_ensemble: 'imprimante', type_terminal: 'tous' };
+const SANS_MODELE = '__sans_modele__';
 
 const statusBadge = (qty, seuil) => {
   if (qty === 0) return <StatusBadge tone="danger">Rupture</StatusBadge>;
@@ -66,6 +71,31 @@ const CompoPiecePhoto = ({ piece }) => (piece?.photo_url ? (
   </div>
 ));
 
+/** Modèles de terminal d'une pièce ou d'un modèle de sous-ensemble (cases à cocher). */
+const ModelesTerminalPicker = ({ modeles, value = [], onChange, disabled }) => (
+  <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto" data-modeles-terminal role="group" aria-label="Modèles de terminal">
+    {modeles.length === 0 ? <p className="text-xs text-muted-foreground">Aucun modèle de terminal : créez-en un dans Configuration → Modèles et sous-ensembles.</p> : null}
+    {modeles.map((modele) => {
+      const checked = value.some((id) => String(id) === String(modele.id));
+      return (
+        <label key={modele.id} className={`flex cursor-pointer items-center gap-2 rounded-md border px-2 py-1 text-sm ${checked ? 'border-primary/40 bg-primary/5' : 'bg-card hover:bg-muted/50'}`}>
+          <input type="checkbox" className="h-4 w-4 rounded border-input" checked={checked} disabled={disabled}
+            onChange={() => onChange(checked ? value.filter((id) => String(id) !== String(modele.id)) : [...value, modele.id])} />
+          <span translate="no">{modele.nom}</span>
+          <span className="text-xs text-muted-foreground">{modele.type_terminal}</span>
+        </label>
+      );
+    })}
+  </div>
+);
+
+/** Noms des modèles de terminal d'un élément, ou « Sans modèle ». */
+const ModelesTerminalCell = ({ ids = [], modeles }) => {
+  const noms = ids.map((id) => modeles.find((modele) => String(modele.id) === String(id))?.nom).filter(Boolean);
+  if (!noms.length) return <StatusBadge tone="warning">Sans modèle</StatusBadge>;
+  return <span className="text-sm" translate="no">{noms.join(', ')}</span>;
+};
+
 const PiecesSousEnsemblesTab = ({ canManage = true }) => {
   const { toast } = useToast();
   const { confirm } = useConfirm();
@@ -78,7 +108,14 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
   const [modelePieces, setModelePieces] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
 
-  const [filters, setFilters] = useState({ sous_ensemble: [], type_terminal: [] });
+  // Modèles de terminal et rattachements (null : migration 202612121200 absente, ancien écran).
+  const rattachementsRepository = useMemo(() => createRattachementsRepository(supabase), []);
+  const [terminal, setTerminal] = useState(null);
+  // Modèles de terminal configurés : leurs types alimentent les listes « Type terminal ».
+  const [modelesTerminal, setModelesTerminal] = useState([]);
+  const typesTerminal = useMemo(() => typesTerminalConfigures(modelesTerminal), [modelesTerminal]);
+  const typeTerminalOptions = useMemo(() => [{ value: '__all__', label: 'Type terminal' }, ...typesTerminal.map((type) => ({ value: type, label: type }))], [typesTerminal]);
+  const [filters, setFilters] = useState({ sous_ensemble: [], type_terminal: [], modele_terminal: [] });
   const [search, setSearch] = useState('');
 
   // Filtres dédiés au tab Stock Pièces
@@ -145,10 +182,22 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
     if (!mRes.error) setModeles(mRes.data || []);
     if (!sRes.error) setStockPieces(sRes.data || []);
     if (!cpRes.error) setCodesPannes(cpRes.data || []);
+    try {
+      const loaded = await rattachementsRepository.load();
+      setTerminal(loaded);
+      setModelesTerminal(loaded ? loaded.modeles : await rattachementsRepository.loadModelesTerminal());
+    } catch (error) {
+      reportError(error, { where: 'PiecesSousEnsemblesTab.rattachements' });
+      setTerminal(null);
+    }
     setIsLoading(false);
-  }, []);
+  }, [rattachementsRepository]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    window.addEventListener(TERMINAL_MODELES_UPDATED, load);
+    return () => window.removeEventListener(TERMINAL_MODELES_UPDATED, load);
+  }, [load]);
 
   const loadHelp = useCallback(async (pieceId) => {
     const [pnRes, prRes] = await Promise.all([
@@ -249,8 +298,13 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
     pieces
       .filter(p => filters.sous_ensemble.length === 0 || filters.sous_ensemble.includes(p.sous_ensemble))
       .filter(p => filters.type_terminal.length === 0 || p.type_terminal === 'tous' || filters.type_terminal.includes(p.type_terminal))
+      .filter(p => {
+        if (!terminal || filters.modele_terminal.length === 0) return true;
+        const ids = (terminal.pieces[String(p.id)] || []).map(String);
+        return filters.modele_terminal.some((value) => (value === SANS_MODELE ? ids.length === 0 : ids.includes(value)));
+      })
       .filter(p => !search || p.nom.toLowerCase().includes(search.toLowerCase()) || p.reference.toLowerCase().includes(search.toLowerCase())),
-    [pieces, filters, search]
+    [pieces, filters, search, terminal]
   );
 
   // Modèles de composition : même pied de tableau que les autres listes.
@@ -285,6 +339,32 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
 
   const showOk = (msg) => toast({ title: msg, className: 'bg-success text-success-foreground' });
   const showErr = (msg) => toast({ title: 'Erreur', description: msg, variant: 'destructive' });
+  // Libellé d'un sous-ensemble : catalogue (types ajoutés compris), sinon les 13 d'origine.
+  const seLabel = (code) => terminal?.types.find((type) => type.code === code)?.libelle || SOUS_ENSEMBLE_LABELS[code] || code;
+  // Modèles choisis → sous-ensembles proposés ; un sous-ensemble qui n'est plus porté est vidé.
+  const withModeles = (form, modeleIds) => {
+    const communs = typesCommuns(modeleIds, terminal.modeles);
+    return { ...form, modele_ids: modeleIds, sous_ensemble: communs.includes(form.sous_ensemble) ? form.sous_ensemble : (communs.length === 1 ? communs[0] : '') };
+  };
+  const newPieceForm = () => (terminal ? { ...DEFAULT_PIECE, sous_ensemble: '', modele_ids: [] } : DEFAULT_PIECE);
+  const newModeleForm = () => (terminal ? { ...DEFAULT_MODELE, sous_ensemble: '', modele_ids: [] } : DEFAULT_MODELE);
+  /** Modèle(s) de terminal puis sous-ensemble, en tête des formulaires. */
+  const renderRattachement = (form, setForm, idPrefix) => {
+    const communs = typesCommuns(form.modele_ids || [], terminal.modeles);
+    return (
+      <div className="space-y-2 rounded-lg border bg-muted/20 p-3" data-rattachement>
+        <p className="text-sm font-medium text-foreground">Modèles de terminal *</p>
+        <ModelesTerminalPicker modeles={terminal.modeles} value={form.modele_ids || []} onChange={(ids) => setForm((current) => withModeles(current, ids))} />
+        <div className="space-y-1 pt-1">
+          <Label htmlFor={`${idPrefix}-sous-ensemble`}>Sous-ensemble *</Label>
+          <Select value={form.sous_ensemble || undefined} onValueChange={(value) => setForm((current) => ({ ...current, sous_ensemble: value }))} disabled={!communs.length}>
+            <SelectTrigger id={`${idPrefix}-sous-ensemble`}><SelectValue placeholder={form.modele_ids?.length ? 'Aucun sous-ensemble commun à ces modèles' : 'Choisissez d’abord le modèle de terminal'} /></SelectTrigger>
+            <SelectContent>{communs.map((code) => <SelectItem key={code} value={code}>{seLabel(code)}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+      </div>
+    );
+  };
 
   const resetPhotoState = () => {
     if (photoPreview) URL.revokeObjectURL(photoPreview);
@@ -307,15 +387,29 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
     if (!pieceForm.nom.trim() || !pieceForm.reference.trim()) { showErr('Nom et référence requis.'); return; }
     setIsLoading(true);
     try {
+      // Modèle(s) de terminal, puis sous-ensemble porté par chacun d'eux (la base le contrôle aussi).
+      const rattachement = terminal ? rattachementError({ modeleIds: pieceForm.modele_ids, sousEnsemble: pieceForm.sous_ensemble }, terminal.modeles) : null;
+      if (rattachement) { showErr(rattachement); setIsLoading(false); return; }
       const photo_url = await uploadPiecePhoto();
+      const { modele_ids: modeleIds = [], ...fields } = pieceForm;
       const dataToSave = {
-        ...pieceForm,
+        ...fields,
         prix_unitaire_ht: Number(pieceForm.prix_unitaire_ht) || 0,
         photo_url,
+        ...(terminal ? { type_terminal: typeTerminalOf(modeleIds, terminal.modeles) } : {}),
       };
-      const { error } = editingPiece
-        ? await supabase.from('pieces_sous_ensembles').update(dataToSave).eq('id', editingPiece.id)
-        : await supabase.from('pieces_sous_ensembles').insert(dataToSave);
+      let error = null;
+      if (terminal) {
+        try {
+          await rattachementsRepository.save('pieces', { id: editingPiece?.id || null, fields: dataToSave, modeleIds });
+        } catch (saveError) {
+          error = saveError;
+        }
+      } else {
+        ({ error } = editingPiece
+          ? await supabase.from('pieces_sous_ensembles').update(dataToSave).eq('id', editingPiece.id)
+          : await supabase.from('pieces_sous_ensembles').insert(dataToSave));
+      }
       if (error) { showErr(describeError(error, 'PiecesSousEnsemblesTab')); } else {
         showOk(`Pièce ${editingPiece ? 'modifiée' : 'ajoutée'}.`);
         setIsPieceOpen(false);
@@ -419,9 +513,21 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
   // --- MODELES CRUD ---
   const saveModele = async () => {
     if (!modeleForm.nom.trim()) { showErr('Nom requis.'); return; }
-    const { error } = editingModele
-      ? await supabase.from('modeles_sous_ensembles').update(modeleForm).eq('id', editingModele.id)
-      : await supabase.from('modeles_sous_ensembles').insert(modeleForm);
+    const rattachement = terminal ? rattachementError({ modeleIds: modeleForm.modele_ids, sousEnsemble: modeleForm.sous_ensemble }, terminal.modeles) : null;
+    if (rattachement) { showErr(rattachement); return; }
+    const { modele_ids: modeleIds = [], ...fields } = modeleForm;
+    let error = null;
+    if (terminal) {
+      try {
+        await rattachementsRepository.save('modelesSe', { id: editingModele?.id || null, fields: { ...fields, type_terminal: typeTerminalOf(modeleIds, terminal.modeles) }, modeleIds });
+      } catch (saveError) {
+        error = saveError;
+      }
+    } else {
+      ({ error } = editingModele
+        ? await supabase.from('modeles_sous_ensembles').update(fields).eq('id', editingModele.id)
+        : await supabase.from('modeles_sous_ensembles').insert(fields));
+    }
     if (error) { showErr(describeError(error, 'PiecesSousEnsemblesTab')); } else { showOk('Modèle sauvegardé.'); setIsModeleOpen(false); load(); }
   };
 
@@ -535,7 +641,7 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
         if (!Number.isFinite(parsedPrice) || parsedPrice < 0) rowErrors.push(`Prix HT (€) invalide : "${prixRaw}"`);
         const seKey = SE_REVERSE[seRaw?.toLowerCase()] || (VALID_SE.includes(seRaw?.toLowerCase()) ? seRaw?.toLowerCase() : null);
         if (!seKey) rowErrors.push(`Sous-ensemble invalide : "${seRaw}"`);
-        const typeVal = typeRaw === 'Tous' || typeRaw === 'tous' ? 'tous' : ['2020', '2031'].includes(typeRaw) ? typeRaw : 'tous';
+        const typeVal = typeRaw === 'Tous' || typeRaw === 'tous' ? 'tous' : typesTerminal.includes(String(typeRaw || '').trim()) ? String(typeRaw).trim() : 'tous';
         if (rowErrors.length) { errors.push(`Ligne ${rowNum} : ${rowErrors.join(', ')}`); }
         parsed.push({ nom, reference, prix_unitaire_ht: Number.isFinite(parsedPrice) && parsedPrice >= 0 ? parsedPrice : 0, sous_ensemble: seKey || 'imprimante', type_terminal: typeVal, commentaire: commentaire || '', _errors: rowErrors });
       });
@@ -577,6 +683,15 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
       }
     }
 
+    // Pièces importées encore sans modèle : rattachées selon leur type de terminal.
+    if (terminal && imported > 0) {
+      try {
+        const orphans = await rattachementsRepository.rattacherImport(validRows.map((row) => row.reference).filter((ref) => !failedRefs.includes(ref)), terminal.modeles);
+        if (orphans) toast({ title: `${orphans} pièce(s) sans modèle de terminal`, description: 'Aucun modèle de leur type ne porte leur sous-ensemble : rattachez-les depuis le catalogue (filtre « Sans modèle »).', variant: 'destructive' });
+      } catch (error) {
+        showErr(describeError(error, 'PiecesSousEnsemblesTab'));
+      }
+    }
     setIsImporting(false);
 
     if (imported > 0) {
@@ -624,7 +739,7 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
                   {canManage && (
                     <>
                       <Button variant="outline" onClick={() => { setImportRows([]); setImportErrors([]); setIsImportOpen(true); }} title="Importer"><FileUp className="h-4 w-4" /><span className="sr-only sm:not-sr-only sm:ml-2">Importer</span></Button>
-                      <Button onClick={() => { setPieceForm(DEFAULT_PIECE); setEditingPiece(null); resetPhotoState(); setIsPieceOpen(true); }} title="Ajouter une pièce"><Plus className="h-4 w-4" /><span className="ml-2">Ajouter</span><span className="sr-only sm:not-sr-only">&nbsp;une pièce</span></Button>
+                      <Button onClick={() => { setPieceForm(newPieceForm()); setEditingPiece(null); resetPhotoState(); setIsPieceOpen(true); }} title="Ajouter une pièce"><Plus className="h-4 w-4" /><span className="ml-2">Ajouter</span><span className="sr-only sm:not-sr-only">&nbsp;une pièce</span></Button>
                     </>
                   )}
                 </div>
@@ -646,16 +761,29 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
                     emptyText="Aucun."
                   />
                 </div>
+                {terminal ? (
+                  <div className="w-48">
+                    <Combobox
+                      multi
+                      options={[{ value: '__all__', label: 'Modèle de terminal' }, ...terminal.modeles.map((modele) => ({ value: String(modele.id), label: modele.nom })), { value: SANS_MODELE, label: 'Sans modèle' }]}
+                      value={filters.modele_terminal}
+                      onSelect={arr => setFilters(f => ({ ...f, modele_terminal: arr }))}
+                      searchPlaceholder="Rechercher…"
+                      emptyText="Aucun."
+                    />
+                  </div>
+                ) : (
                 <div className="w-36">
                   <Combobox
                     multi
-                    options={[{ value: '__all__', label: 'Type terminal' }, { value: '2020', label: '2020' }, { value: '2031', label: '2031' }]}
+                    options={typeTerminalOptions}
                     value={filters.type_terminal}
                     onSelect={arr => setFilters(f => ({ ...f, type_terminal: arr }))}
                     searchPlaceholder="Rechercher…"
                     emptyText="Aucun."
                   />
                 </div>
+                )}
                 <div className="relative w-full sm:w-64">
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input className="pl-10" placeholder="Rechercher : nom, référence..." aria-label="Rechercher dans le catalogue" value={search} onChange={e => setSearch(e.target.value)} />
@@ -671,7 +799,7 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
                     <TableHead>Nom</TableHead>
                     <TableHead>Référence</TableHead>
                     <TableHead>Sous-ensemble</TableHead>
-                    <TableHead>Type terminal</TableHead>
+                    <TableHead>{terminal ? 'Modèles de terminal' : 'Type terminal'}</TableHead>
                     <TableHead>Stock</TableHead>
                     <TableHead>Commentaire</TableHead>
                     <TableHead className="w-[148px] text-center">Actions</TableHead>
@@ -684,8 +812,8 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
                       <TableRow key={p.id}>
                         <TableCell className="font-medium">{p.nom}</TableCell>
                         <TableCell className="font-mono text-sm">{p.reference}</TableCell>
-                        <TableCell><Badge variant="outline">{SOUS_ENSEMBLE_LABELS[p.sous_ensemble] || p.sous_ensemble}</Badge></TableCell>
-                        <TableCell>{p.type_terminal === 'tous' ? 'Tous' : p.type_terminal}</TableCell>
+                        <TableCell><Badge variant="outline">{seLabel(p.sous_ensemble)}</Badge></TableCell>
+                        <TableCell>{terminal ? <ModelesTerminalCell ids={terminal.pieces[String(p.id)]} modeles={terminal.modeles} /> : (p.type_terminal === 'tous' ? 'Tous' : p.type_terminal)}</TableCell>
                         <TableCell>
                           {s ? (
                             <div className="flex items-center gap-2">
@@ -723,7 +851,7 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
                                         size="icon"
                                         aria-label={`Modifier ${p.nom}`}
                                         className="h-8 w-8 rounded-md text-primary hover:bg-primary/10 hover:text-primary"
-                                        onClick={() => { setPieceForm({ ...DEFAULT_PIECE, ...p, prix_unitaire_ht: p.prix_unitaire_ht ?? 0 }); setEditingPiece(p); resetPhotoState(); setIsPieceOpen(true); }}
+                                        onClick={() => { setPieceForm({ ...DEFAULT_PIECE, ...p, prix_unitaire_ht: p.prix_unitaire_ht ?? 0, ...(terminal ? { modele_ids: terminal.pieces[String(p.id)] || [] } : {}) }); setEditingPiece(p); resetPhotoState(); setIsPieceOpen(true); }}
                                       >
                                         <Edit className="h-4 w-4" />
                                       </Button>
@@ -1042,10 +1170,10 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
                   <CardTitle className="flex items-center gap-2 text-xl text-primary">
                     <Layers className="h-5 w-5" /> Modèles de Composition
                   </CardTitle>
-                  <CardDescription>Définissez les modèles de pièces associés à chaque type de sous-ensemble.</CardDescription>
+                  <CardDescription>{terminal ? 'Chaque modèle de sous-ensemble se rattache à un ou plusieurs modèles de terminal, puis à un sous-ensemble qu’ils portent.' : 'Définissez les modèles de pièces associés à chaque type de sous-ensemble.'}</CardDescription>
                 </div>
                 {canManage && (
-                  <Button onClick={() => { setModeleForm(DEFAULT_MODELE); setEditingModele(null); setIsModeleOpen(true); }}>
+                  <Button onClick={() => { setModeleForm(newModeleForm()); setEditingModele(null); setIsModeleOpen(true); }}>
                     <Plus className="mr-2 h-4 w-4" /> Créer un modèle
                   </Button>
                 )}
@@ -1058,7 +1186,7 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
                   <TableRow>
                     <TableHead>Nom</TableHead>
                     <TableHead>Sous-ensemble</TableHead>
-                    <TableHead>Type terminal</TableHead>
+                    <TableHead>{terminal ? 'Modèles de terminal' : 'Type terminal'}</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -1066,13 +1194,13 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
                   {modelePager.pageItems.map(m => (
                     <TableRow key={m.id}>
                       <TableCell className="font-medium">{m.nom}</TableCell>
-                      <TableCell><Badge variant="outline">{SOUS_ENSEMBLE_LABELS[m.sous_ensemble] || m.sous_ensemble}</Badge></TableCell>
-                      <TableCell>{m.type_terminal === 'tous' ? 'Tous' : m.type_terminal}</TableCell>
+                      <TableCell><Badge variant="outline">{seLabel(m.sous_ensemble)}</Badge></TableCell>
+                      <TableCell>{terminal ? <ModelesTerminalCell ids={terminal.modelesSe[String(m.id)]} modeles={terminal.modeles} /> : (m.type_terminal === 'tous' ? 'Tous' : m.type_terminal)}</TableCell>
                       <TableCell className="text-right space-x-1">
                         <Button variant="outline" size="sm" onClick={() => openCompo(m)}>Composition</Button>
                         {canManage && (
                           <>
-                            <Button aria-label={`Modifier le modèle ${m.nom}`} variant="ghost" size="icon" className="text-info" onClick={() => { setModeleForm({ nom: m.nom, sous_ensemble: m.sous_ensemble, type_terminal: m.type_terminal }); setEditingModele(m); setIsModeleOpen(true); }}><Edit className="h-4 w-4" /></Button>
+                            <Button aria-label={`Modifier le modèle ${m.nom}`} variant="ghost" size="icon" className="text-info" onClick={() => { setModeleForm({ nom: m.nom, sous_ensemble: m.sous_ensemble, type_terminal: m.type_terminal, ...(terminal ? { modele_ids: terminal.modelesSe[String(m.id)] || [] } : {}) }); setEditingModele(m); setIsModeleOpen(true); }}><Edit className="h-4 w-4" /></Button>
                             <Button aria-label={`Supprimer le modèle ${m.nom}`} variant="ghost" size="icon" className="text-destructive" onClick={() => deleteModele(m.id)}><Trash2 className="h-4 w-4" /></Button>
                           </>
                         )}
@@ -1148,7 +1276,7 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
                 <div className="w-36">
                   <Combobox
                     multi
-                    options={[{ value: '__all__', label: 'Type terminal' }, { value: '2020', label: '2020' }, { value: '2031', label: '2031' }]}
+                    options={typeTerminalOptions}
                     value={stockFilters.type_terminal}
                     onSelect={arr => setStockFilters(f => ({ ...f, type_terminal: arr }))}
                     searchPlaceholder="Rechercher…"
@@ -1225,7 +1353,8 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
       <Dialog open={isPieceOpen} onOpenChange={(open) => { if (!open) resetPhotoState(); setIsPieceOpen(open); }}>
         <DialogContent className="sm:max-w-lg relative overflow-hidden">
           <DialogHeader><DialogTitle className="text-primary">{editingPiece ? 'Modifier la pièce' : 'Ajouter une pièce'}</DialogTitle></DialogHeader>
-          <div className="grid gap-3 py-4">
+          <div className="grid max-h-[70vh] gap-3 overflow-y-auto py-4 pr-1">
+            {terminal ? renderRattachement(pieceForm, setPieceForm, 'piece') : null}
             {[
               { label: 'Nom *', key: 'nom', placeholder: 'Ex: Capteur papier' },
               { label: 'Référence *', key: 'reference', placeholder: 'Ex: CAP-PAP-001' },
@@ -1307,6 +1436,8 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
               </div>
             </div>
 
+            {terminal ? null : (
+            <>
             <div className="grid grid-cols-4 items-center gap-3">
               <Label className="text-right">Sous-ensemble</Label>
               <Select value={pieceForm.sous_ensemble} onValueChange={v => setPieceForm(f => ({ ...f, sous_ensemble: v }))}>
@@ -1320,11 +1451,12 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
                 <SelectTrigger className="col-span-3"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="tous">Tous</SelectItem>
-                  <SelectItem value="2020">2020</SelectItem>
-                  <SelectItem value="2031">2031</SelectItem>
+                  {typesTerminalConfigures(modelesTerminal, pieceForm.type_terminal).map((type) => <SelectItem key={type} value={type}>{type}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
+            </>
+            )}
             <div className="grid grid-cols-4 items-start gap-3">
               <Label className="pt-2 text-right">Commentaire</Label>
               <textarea className="col-span-3 rounded-md border border-input bg-background px-3 py-2 text-sm" rows={2} value={pieceForm.commentaire} onChange={e => setPieceForm(f => ({ ...f, commentaire: e.target.value }))} placeholder="Notes..." />
@@ -1507,13 +1639,16 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
 
       {/* ===== DIALOG MODELE ===== */}
       <Dialog open={isModeleOpen} onOpenChange={setIsModeleOpen}>
-        <DialogContent className="sm:max-w-md relative overflow-hidden">
+        <DialogContent className={`${terminal ? 'sm:max-w-lg' : 'sm:max-w-md'} relative overflow-hidden`}>
           <DialogHeader><DialogTitle className="text-primary">{editingModele ? 'Modifier le modèle' : 'Créer un modèle'}</DialogTitle></DialogHeader>
           <div className="grid gap-3 py-4">
+            {terminal ? renderRattachement(modeleForm, setModeleForm, 'modele-se') : null}
             <div className="grid grid-cols-4 items-center gap-3">
               <Label className="text-right">Nom *</Label>
               <Input className="col-span-3" value={modeleForm.nom} onChange={e => setModeleForm(f => ({ ...f, nom: e.target.value }))} placeholder="Ex: HP LaserJet Standard" />
             </div>
+            {terminal ? null : (
+            <>
             <div className="grid grid-cols-4 items-center gap-3">
               <Label className="text-right">Sous-ensemble</Label>
               <Select value={modeleForm.sous_ensemble} onValueChange={v => setModeleForm(f => ({ ...f, sous_ensemble: v }))}>
@@ -1527,11 +1662,12 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
                 <SelectTrigger className="col-span-3"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="tous">Tous</SelectItem>
-                  <SelectItem value="2020">2020</SelectItem>
-                  <SelectItem value="2031">2031</SelectItem>
+                  {typesTerminalConfigures(modelesTerminal, modeleForm.type_terminal).map((type) => <SelectItem key={type} value={type}>{type}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
+            </>
+            )}
           </div>
           <DialogFooter>
             <DialogClose asChild><Button variant="outline">Annuler</Button></DialogClose>
@@ -1611,7 +1747,15 @@ const PiecesSousEnsemblesTab = ({ canManage = true }) => {
                 <div className="min-w-0 flex-1 max-md:basis-full">
                   <Combobox
                     options={pieces
-                      .filter(p => !selectedModele || p.sous_ensemble === selectedModele.sous_ensemble || p.type_terminal === 'tous')
+                      .filter(p => {
+                        if (!selectedModele) return true;
+                        // Même sous-ensemble, et au moins un modèle de terminal en commun avec ce modèle.
+                        if (terminal) {
+                          const modeles = (terminal.modelesSe[String(selectedModele.id)] || []).map(String);
+                          return p.sous_ensemble === selectedModele.sous_ensemble && (terminal.pieces[String(p.id)] || []).some((id) => modeles.includes(String(id)));
+                        }
+                        return p.sous_ensemble === selectedModele.sous_ensemble || p.type_terminal === 'tous';
+                      })
                       .map(p => ({ value: p.id, label: `${p.nom} (${p.reference})` }))}
                     value={addToModele.piece_id}
                     onSelect={(v) => setAddToModele(a => ({ ...a, piece_id: v }))}

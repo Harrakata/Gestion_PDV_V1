@@ -533,6 +533,17 @@ test('sections de Paramètres : chaque réglage suit sa section', async () => {
   await ok('admin', update('salaire_config_historique', { type: 'y' }, 'true'));
 });
 
+test('sections de Paramètres : Notification SMS (202612081200) suit sa section', async () => {
+  const { db, ok, no } = await openSections();
+  await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations/202612081200_sms_parieur.sql'), 'utf8'));
+  await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations/202612081200_sms_parieur.sql'), 'utf8')); // relançable
+  const etapes = JSON.stringify({ etapes: { submitted: { actif: true, message: '{prenom}' } } });
+  await ok('autorise', insert('app_settings', { key: 'sms_parieur', value: etapes }));
+  await db.exec(update('profils_exploitation', { permissions: JSON.stringify({ ...WRITE, 'parametres.sms': 'read' }) }, 'id = 3'));
+  await no('autorise', update('app_settings', { value: '{}' }, "key = 'sms_parieur'"), /section sms/);
+  await ok('admin', update('app_settings', { value: '{}' }, "key = 'sms_parieur'"));
+});
+
 test('sections de Paramètres : formules personnalisées depuis État comptable en écriture', async () => {
   const { db, ok } = await openSections();
   await db.exec(update('profils_exploitation', { permissions: JSON.stringify({ ...WRITE, 'parametres.formules': 'read' }) }, 'id = 3'));
@@ -809,4 +820,77 @@ test('zones techniciens : un ticket prend la zone et son technicien en charge (f
   await db.exec(`update zones_techniciens set statut = 'archivee' where id = '${Z1}'`);
   await ok('guichetiere', insert('tickets_incidents', { titre: 'Archivée', agence_nom: 'Gombe' }));
   assert.equal((await ticketOf(7)).z, null);
+});
+
+// ── Super utilisateurs (202612091200_super_utilisateurs.sql) ──
+const superMigration = fs.readFileSync(path.join(root, 'supabase/migrations/202612091200_super_utilisateurs.sql'), 'utf8');
+const openSuper = async () => {
+  const context = await open();
+  await context.db.exec(superMigration);
+  await context.db.exec(superMigration); // relançable
+  // « lecteur » (droits en lecture) devient super utilisateur dans l'éditeur SQL : droits complets imposés.
+  await context.db.exec("update profils_exploitation set super_utilisateur = true where id = 2");
+  return context;
+};
+
+test('super utilisateurs : accès total imposé, invisibles et protégés', async () => {
+  const { as, ok, no, one } = await openSuper();
+  assert.equal((await one("select permissions->>'parametres' p from profils_exploitation where id = 2")).p, 'write');
+  // Invisibles pour les autres (même l'Exploitation en écriture partout).
+  assert.equal((await as('admin', 'select id from profils_exploitation where id = 2')).rows.length, 0);
+  assert.equal((await as('lecteur', 'select id from profils_exploitation')).rows.length, 3);
+  // Ni modifiables ni supprimables par un autre (ligne invisible : rien n'est touché)…
+  assert.equal((await as('admin', update('profils_exploitation', { nom: 'X' }, 'id = 2'))).affectedRows, 0);
+  assert.equal((await as('admin', 'delete from profils_exploitation where id = 2')).affectedRows, 0);
+  // … et personne d'autre ne nomme un super utilisateur.
+  await no('admin', 'update profils_exploitation set super_utilisateur = true where id = 3', /réservée aux super utilisateurs/);
+  await no('admin', `insert into profils_exploitation (nom, email, super_utilisateur) values ('Y', 'y@x.test', true)`, /réservée aux super utilisateurs|row-level security/i).catch(async () => {
+    await assert.rejects(as('admin', `insert into profils_exploitation (nom, email, super_utilisateur) values ('Y', 'y@x.test', true)`));
+  });
+  // Un super utilisateur nomme et retire.
+  await ok('lecteur', 'update profils_exploitation set super_utilisateur = true where id = 3');
+  assert.equal((await one("select permissions->>'tickets' p from profils_exploitation where id = 3")).p, 'write');
+  await ok('lecteur', 'update profils_exploitation set super_utilisateur = false where id = 3');
+  // Mise en service : la base voit tous les profils liés.
+  assert.equal((await as('admin', 'select public.exploitation_mise_en_service() m')).rows[0].m, false);
+});
+
+test('super utilisateurs : plafond des droits accordables', async () => {
+  const { ok, no } = await openSuper();
+  const plafond = JSON.stringify({ plafond: { parametres: 'read', 'chiffres-daffaires': 'none' } });
+  await no('admin', insert('app_settings', { key: 'droits_accordables', value: plafond }), /réservé aux super utilisateurs/);
+  await ok('lecteur', insert('app_settings', { key: 'droits_accordables', value: plafond }));
+  // Le client (admin, non super) ne peut pas accorder au-delà du plafond…
+  await no('admin', update('profils_exploitation', { permissions: JSON.stringify({ ...READ, parametres: 'write' }) }, 'id = 3'), /au-delà du plafond/);
+  await no('admin', update('profils_exploitation', { permissions: JSON.stringify({ ...READ, 'chiffres-daffaires': 'read' }) }, 'id = 3'), /chiffres-daffaires/);
+  await no('admin', insert('profils_exploitation', { nom: 'Z', email: 'z@x.test', permissions: JSON.stringify(WRITE) }), /au-delà du plafond/);
+  // … mais peut accorder dans le plafond ; un super utilisateur n'est pas limité.
+  await ok('admin', update('profils_exploitation', { permissions: JSON.stringify({ ...READ, 'chiffres-daffaires': 'none' }) }, 'id = 3'));
+  await ok('lecteur', update('profils_exploitation', { permissions: JSON.stringify(WRITE) }, 'id = 3'));
+  await no('admin', update('app_settings', { value: '{}' }, "key = 'droits_accordables'"), /réservé aux super utilisateurs/);
+});
+
+test('super utilisateurs : première connexion, rattachement de sa propre fiche seulement', async () => {
+  const { db, as, ok } = await openSuper();
+  await db.exec("insert into profils_exploitation (nom, email, super_utilisateur) values ('Nouveau', 'inconnu@x.test', true)");
+  assert.equal((await as('inconnu', 'select id from profils_exploitation where super_utilisateur')).rows.length, 1);
+  await assert.rejects(as('inconnu', "update profils_exploitation set nom = 'Autre' where email = 'inconnu@x.test'"));
+  await ok('inconnu', `update profils_exploitation set auth_user_id = '${uid(99)}' where email = 'inconnu@x.test'`);
+  assert.equal((await as('inconnu', 'select public.est_super_utilisateur() s')).rows[0].s, true);
+});
+
+test('super utilisateurs : le premier se nomme depuis l’application, tant qu’il n’en existe aucun', async () => {
+  const context = await open();
+  const { db, as, ok, no } = context;
+  await db.exec(superMigration);
+  assert.equal((await as('admin', 'select public.super_utilisateurs_existent() e')).rows[0].e, false);
+  // Sans écriture sur les profils : refusé.
+  await no('lecteur', 'update profils_exploitation set super_utilisateur = true where id = 2', /réservée aux super utilisateurs|Action non autorisée/);
+  // L'Exploitation en écriture se nomme elle-même (seul ce champ change).
+  await assert.rejects(as('admin', "update profils_exploitation set super_utilisateur = true, nom = 'X' where id = 1"));
+  await ok('admin', 'update profils_exploitation set super_utilisateur = true where id = 1');
+  assert.equal((await as('admin', 'select public.est_super_utilisateur() s')).rows[0].s, true);
+  // Il en existe un : les autres ne peuvent plus en nommer.
+  await no('autorise', 'update profils_exploitation set super_utilisateur = true where id = 3');
+  assert.equal((await as('autorise', 'select public.super_utilisateurs_existent() e')).rows[0].e, true);
 });

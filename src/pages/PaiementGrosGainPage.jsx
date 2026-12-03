@@ -981,7 +981,7 @@ const PaiementGrosGainPage = () => {
     // Notification SMS du parieur en cas de refus (best-effort).
     if (decision === 'reject') {
       const { data: smsResult, error: smsError } = await notifyParieurBySms(demandeToHandle.id, 'rejected');
-      if (smsError || smsResult?.skipped) {
+      if (smsError || (smsResult?.skipped && smsResult?.reason !== 'disabled')) {
         toast({
           title: 'SMS non envoyé',
           description: smsResult?.reason === 'no_phone'
@@ -1057,7 +1057,7 @@ const PaiementGrosGainPage = () => {
 
     // Notification SMS du parieur (confirmation de paiement, best-effort).
     const { data: smsResult, error: smsError } = await notifyParieurBySms(demandeToPay.id, 'paid');
-    if (smsError || smsResult?.skipped) {
+    if (smsError || (smsResult?.skipped && smsResult?.reason !== 'disabled')) {
       toast({
         title: 'SMS non envoyé',
         description: smsResult?.reason === 'no_phone'

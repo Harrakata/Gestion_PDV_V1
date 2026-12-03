@@ -200,6 +200,29 @@ test.describe('Réactivité de la cloche', () => {
     expect(since(backend.reads, start)).not.toContain('agences');
   });
 
+  test('demande de planning MOBI : à valider par le chef, puis arrivée en temps réel chez l’Exploitation', async ({ page }) => {
+    const demande = (statut: string): Row => ({
+      id: 900, mobi_planning_id: 70, code_point_vente: 'PV-001', agence_nom: 'Gombe', technicien_id: '7', technicien_nom: 'Ali Traoré',
+      date_prevue: '2026-12-05', creneau: 'matin', type_demande: 'indisponibilite', motif: 'Congé', statut, created_at: '2026-12-03T08:00:00Z',
+    });
+    await open(page, SPACES.chef, { tables: { mobi_planning_demandes: [demande("En attente chef d'agence")] } });
+    await expect(bell(page)).toContainText('1');
+    await bell(page).click();
+    await expect(page.getByText('Demandes de planning MOBI').first()).toBeVisible();
+  });
+
+  test('demande de planning MOBI transmise : l’Exploitation la voit aussitôt, par une seule lecture', async ({ page }) => {
+    const demandes: Row[] = [];
+    const backend = await open(page, SPACES.exploitation, { realtime: true, tables: { mobi_planning_demandes: demandes } });
+    const start = backend.reads.length;
+    demandes.push({ id: 900, mobi_planning_id: 70, code_point_vente: 'PV-001', agence_nom: 'Gombe', technicien_nom: 'Ali Traoré', date_prevue: '2026-12-05', creneau: 'matin', type_demande: 'indisponibilite', statut: 'En attente exploitation', created_at: '2026-12-03T08:00:00Z' });
+    backend.emit('mobi_planning_demandes', demandes[0]);
+    await page.waitForTimeout(100);
+    await page.clock.runFor(3000);
+    await expect.poll(() => since(backend.reads, start)).toEqual(['mobi_planning_demandes']);
+    await expect(bell(page)).toContainText('1');
+  });
+
   test('sans temps réel, le message arrive dans la minute', async ({ page }) => {
     const messages: Row[] = [];
     await open(page, SPACES.guichetiere, { tables: { messages_exploitation: messages } });

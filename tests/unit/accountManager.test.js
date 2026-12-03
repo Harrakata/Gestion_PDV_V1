@@ -8,7 +8,7 @@ const MENUS = ['profils-exploitation', 'guichetieres', 'techniciens', 'chefs-age
 const all = (level) => Object.fromEntries(MENUS.map((menu) => [menu, level]));
 const only = (...menus) => ({ ...all('none'), ...Object.fromEntries(menus.map((menu) => [menu, 'write'])) });
 const ACCOUNTS = {
-  admin: 1, lecteur: 2, rh: 3, inactif: 4, directions: 5, sectionLecture: 6, chef: 11, deux: 12, guichetiere: 21, general: 31, regional: 32, technicien: 41, orphelin: 51, ailleurs: 61,
+  admin: 1, lecteur: 2, rh: 3, inactif: 4, directions: 5, sectionLecture: 6, patron: 7, chef: 11, deux: 12, guichetiere: 21, general: 31, regional: 32, technicien: 41, orphelin: 51, ailleurs: 61,
 };
 const emailOf = (name) => `${name}@x.test`;
 
@@ -24,6 +24,7 @@ const world = ({ missingTables = [], broken = [], profiles = true, authError = n
       profile('inactif', only('guichetieres'), 'Inactif'),
       profile('directions', only('validation-paiement-gain')),
       profile('sectionLecture', { ...all('write'), 'profils-exploitation.profils': 'read' }),
+      { ...profile('patron', all('write')), super_utilisateur: true },
     ] : [],
     chefs_agence: [
       { id: 101, email: emailOf('chef'), auth_user_id: uid(11), is_current: true },
@@ -233,4 +234,16 @@ test('demandes invalides', async () => {
   ];
   for (const [body, status] of cases) await refused('admin', body, status);
   await refused('admin', { ...create, password: 'aaaaaaaa' }, 400, { authError: { code: 'weak_password', message: 'Password is known to be weak' } });
+});
+
+test('super utilisateurs : seul un super utilisateur agit sur leurs comptes', async () => {
+  // L'Exploitation en écriture partout ne touche pas au compte d'un super utilisateur…
+  await refused('admin', { action: 'updatePassword', userId: uid(ACCOUNTS.patron), password: PASSWORD });
+  await refused('admin', { action: 'delete', userId: uid(ACCOUNTS.patron), table: 'profils_exploitation' });
+  await refused('admin', { action: 'updateEmail', userId: uid(ACCOUNTS.patron), email: 'autre@x.test' });
+  // … un super utilisateur, si (et aussi sur les autres comptes).
+  const own = await run('patron', { action: 'updatePassword', userId: uid(ACCOUNTS.patron), password: PASSWORD });
+  assert.equal(own.status, 200, JSON.stringify(own.answer));
+  const other = await run('patron', { action: 'updatePassword', userId: uid(ACCOUNTS.admin), password: PASSWORD });
+  assert.equal(other.status, 200, JSON.stringify(other.answer));
 });

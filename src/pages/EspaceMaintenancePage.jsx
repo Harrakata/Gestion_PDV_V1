@@ -5,7 +5,8 @@ import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import PageHeader from '@/components/ui/page-header';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Wrench, Loader2, CalendarDays, CalendarOff, CalendarRange, Ticket, MapPinned, Smartphone, Megaphone } from 'lucide-react';
+import { Wrench, Loader2, CalendarDays, CalendarOff, CalendarRange, ClipboardCheck, Ticket, MapPinned, Smartphone, Megaphone } from 'lucide-react';
+import { useSpaceTabEnabled } from '@/hooks/useSpaceTabEnabled';
 import EditProfileDialog from '@/components/EditProfileDialog';
 import ForgotPasswordDialog from '@/components/ForgotPasswordDialog';
 import SpaceLoginCard from '@/components/SpaceLoginCard';
@@ -51,7 +52,7 @@ const MonPlanningTechnicien = lazy(() => import('@/components/planning/MonPlanni
 const MesDemandesValidation = lazy(() => import('@/components/validationIntervention/MesDemandesValidation'));
 const ABSENCE_ROLE_TECHNICIEN = 'technicien';
 // Noms courts de la barre d'onglets du téléphone.
-const TECHNICIEN_TAB_LABELS = { 'ma-zone': 'Zone', 'mon-planning': 'Planning', maintenance: '20XX', mobi: 'MOBI', campagnes: 'Campagnes', 'demandes-absence': 'Absences' };
+const TECHNICIEN_TAB_LABELS = { 'ma-zone': 'Zone', 'mon-planning': 'Planning', intervention: 'Intervention', maintenance: '20XX', mobi: 'MOBI', campagnes: 'Campagnes', 'demandes-absence': 'Absences' };
 
 const SectionLoader = () => (
   <div className="flex items-center justify-center py-24">
@@ -325,9 +326,20 @@ const EspaceMaintenancePage = () => {
     nom: [userData?.prenom, userData?.nom].filter(Boolean).join(' ') || userData?.matricule,
   };
 
+  // Onglet « Intervention » : chaque fiche suit les droits déjà accordés sur son domaine (Terminaux 20XX,
+  // Terminaux MOBI) et peut être coupée à part (intervention.20xx, intervention.mobi).
+  const tabEnabled = useSpaceTabEnabled('espace-technicien', userData?.appSpaceProfile);
+  const canUseTab = (key) => isAppSpaceTabEnabled(spaceTabFunctionalities, 'espace-technicien', key)
+    && canAccessAppSpaceUserTab(spaceUserProfiles, 'espace-technicien', userData?.id, key);
+  const intervention20xx = canUseTab('maintenance') && tabEnabled('intervention.20xx');
+  const interventionMobi = moduleFeatureEnabled['point-de-vente-mobi'] !== false && canUseTab('mobi') && tabEnabled('intervention.mobi');
+  const [interventionTab, setInterventionTab] = useState('20xx');
+  const [mobiPlannedToStart, setMobiPlannedToStart] = useState(null);
+
   // Ordre du menu : planning d'abord, puis le travail sur les terminaux, puis le reste.
   const baseMenuItems = [
     { key: 'mon-planning', label: 'Mon planning', icon: <CalendarRange className="h-5 w-5" /> },
+    ...(intervention20xx || interventionMobi ? [{ key: 'intervention', label: 'Intervention', icon: <ClipboardCheck className="h-5 w-5" /> }] : []),
     { key: 'maintenance', label: 'Terminaux 20XX', icon: <CalendarDays className="h-5 w-5" /> },
     { key: 'mobi', label: 'Terminaux MOBI', icon: <Smartphone className="h-5 w-5" />, featureKey: 'point-de-vente-mobi' },
     { key: 'planning', label: 'Réparation', icon: <Wrench className="h-5 w-5" /> },
@@ -345,7 +357,7 @@ const EspaceMaintenancePage = () => {
         && canAccessAppSpaceUserTab(spaceUserProfiles, 'espace-technicien', userData?.id, item.key)
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [spaceTabFunctionalities, spaceUserProfiles, userData?.id, moduleFeatureEnabled['tickets-incidents'], moduleFeatureEnabled['demandes-absence'], moduleFeatureEnabled['zones-techniciens'], moduleFeatureEnabled['point-de-vente-mobi'], moduleFeatureEnabled.campagnes]
+    [spaceTabFunctionalities, spaceUserProfiles, userData?.id, intervention20xx, interventionMobi, moduleFeatureEnabled['tickets-incidents'], moduleFeatureEnabled['demandes-absence'], moduleFeatureEnabled['zones-techniciens'], moduleFeatureEnabled['point-de-vente-mobi'], moduleFeatureEnabled.campagnes]
   );
 
   useEffect(() => {
@@ -445,8 +457,43 @@ const EspaceMaintenancePage = () => {
           </Card>
         ) : currentSection === 'ma-zone' ? (
           <MaZonePanel technicien={userData} />
+        ) : currentSection === 'intervention' ? (
+          <div className="space-y-6">
+            <Card variant="accent">
+              <CardHeader>
+                <PageHeader icon={<ClipboardCheck />} title="Intervention" description="Fiches d'intervention sur les terminaux 20XX et les terminaux MOBI." />
+              </CardHeader>
+            </Card>
+            {(() => {
+              const current = interventionTab === 'mobi' && interventionMobi ? 'mobi' : intervention20xx ? '20xx' : 'mobi';
+              return (
+                <Tabs value={current} onValueChange={setInterventionTab} className="space-y-6">
+                  {intervention20xx && interventionMobi ? (
+                    <TabsList className="grid w-full grid-cols-2">
+                      <TabsTrigger value="20xx" className="flex items-center gap-2"><CalendarDays className="h-4 w-4" /> Terminaux 20XX</TabsTrigger>
+                      <TabsTrigger value="mobi" className="flex items-center gap-2"><Smartphone className="h-4 w-4" /> Terminaux MOBI</TabsTrigger>
+                    </TabsList>
+                  ) : null}
+                  {current === '20xx' ? <MaintenanceTab technicien={userData} hideHeader /> : (
+                    <InterventionMobiPanel
+                      technicien={userData}
+                      view="intervention"
+                      hideHeader
+                      plannedToStart={mobiPlannedToStart}
+                      onPlannedStarted={() => setMobiPlannedToStart(null)}
+                    />
+                  )}
+                </Tabs>
+              );
+            })()}
+          </div>
         ) : currentSection === 'mobi' ? (
-          <InterventionMobiPanel technicien={userData} />
+          // Terminaux MOBI : le planning ; une intervention planifiée s'ouvre dans Intervention → Terminaux MOBI.
+          <InterventionMobiPanel
+            technicien={userData}
+            view={interventionMobi ? 'planning' : 'all'}
+            onOpenPlanned={(row) => { setMobiPlannedToStart(row); setInterventionTab('mobi'); setActiveSection('intervention'); }}
+          />
         ) : currentSection === 'mon-planning' ? (
           <div className="space-y-6">
             {/* Validation des interventions : suivi des demandes (validées, refusées, en attente) à l'arrivée. */}
@@ -488,26 +535,31 @@ const EspaceMaintenancePage = () => {
                 <PageHeader
                   icon={<CalendarDays />}
                   title="Terminaux 20XX"
-                  description="Consultez votre planning et effectuez vos interventions de maintenance sur les terminaux 20XX."
+                  description="Votre planning de maintenance des terminaux 20XX ; les fiches se font dans Intervention."
                 />
               </CardHeader>
             </Card>
-            <Tabs defaultValue="maintenance" className="space-y-6">
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="maintenance" className="flex items-center gap-2">
-                  <Wrench className="h-4 w-4" /> Faire une Maintenance
-                </TabsTrigger>
-                <TabsTrigger value="planning" className="flex items-center gap-2">
-                  <CalendarDays className="h-4 w-4" /> Mon planning Terminaux 20XX
-                </TabsTrigger>
-              </TabsList>
-              <TabsContent value="maintenance">
-                <MaintenanceTab technicien={userData} />
-              </TabsContent>
-              <TabsContent value="planning">
-                <MonPlanningMaintenancePage technicien={userData} view="planning" hideTitle />
-              </TabsContent>
-            </Tabs>
+            {/* La fiche « Faire une maintenance » est dans Intervention → Terminaux 20XX (sauf si cet onglet est coupé). */}
+            {intervention20xx ? (
+              <MonPlanningMaintenancePage technicien={userData} view="planning" hideTitle />
+            ) : (
+              <Tabs defaultValue="maintenance" className="space-y-6">
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="maintenance" className="flex items-center gap-2">
+                    <Wrench className="h-4 w-4" /> Faire une Maintenance
+                  </TabsTrigger>
+                  <TabsTrigger value="planning" className="flex items-center gap-2">
+                    <CalendarDays className="h-4 w-4" /> Mon planning Terminaux 20XX
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent value="maintenance">
+                  <MaintenanceTab technicien={userData} />
+                </TabsContent>
+                <TabsContent value="planning">
+                  <MonPlanningMaintenancePage technicien={userData} view="planning" hideTitle />
+                </TabsContent>
+              </Tabs>
+            )}
           </div>
         )}
         </Suspense>

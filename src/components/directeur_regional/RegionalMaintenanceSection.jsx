@@ -723,8 +723,8 @@ const RegionalMaintenanceSection = ({ regionName = '', allowAllRegions = false, 
           <MaintenancePlanningSection
             title={
               effectiveRegionName
-                ? `Planification de Maintenance - ${effectiveRegionName}`
-                : 'Planification de Maintenance - Toutes les régions'
+                ? `Planification des interventions 20XX - ${effectiveRegionName}`
+                : 'Planification des interventions 20XX - Toutes les régions'
             }
             description={
               effectiveRegionName

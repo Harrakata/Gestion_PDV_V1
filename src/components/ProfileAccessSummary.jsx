@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import StatusBadge from '@/components/ui/status-badge';
-import { getExploitationAccessLabel } from '@/lib/exploitationProfiles';
+import { getExploitationAccessLabel, withSectionHeadings } from '@/lib/exploitationProfiles';
 
 const toneOf = (level) => (level === 'write' ? 'success' : level === 'read' ? 'info' : 'neutral');
 const parentKeyOf = (key) => (key.includes('.') ? key.slice(0, key.lastIndexOf('.')) : null);
@@ -14,7 +14,7 @@ export default function ProfileAccessSummary({ accessCount, accessibleTabs, perm
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
   const Icon = expanded ? ChevronUp : ChevronDown;
-  const rows = useMemo(() => accessibleTabs.map((item) => {
+  const rows = useMemo(() => withSectionHeadings(accessibleTabs).map((item) => {
     const level = permissions[item.key];
     const parentKey = parentKeyOf(item.key);
     const parentLevel = parentKey ? permissions[parentKey] : undefined;
@@ -40,13 +40,18 @@ export default function ProfileAccessSummary({ accessCount, accessibleTabs, perm
         {expanded && <ul aria-label="Onglets autorisés" tabIndex={0} className="max-h-48 w-full max-w-xs overflow-y-auto overscroll-contain rounded-lg border border-border px-3 py-1.5 text-xs leading-relaxed focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
           {rows.map((item) => {
             const depth = Math.min(item.depth || 0, 3);
-            return <li key={item.key} className="flex items-baseline gap-2 py-0.5" style={{ paddingLeft: `${depth * 12}px` }}>
+            const row = <li key={item.key} className="flex items-baseline gap-2 py-0.5" style={{ paddingLeft: `${depth * 12}px` }}>
               {depth > 0 ? <span className="shrink-0 text-muted-foreground/70" aria-hidden="true">└</span> : null}
               <span className={`min-w-0 flex-1 [overflow-wrap:anywhere] ${depth === 0 ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>{item.label}</span>
               {item.showLevel ? (
                 <StatusBadge plain showDot={false} tone={toneOf(item.level)} className="shrink-0 whitespace-nowrap">{getExploitationAccessLabel(item.level)}</StatusBadge>
               ) : null}
             </li>;
+            // Intertitre : menu de Configuration de la section (Utilisateurs, Fonctionnalités).
+            return item.showHeading ? [
+              <li key={`${item.key}-titre`} className="pt-1 text-xs font-medium text-primary" style={{ paddingLeft: `${depth * 12}px` }}>{item.showHeading}</li>,
+              row,
+            ] : row;
           })}
         </ul>}
       </div>
